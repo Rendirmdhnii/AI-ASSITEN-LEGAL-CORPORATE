@@ -1,0 +1,598 @@
+"use client";
+
+import React, { useRef, useState } from "react";
+import {
+  AlertCircle,
+  Download,
+  FileText,
+  Loader2,
+  Paperclip,
+  Scale,
+  X,
+} from "lucide-react";
+import { CitationPill } from "@/components/CitationInspectorDrawer";
+import { DivisionSelector } from "@/components/DivisionSelector";
+import { FourPerspectivePanel } from "@/components/FourPerspectivePanel";
+import { RiskPill } from "@/components/LegalBadges";
+import { getInstitutionProfile } from "@/lib/document-catalog";
+import { exportLegalMemoDocx, exportLegalMemoPdf } from "@/lib/exporters";
+import { SAMPLE_MEMO_CASES } from "@/lib/sample-contracts";
+import type {
+  InstitutionType,
+  LegalDivision,
+  LegalMemoDecision,
+  LegalMemoInput,
+  LegalMemoSession,
+  LitigationSubMode,
+  PlaybookRule,
+  StatuteCorpusEntry,
+  VerifiedCitation,
+} from "@/types/legal";
+
+interface LegalMemoStudioProps {
+  institution: InstitutionType;
+  activeMemo: LegalMemoSession | null;
+  playbookRules: PlaybookRule[];
+  customCorpus: StatuteCorpusEntry[];
+  onMemoCreated: (session: LegalMemoSession) => void;
+  onInspectCitation: (citation: VerifiedCitation) => void;
+  onExportLogged: (format: "DOCX" | "PDF", perihal: string) => void;
+}
+
+function decisionBadgeStyle(decision: LegalMemoDecision): string {
+  if (decision === "Lanjutkan") {
+    return "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]";
+  }
+  if (decision === "Lanjutkan dengan Syarat") {
+    return "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]";
+  }
+  return "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]";
+}
+
+export function LegalMemoStudio({
+  institution,
+  activeMemo,
+  playbookRules,
+  customCorpus,
+  onMemoCreated,
+  onInspectCitation,
+  onExportLogged,
+}: LegalMemoStudioProps) {
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const [divisi, setDivisi] = useState<LegalDivision>(
+    getInstitutionProfile(institution).defaultDivision
+  );
+  const [litigationSubMode, setLitigationSubMode] =
+    useState<LitigationSubMode>("Perdata");
+  const [perihal, setPerihal] = useState("");
+  const [posisiKlien, setPosisiKlien] = useState("");
+  const [kronologiFakta, setKronologiFakta] = useState("");
+  const [supportingFile, setSupportingFile] = useState<File | null>(null);
+
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isExportingDocx, setIsExportingDocx] = useState(false);
+
+  const runMemoGeneration = async (
+    payloadInput: LegalMemoInput,
+    file?: File | null
+  ) => {
+    setErrorMessage(null);
+    setIsGenerating(true);
+
+    try {
+      let res: Response;
+      if (file) {
+        const fd = new FormData();
+        fd.append("input", JSON.stringify(payloadInput));
+        fd.append("playbookRules", JSON.stringify(playbookRules));
+        fd.append("customCorpus", JSON.stringify(customCorpus));
+        fd.append("file", file);
+        res = await fetch("/api/memo", { method: "POST", body: fd });
+      } else {
+        res = await fetch("/api/memo", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            input: payloadInput,
+            playbookRules,
+            customCorpus,
+          }),
+        });
+      }
+
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMessage(
+          data.error || "Gagal menyusun Legal Memorandum. Silakan coba lagi."
+        );
+        return;
+      }
+
+      const newSession: LegalMemoSession = {
+        id: `MEM-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        createdAt: data.createdAt || new Date().toISOString(),
+        input: data.input || payloadInput,
+        memo: data.memo,
+      };
+      onMemoCreated(newSession);
+    } catch {
+      setErrorMessage(
+        "Terjadi gangguan jaringan saat menghubungi layanan Legal Memorandum."
+      );
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!perihal.trim() || !kronologiFakta.trim()) return;
+    await runMemoGeneration(
+      {
+        divisi,
+        litigationSubMode:
+          divisi === "Legal Litigasi" ? litigationSubMode : undefined,
+        perihal: perihal.trim(),
+        posisiKlien: posisiKlien.trim() || "Perusahaan Klien",
+        kronologiFakta: kronologiFakta.trim(),
+      },
+      supportingFile
+    );
+  };
+
+  const handleSampleClick = async (sampleIndex: number) => {
+    const sample = SAMPLE_MEMO_CASES[sampleIndex];
+    if (!sample) return;
+    setDivisi(sample.input.divisi);
+    if (sample.input.litigationSubMode) {
+      setLitigationSubMode(sample.input.litigationSubMode);
+    }
+    setPerihal(sample.input.perihal);
+    setPosisiKlien(sample.input.posisiKlien);
+    setKronologiFakta(sample.input.kronologiFakta);
+    setSupportingFile(null);
+    await runMemoGeneration(sample.input, null);
+  };
+
+  const handleExportDocx = async () => {
+    if (!activeMemo) return;
+    setIsExportingDocx(true);
+    try {
+      await exportLegalMemoDocx(activeMemo);
+      onExportLogged("DOCX", activeMemo.memo.perihal);
+    } finally {
+      setIsExportingDocx(false);
+    }
+  };
+
+  const handleExportPdf = async () => {
+    if (!activeMemo) return;
+    await exportLegalMemoPdf(activeMemo);
+    onExportLogged("PDF", activeMemo.memo.perihal);
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-[#18181B]">
+          Legal Memo &amp; Mitigasi Risiko
+        </h1>
+        <p className="mt-1 text-sm text-[#52525B]">
+          Susun opini hukum formal berformat IRAC, bedah 4 perspektif penasihat
+          senior, matriks mitigasi risiko, dan lampiran sitasi terverifikasi.
+        </p>
+      </div>
+
+      {errorMessage && (
+        <div className="flex items-start gap-2.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-4 text-sm text-[#991B1B]">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
+          <span>{errorMessage}</span>
+        </div>
+      )}
+
+      <div className="grid gap-6 xl:grid-cols-12">
+        {/* Left Column: Case Input Form */}
+        <div className="space-y-4 xl:col-span-5">
+          <form
+            onSubmit={handleSubmit}
+            className="space-y-4 rounded-xl border border-[#E5E5E3] bg-white p-6"
+          >
+            <div>
+              <label className="mb-2 block text-xs font-medium text-[#18181B]">
+                Divisi Legal
+              </label>
+              <DivisionSelector
+                division={divisi}
+                litigationSubMode={litigationSubMode}
+                onChangeDivision={setDivisi}
+                onChangeLitigationSubMode={setLitigationSubMode}
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#18181B]">
+                Judul / Perihal Memo
+              </label>
+              <input
+                type="text"
+                required
+                value={perihal}
+                onChange={(e) => setPerihal(e.target.value)}
+                placeholder="Contoh: Mitigasi Risiko Akuisisi Vendor & Sengketa Wanprestasi"
+                className="mt-1.5 w-full rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-3 py-2 text-sm text-[#18181B] placeholder:text-[#71717A] focus:border-[#111827] focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#18181B]">
+                Posisi Klien / Perusahaan
+              </label>
+              <input
+                type="text"
+                required
+                value={posisiKlien}
+                onChange={(e) => setPosisiKlien(e.target.value)}
+                placeholder="Contoh: Pihak Pembeli / Pemberi Kerja — PT Nusantara Energi"
+                className="mt-1.5 w-full rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-3 py-2 text-sm text-[#18181B] placeholder:text-[#71717A] focus:border-[#111827] focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#18181B]">
+                Kronologi Fakta &amp; Permasalahan Hukum
+              </label>
+              <textarea
+                rows={7}
+                required
+                value={kronologiFakta}
+                onChange={(e) => setKronologiFakta(e.target.value)}
+                placeholder="Uraikan kronologi kejadian, nilai transaksi/sengketa, klausul bermasalah, dan pertanyaan hukum yang perlu dijawab..."
+                className="mt-1.5 w-full rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-3 py-2 text-sm leading-relaxed text-[#18181B] placeholder:text-[#71717A] focus:border-[#111827] focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            {/* Optional Supporting File */}
+            <div>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".pdf,.docx,.txt"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0] ?? null;
+                  e.target.value = "";
+                  if (f && f.size > 4 * 1024 * 1024) {
+                    setErrorMessage(
+                      "Ukuran dokumen pendukung maksimal 4 MB."
+                    );
+                    return;
+                  }
+                  setSupportingFile(f);
+                }}
+              />
+              {supportingFile ? (
+                <div className="flex items-center justify-between rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-3 py-2 text-xs">
+                  <span className="flex items-center gap-1.5 text-[#18181B] break-all">
+                    <Paperclip className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                    {supportingFile.name}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSupportingFile(null)}
+                    className="ml-2 text-[#71717A] hover:text-[#18181B]"
+                    aria-label="Hapus lampiran"
+                  >
+                    <X className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#52525B] hover:text-[#18181B]"
+                >
+                  <Paperclip className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  Lampirkan dokumen pendukung (.pdf, .docx, .txt — opsional)
+                </button>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={isGenerating}
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#111827] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#1F2937] disabled:opacity-50"
+            >
+              {isGenerating ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
+                  Menyusun Memorandum Hukum...
+                </>
+              ) : (
+                <>
+                  <Scale className="h-4 w-4" strokeWidth={1.75} />
+                  Susun Legal Memorandum
+                </>
+              )}
+            </button>
+          </form>
+
+          {/* 2 Built-in 1-Click Sample Cases */}
+          <div className="space-y-2.5">
+            <p className="text-xs font-medium text-[#71717A]">
+              Contoh Kasus Siap Uji (1-Klik):
+            </p>
+            {SAMPLE_MEMO_CASES.map((sample, idx) => (
+              <button
+                key={sample.id}
+                type="button"
+                disabled={isGenerating}
+                onClick={() => handleSampleClick(idx)}
+                className="w-full rounded-xl border border-[#E5E5E3] bg-white p-4 text-left transition hover:border-[#111827]/40 disabled:opacity-50"
+              >
+                <p className="text-xs font-semibold text-[#18181B]">
+                  {sample.label}
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-[#52525B]">
+                  {sample.subtitle}
+                </p>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Right Column: Formal Law-Firm Legal Memorandum Paper View */}
+        <div className="xl:col-span-7">
+          {isGenerating ? (
+            <div className="flex min-h-[600px] flex-col items-center justify-center rounded-xl border border-[#E5E5E3] bg-white p-10 text-center">
+              <Loader2
+                className="h-6 w-6 animate-spin text-[#111827]"
+                strokeWidth={1.75}
+              />
+              <p className="mt-3 text-sm font-semibold text-[#18181B]">
+                Menyusun Analisis IRAC &amp; Panel 4 Perspektif Hukum...
+              </p>
+              <p className="mt-1 max-w-md text-xs text-[#71717A]">
+                Memeriksa pustaka undang-undang terverifikasi, menyusun matriks
+                mitigasi risiko, dan memvalidasi seluruh sitasi.
+              </p>
+            </div>
+          ) : activeMemo ? (
+            <div className="space-y-4">
+              {/* Export Action Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs text-[#71717A]">
+                  Disusun{" "}
+                  {new Date(activeMemo.createdAt).toLocaleString("id-ID", {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })}
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleExportPdf}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E5E3] bg-white px-3 py-1.5 text-xs font-medium text-[#18181B] hover:bg-[#F8F8F7]"
+                  >
+                    <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    Unduh Memo (.pdf)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportDocx}
+                    disabled={isExportingDocx}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#111827] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1F2937] disabled:opacity-50"
+                  >
+                    {isExportingDocx ? (
+                      <Loader2
+                        className="h-3.5 w-3.5 animate-spin"
+                        strokeWidth={1.75}
+                      />
+                    ) : (
+                      <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    )}
+                    Unduh Memo (.docx)
+                  </button>
+                </div>
+              </div>
+
+              {/* Paper Sheet */}
+              <article className="space-y-8 rounded-xl border border-[#E5E5E3] bg-white p-6 shadow-xs sm:p-9">
+                {/* Formal Memo Header */}
+                <header className="space-y-4 border-b border-[#111827] pb-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold uppercase tracking-widest text-[#71717A]">
+                      Memorandum Hukum Korporat
+                    </p>
+                    <span
+                      className={`inline-flex items-center rounded-md border px-2.5 py-1 text-xs font-semibold ${decisionBadgeStyle(activeMemo.memo.rekomendasi_keputusan)}`}
+                    >
+                      Rekomendasi: {activeMemo.memo.rekomendasi_keputusan}
+                    </span>
+                  </div>
+
+                  <dl className="grid gap-2 text-xs sm:grid-cols-12">
+                    <dt className="font-semibold text-[#71717A] sm:col-span-3">
+                      KEPADA
+                    </dt>
+                    <dd className="text-[#18181B] sm:col-span-9">
+                      {activeMemo.memo.kepada}
+                    </dd>
+                    <dt className="font-semibold text-[#71717A] sm:col-span-3">
+                      DARI
+                    </dt>
+                    <dd className="text-[#18181B] sm:col-span-9">
+                      {activeMemo.memo.dari}
+                    </dd>
+                    <dt className="font-semibold text-[#71717A] sm:col-span-3">
+                      TANGGAL / DIVISI
+                    </dt>
+                    <dd className="text-[#18181B] sm:col-span-9">
+                      {activeMemo.memo.tanggal} — {activeMemo.memo.divisi}
+                    </dd>
+                    <dt className="font-semibold text-[#71717A] sm:col-span-3">
+                      PERIHAL
+                    </dt>
+                    <dd className="font-semibold text-[#18181B] sm:col-span-9">
+                      {activeMemo.memo.perihal}
+                    </dd>
+                  </dl>
+                </header>
+
+                {/* 1. Ringkasan Eksekutif */}
+                <section className="space-y-2">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-[#71717A]">
+                    1. Ringkasan Eksekutif
+                  </h2>
+                  <p className="font-legal-serif text-[15.5px] leading-[1.8] text-[#18181B]">
+                    {activeMemo.memo.ringkasan_eksekutif}
+                  </p>
+                </section>
+
+                {/* 2. Analisis Hukum IRAC */}
+                <section className="space-y-4 border-t border-[#E5E5E3] pt-6">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-[#71717A]">
+                    2. Analisis Hukum (Metode IRAC)
+                  </h2>
+
+                  <div className="space-y-1.5">
+                    <h3 className="text-sm font-semibold text-[#18181B]">
+                      Issue (Pokok Permasalahan Hukum)
+                    </h3>
+                    <ol className="list-decimal space-y-1.5 pl-5 font-legal-serif text-[15px] leading-relaxed text-[#18181B]">
+                      {activeMemo.memo.irac.issue.map((iss, idx) => (
+                        <li key={idx}>{iss}</li>
+                      ))}
+                    </ol>
+                  </div>
+
+                  <div className="space-y-2">
+                    <h3 className="text-sm font-semibold text-[#18181B]">
+                      Rule (Dasar Hukum &amp; Norma Berlaku)
+                    </h3>
+                    <p className="font-legal-serif whitespace-pre-wrap text-[15px] leading-[1.8] text-[#18181B]">
+                      {activeMemo.memo.irac.rule}
+                    </p>
+                    {activeMemo.memo.daftar_sitasi.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {activeMemo.memo.daftar_sitasi.map((c, idx) => (
+                          <CitationPill
+                            key={`${c.source_id ?? c.regulasi}-${idx}`}
+                            citation={c}
+                            onClick={onInspectCitation}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <h3 className="text-sm font-semibold text-[#18181B]">
+                      Application (Penerapan Hukum terhadap Fakta)
+                    </h3>
+                    <p className="font-legal-serif whitespace-pre-wrap text-[15px] leading-[1.8] text-[#18181B]">
+                      {activeMemo.memo.irac.application}
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5 rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-4">
+                    <h3 className="text-sm font-semibold text-[#18181B]">
+                      Conclusion (Kesimpulan Hukum)
+                    </h3>
+                    <p className="font-legal-serif whitespace-pre-wrap text-[15px] leading-[1.8] text-[#18181B]">
+                      {activeMemo.memo.irac.conclusion}
+                    </p>
+                  </div>
+                </section>
+
+                {/* 3. Bedah Panel 4 Perspektif Hukum */}
+                <section className="space-y-3 border-t border-[#E5E5E3] pt-6">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-[#71717A]">
+                    3. Bedah Panel 4 Perspektif Hukum
+                  </h2>
+                  <FourPerspectivePanel
+                    perspectives={activeMemo.memo.perspektif_empat_counsel}
+                    compact
+                  />
+                </section>
+
+                {/* 4. Matriks Mitigasi Risiko */}
+                <section className="space-y-3 border-t border-[#E5E5E3] pt-6">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-[#71717A]">
+                    4. Matriks Mitigasi Risiko &amp; Rencana Aksi
+                  </h2>
+                  <div className="overflow-x-auto rounded-lg border border-[#E5E5E3]">
+                    <table className="w-full border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-[#E5E5E3] bg-[#F8F8F7] font-semibold text-[#52525B]">
+                          <th className="px-3.5 py-2.5">Risiko</th>
+                          <th className="px-3.5 py-2.5">Dampak</th>
+                          <th className="px-3.5 py-2.5">Langkah Mitigasi</th>
+                          <th className="px-3.5 py-2.5">Penanggung Jawab</th>
+                          <th className="px-3.5 py-2.5">Target</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E5E5E3]">
+                        {activeMemo.memo.matriks_mitigasi.map((row, idx) => (
+                          <tr key={idx}>
+                            <td className="px-3.5 py-3 font-medium text-[#18181B]">
+                              {row.risiko}
+                            </td>
+                            <td className="px-3.5 py-3">
+                              <RiskPill level={row.tingkat_dampak} />
+                            </td>
+                            <td className="px-3.5 py-3 leading-relaxed text-[#52525B]">
+                              {row.langkah_mitigasi}
+                            </td>
+                            <td className="px-3.5 py-3 text-[#18181B]">
+                              {row.penanggung_jawab}
+                            </td>
+                            <td className="whitespace-nowrap px-3.5 py-3 text-[#52525B]">
+                              {row.target_waktu}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+
+                {/* 5. Lampiran Daftar Sitasi */}
+                <section className="space-y-3 border-t border-[#E5E5E3] pt-6">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-[#71717A]">
+                    5. Lampiran Daftar Sitasi &amp; Sumber Hukum (Klik untuk
+                    Inspeksi / Verifikasi JDIH)
+                  </h2>
+                  <div className="flex flex-wrap gap-2">
+                    {activeMemo.memo.daftar_sitasi.map((c, idx) => (
+                      <CitationPill
+                        key={`${c.source_id ?? c.regulasi}-${idx}`}
+                        citation={c}
+                        onClick={onInspectCitation}
+                      />
+                    ))}
+                  </div>
+                </section>
+              </article>
+            </div>
+          ) : (
+            <div className="flex min-h-[600px] flex-col items-center justify-center rounded-xl border border-[#E5E5E3] bg-white p-10 text-center">
+              <FileText
+                className="h-9 w-9 text-[#D4D4D0]"
+                strokeWidth={1.5}
+              />
+              <h2 className="mt-3 text-sm font-semibold text-[#18181B]">
+                Lembar Memorandum Hukum
+              </h2>
+              <p className="mt-1 max-w-md text-xs leading-relaxed text-[#71717A]">
+                Isi kronologi perkara di sisi kiri atau pilih salah satu contoh
+                kasus untuk menyusun Legal Memorandum IRAC lengkap dengan Panel
+                4 Perspektif dan Matriks Mitigasi Risiko.
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

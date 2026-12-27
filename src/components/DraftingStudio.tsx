@@ -1,0 +1,1134 @@
+"use client";
+
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  AlertCircle,
+  Check,
+  ChevronLeft,
+  Copy,
+  Download,
+  FileText,
+  Loader2,
+  PenLine,
+  Search,
+  Send,
+} from "lucide-react";
+import {
+  DOCUMENT_CATALOG,
+  getCategoriesForInstitution,
+  getInstitutionProfile,
+} from "@/lib/document-catalog";
+import {
+  exportDraftContractDocx,
+  exportDraftContractPdf,
+} from "@/lib/exporters";
+import type {
+  CatalogDocumentItem,
+  DocumentFormSchemaType,
+  InstitutionType,
+  PlaybookRule,
+  StatuteCorpusEntry,
+  StudioDraftPayload,
+} from "@/types/legal";
+
+interface DraftingStudioProps {
+  institution: InstitutionType;
+  playbookRules: PlaybookRule[];
+  customCorpus: StatuteCorpusEntry[];
+  onDraftGenerated: (documentName: string, category: string) => void;
+  onDraftRevised: (documentName: string, instruction: string) => void;
+  onExportLogged: (format: "DOCX" | "PDF", title: string) => void;
+}
+
+interface FieldDef {
+  key: string;
+  label: string;
+  placeholder: string;
+  multiline?: boolean;
+  required?: boolean;
+  options?: string[];
+}
+
+const QUICK_CUSTOM_CHIPS = [
+  "Perjanjian bagi hasil 70% Pihak 1 dan 30% Pihak 2",
+  "Somasi keterlambatan pembayaran invoice 60 hari",
+  "Surat kuasa khusus gugatan wanprestasi perdata",
+];
+
+const CUSTOM_DOC_TYPE_HINTS = [
+  "Deteksi Otomatis dari Perintah",
+  "Perjanjian Kerja Sama / Bagi Hasil",
+  "Perjanjian Kerahasiaan (NDA)",
+  "Perjanjian Pengadaan / Vendor",
+  "Somasi / Teguran Hukum",
+  "Surat Kuasa Khusus",
+  "Gugatan / Jawaban Perdata",
+  "Surat Keputusan / Naskah Dinas",
+  "Laporan Audit / Management Letter",
+];
+
+const CUSTOM_POSTURES = ["Seimbang", "Lindungi Pihak 1", "Lindungi Pihak 2"];
+
+const SCHEMA_FIELDS: Record<DocumentFormSchemaType, FieldDef[]> = {
+  contract: [
+    {
+      key: "Pihak Pertama",
+      label: "Pihak Pertama (Perusahaan / Instansi Anda)",
+      placeholder: "Contoh: PT Nusantara Digital Teknologi",
+      required: true,
+    },
+    {
+      key: "Pihak Kedua",
+      label: "Pihak Kedua (Mitra / Rekanan)",
+      placeholder: "Contoh: PT Mitra Solusi Integrasi",
+      required: true,
+    },
+    {
+      key: "Objek & Ruang Lingkup",
+      label: "Objek & Ruang Lingkup Perjanjian",
+      placeholder:
+        "Uraikan ruang lingkup pekerjaan, barang, atau kerja sama...",
+      multiline: true,
+      required: true,
+    },
+    {
+      key: "Nilai & Pembayaran",
+      label: "Nilai & Ketentuan Pembayaran",
+      placeholder: "Contoh: Rp 500.000.000,- (belum PPN), termin 30/40/30",
+    },
+    {
+      key: "Jangka Waktu",
+      label: "Jangka Waktu",
+      placeholder: "Contoh: 12 (dua belas) bulan sejak penandatanganan",
+      required: true,
+    },
+    {
+      key: "Domisili Hukum",
+      label: "Domisili Hukum / Forum Sengketa",
+      placeholder: "Contoh: Pengadilan Negeri Jakarta Selatan / BANI",
+    },
+    {
+      key: "Posisi Negosiasi",
+      label: "Posisi Negosiasi",
+      placeholder: "",
+      options: ["Lindungi Perusahaan", "Seimbang", "Standar Umum"],
+    },
+    {
+      key: "Catatan Tambahan",
+      label: "Ketentuan Khusus / Catatan Tambahan",
+      placeholder:
+        "Opsional: SLA, HKI, UU PDP, atau syarat khusus lainnya...",
+      multiline: true,
+    },
+  ],
+  corporate_governance: [
+    {
+      key: "Nama Perusahaan / PT",
+      label: "Nama Perusahaan / Badan Usaha",
+      placeholder: "Contoh: PT Nusantara Digital Teknologi",
+      required: true,
+    },
+    {
+      key: "Nomor & Tanggal Rapat / Dokumen",
+      label: "Nomor & Tanggal Rapat atau Keputusan",
+      placeholder: "Contoh: 012/RUPS-LB/NDT/IV/2026 — 20 April 2026",
+    },
+    {
+      key: "Agenda / Objek Keputusan",
+      label: "Agenda / Objek Keputusan atau Perizinan",
+      placeholder:
+        "Uraikan mata acara RUPS, perubahan AD, pengangkatan Direksi, atau objek perizinan...",
+      multiline: true,
+      required: true,
+    },
+    {
+      key: "Kuorum & Pemegang Saham",
+      label: "Kuorum / Susunan Pemegang Saham / Organ PT",
+      placeholder:
+        "Contoh: Dihadiri 100% pemegang saham (PT A 60%, PT B 40%)",
+      multiline: true,
+    },
+    {
+      key: "Ketentuan Khusus",
+      label: "Ketentuan Khusus / Instruksi Tambahan",
+      placeholder:
+        "Contoh: Pemberian kuasa kepada Direksi untuk menyatakan keputusan di hadapan Notaris...",
+      multiline: true,
+    },
+  ],
+  litigation: [
+    {
+      key: "Instansi / Pengadilan Tujuan",
+      label: "Instansi / Pengadilan Tujuan",
+      placeholder:
+        "Contoh: Ketua Pengadilan Negeri Jakarta Selatan / PTUN Jakarta / Polda Metro Jaya",
+      required: true,
+    },
+    {
+      key: "Pihak Klien",
+      label: "Pihak Klien (Penggugat / Tergugat / Terdakwa / Pemohon)",
+      placeholder: "Contoh: PT Karya Mandiri Sentosa selaku Penggugat",
+      required: true,
+    },
+    {
+      key: "Pihak Lawan",
+      label: "Pihak Lawan (Tergugat / Termohon / Terlapor)",
+      placeholder: "Contoh: PT Mitra Logistik Abadi selaku Tergugat",
+      required: true,
+    },
+    {
+      key: "Nomor Perkara",
+      label: "Nomor Perkara (Opsional)",
+      placeholder:
+        "Contoh: 412/Pdt.G/2026/PN Jkt.Sel (kosongkan jika gugatan baru)",
+    },
+    {
+      key: "Ringkasan Fakta / Posita",
+      label: "Ringkasan Fakta / Posita / Kronologi",
+      placeholder:
+        "Uraikan kronologi hubungan hukum, wanprestasi/PMH/tindak pidana, dan dasar hukumnya...",
+      multiline: true,
+      required: true,
+    },
+    {
+      key: "Tuntutan / Petitum Utama",
+      label: "Tuntutan / Petitum / Permohonan Utama",
+      placeholder:
+        "Uraikan amar putusan, nilai ganti rugi, atau permohonan yang dimintakan...",
+      multiline: true,
+      required: true,
+    },
+  ],
+  audit: [
+    {
+      key: "Nama Entitas Diaudit",
+      label: "Nama Entitas yang Diaudit",
+      placeholder: "Contoh: PT Sentosa Manufaktur Nusantara",
+      required: true,
+    },
+    {
+      key: "Periode & Ruang Lingkup Audit",
+      label: "Periode & Ruang Lingkup Audit",
+      placeholder:
+        "Contoh: Tahun Buku 2024–2026 (Cut-off 31 Maret 2026) — Korporasi, Izin OSS, Kontrak & Sengketa",
+      required: true,
+    },
+    {
+      key: "Tim Auditor / Penanggung Jawab",
+      label: "Tim Auditor / Penanggung Jawab",
+      placeholder: "Contoh: Tim Audit Hukum Independen / Divisi Legal Audit",
+    },
+    {
+      key: "Objek Dokumen & Temuan Utama",
+      label: "Objek Dokumen / Temuan Utama",
+      placeholder:
+        "Uraikan dokumen yang diperiksa, deviasi regulasi, atau red flags yang ditemukan...",
+      multiline: true,
+      required: true,
+    },
+    {
+      key: "Standar Acuan Audit",
+      label: "Standar Acuan Audit",
+      placeholder:
+        "Contoh: UU PT No. 40/2007, PP No. 5/2021 (OSS RBA), UU PDP No. 27/2022, Standar HKHPM",
+    },
+  ],
+  government_reg: [
+    {
+      key: "Instansi / Kementerian / Pemda",
+      label: "Instansi / Kementerian / Pemerintah Daerah",
+      placeholder:
+        "Contoh: Pemerintah Provinsi DKI Jakarta / Kementerian Perdagangan",
+      required: true,
+    },
+    {
+      key: "Judul Peraturan / Naskah Dinas",
+      label: "Judul Peraturan / Naskah Dinas",
+      placeholder:
+        "Contoh: Peraturan Gubernur tentang Penyelenggaraan Layanan Perizinan Digital",
+      required: true,
+    },
+    {
+      key: "Pejabat Penandatangan",
+      label: "Pejabat Penandatangan",
+      placeholder: "Contoh: Gubernur / Menteri / Kepala Dinas",
+      required: true,
+    },
+    {
+      key: "Dasar Hukum / Konsiderans Utama",
+      label: "Dasar Hukum / Konsiderans Utama",
+      placeholder:
+        "Uraikan urgensi filosofis/sosiologis/yuridis dan peraturan perundang-undangan yang lebih tinggi...",
+      multiline: true,
+    },
+    {
+      key: "Pokok Muatan / Diktum",
+      label: "Pokok Muatan / Diktum yang Diatur",
+      placeholder:
+        "Uraikan norma pokok, kewenangan, prosedur, sanksi administratif, atau diktum keputusan...",
+      multiline: true,
+      required: true,
+    },
+  ],
+  advocacy_admin: [
+    {
+      key: "Instansi / Penerima",
+      label: "Instansi / Pihak Penerima",
+      placeholder:
+        "Contoh: Direktur Eksekutif LBH / Majelis Hakim / Managing Partner",
+      required: true,
+    },
+    {
+      key: "Identitas Pemohon / Klien / Subjek",
+      label: "Identitas Pemohon / Klien / Subjek",
+      placeholder: "Nama pemohon, kelompok masyarakat, atau klien korporasi",
+      required: true,
+    },
+    {
+      key: "Isu Hukum & Kronologi",
+      label: "Isu Hukum & Kronologi Singkat",
+      placeholder:
+        "Uraikan latar belakang peristiwa, isu hukum/HAM, atau pokok administrasi...",
+      multiline: true,
+      required: true,
+    },
+    {
+      key: "Tujuan / Rekomendasi Utama",
+      label: "Tujuan / Rekomendasi Utama",
+      placeholder:
+        "Uraikan rekomendasi kebijakan, layanan bantuan hukum, atau tindak lanjut...",
+      multiline: true,
+    },
+    {
+      key: "Lampiran / Bukti Pendukung",
+      label: "Lampiran / Bukti Pendukung",
+      placeholder:
+        "Contoh: KTP, SKTM, bukti transfer, korespondensi, atau berita acara...",
+    },
+  ],
+};
+
+export function DraftingStudio({
+  institution,
+  playbookRules,
+  customCorpus,
+  onDraftGenerated,
+  onDraftRevised,
+  onExportLogged,
+}: DraftingStudioProps) {
+  const [studioMode, setStudioMode] = useState<"custom" | "structured">(
+    "custom"
+  );
+
+  // Custom Prompt Mode state
+  const [customPrompt, setCustomPrompt] = useState("");
+  const [documentTypeHint, setDocumentTypeHint] = useState(
+    CUSTOM_DOC_TYPE_HINTS[0]
+  );
+  const [customPosture, setCustomPosture] = useState(CUSTOM_POSTURES[0]);
+
+  // Structured Catalog Mode state
+  const [showAllInstitutions, setShowAllInstitutions] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
+  const [selectedDoc, setSelectedDoc] = useState<CatalogDocumentItem | null>(
+    null
+  );
+  const [fields, setFields] = useState<Record<string, string>>({});
+
+  // Shared Output & Inline Revision state
+  const [activeDocTitle, setActiveDocTitle] = useState("Draf Dokumen Hukum");
+  const [draftText, setDraftText] = useState("");
+  const [missingFields, setMissingFields] = useState<string[]>([]);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [isExportingDocx, setIsExportingDocx] = useState(false);
+
+  const [revisionInput, setRevisionInput] = useState("");
+  const [isRevising, setIsRevising] = useState(false);
+  const [revisionSavedNotice, setRevisionSavedNotice] = useState(false);
+
+  const activeProfile = getInstitutionProfile(institution);
+
+  useEffect(() => {
+    setSelectedCategory("ALL");
+  }, [institution, showAllInstitutions]);
+
+  const categories = useMemo(
+    () =>
+      getCategoriesForInstitution(showAllInstitutions ? "all" : institution),
+    [institution, showAllInstitutions]
+  );
+
+  const filteredCatalog = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return DOCUMENT_CATALOG.filter((item) => {
+      if (!showAllInstitutions && item.institution !== institution) {
+        return false;
+      }
+      if (selectedCategory !== "ALL" && item.category !== selectedCategory) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        item.name.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q) ||
+        item.shortDesc.toLowerCase().includes(q)
+      );
+    });
+  }, [institution, showAllInstitutions, selectedCategory, searchQuery]);
+
+  const handleSelectDocument = (doc: CatalogDocumentItem) => {
+    setSelectedDoc(doc);
+    setActiveDocTitle(doc.name);
+    setDraftText("");
+    setMissingFields([]);
+    setErrorMessage(null);
+    const initial: Record<string, string> = {};
+    for (const f of SCHEMA_FIELDS[doc.formSchemaType]) {
+      initial[f.key] = f.options ? f.options[0] : "";
+    }
+    setFields(initial);
+  };
+
+  const handleGenerateCustom = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!customPrompt.trim()) return;
+    setErrorMessage(null);
+    setIsGenerating(true);
+
+    try {
+      const res = await fetch("/api/draft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "custom",
+          customPrompt: customPrompt.trim(),
+          documentTypeHint,
+          negotiationPosture: customPosture,
+          institution,
+          playbookRules,
+          customCorpus,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMessage(
+          data.error || "Gagal menyusun draf dokumen. Silakan coba kembali."
+        );
+        return;
+      }
+
+      const title = data.documentTitle || "Draf Dokumen Hukum";
+      setActiveDocTitle(title);
+      setDraftText(data.draftText || "");
+      setMissingFields(
+        Array.isArray(data.missingFields) ? data.missingFields : []
+      );
+      onDraftGenerated(title, "Perintah Bebas");
+    } catch {
+      setErrorMessage(
+        "Terjadi gangguan jaringan saat menghubungi server penyusunan berkas."
+      );
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleGenerateStructured = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedDoc) return;
+    setErrorMessage(null);
+    setIsGenerating(true);
+
+    const payload: StudioDraftPayload = {
+      documentId: selectedDoc.id,
+      documentName: selectedDoc.name,
+      institution: selectedDoc.institution,
+      category: selectedDoc.category,
+      formSchemaType: selectedDoc.formSchemaType,
+      structureGuide: selectedDoc.structureGuide,
+      fields,
+    };
+
+    try {
+      const res = await fetch("/api/draft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "structured",
+          studioPayload: payload,
+          institution: selectedDoc.institution,
+          playbookRules,
+          customCorpus,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMessage(
+          data.error || "Gagal menyusun naskah berkas. Silakan coba kembali."
+        );
+        return;
+      }
+
+      setActiveDocTitle(selectedDoc.name);
+      setDraftText(data.draftText || "");
+      setMissingFields(
+        Array.isArray(data.missingFields) ? data.missingFields : []
+      );
+      onDraftGenerated(selectedDoc.name, selectedDoc.category);
+    } catch {
+      setErrorMessage(
+        "Terjadi gangguan jaringan saat menghubungi server penyusunan berkas."
+      );
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleApplyRevision = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!draftText.trim() || !revisionInput.trim() || isRevising) return;
+    setErrorMessage(null);
+    setIsRevising(true);
+
+    const instruction = revisionInput.trim();
+    try {
+      const res = await fetch("/api/draft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "revise",
+          currentDraft: draftText,
+          revisionInstruction: instruction,
+          documentTitle: activeDocTitle,
+          institution,
+          playbookRules,
+          customCorpus,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMessage(
+          data.error || "Gagal menerapkan revisi pada draf. Silakan coba lagi."
+        );
+        return;
+      }
+
+      setDraftText(data.draftText || draftText);
+      setMissingFields(
+        Array.isArray(data.missingFields) ? data.missingFields : []
+      );
+      setRevisionInput("");
+      setRevisionSavedNotice(true);
+      setTimeout(() => setRevisionSavedNotice(false), 2200);
+      onDraftRevised(activeDocTitle, instruction);
+    } catch {
+      setErrorMessage("Gangguan jaringan saat menerapkan revisi draf.");
+    } finally {
+      setIsRevising(false);
+    }
+  };
+
+  const handleCopy = async () => {
+    if (!draftText) return;
+    await navigator.clipboard.writeText(draftText);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+
+  const handleExportDocx = async () => {
+    if (!draftText) return;
+    setIsExportingDocx(true);
+    try {
+      await exportDraftContractDocx(activeDocTitle, draftText);
+      onExportLogged("DOCX", activeDocTitle);
+    } finally {
+      setIsExportingDocx(false);
+    }
+  };
+
+  const handleExportPdf = async () => {
+    if (!draftText) return;
+    await exportDraftContractPdf(activeDocTitle, draftText);
+    onExportLogged("PDF", activeDocTitle);
+  };
+
+  const renderModeSwitcher = () => (
+    <div className="inline-flex rounded-lg border border-[#E5E5E3] bg-white p-1">
+      <button
+        type="button"
+        onClick={() => setStudioMode("custom")}
+        className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition ${
+          studioMode === "custom"
+            ? "bg-[#111827] text-white"
+            : "text-[#52525B] hover:text-[#18181B]"
+        }`}
+      >
+        Perintah Bebas
+      </button>
+      <button
+        type="button"
+        onClick={() => setStudioMode("structured")}
+        className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition ${
+          studioMode === "structured"
+            ? "bg-[#111827] text-white"
+            : "text-[#52525B] hover:text-[#18181B]"
+        }`}
+      >
+        Form Terstruktur
+      </button>
+    </div>
+  );
+
+  const renderPaperPreviewPanel = () => (
+    <div className="flex flex-col lg:col-span-7">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs font-medium text-[#71717A]">
+          Pratinjau Dokumen (dapat disunting langsung)
+        </p>
+        {draftText && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCopy}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E5E3] bg-white px-3 py-1.5 text-xs font-medium text-[#18181B] hover:bg-[#F8F8F7]"
+            >
+              {copied ? (
+                <Check
+                  className="h-3.5 w-3.5 text-[#065F46]"
+                  strokeWidth={1.75}
+                />
+              ) : (
+                <Copy className="h-3.5 w-3.5" strokeWidth={1.75} />
+              )}
+              {copied ? "Tersalin" : "Salin"}
+            </button>
+            <button
+              type="button"
+              onClick={handleExportPdf}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E5E3] bg-white px-3 py-1.5 text-xs font-medium text-[#18181B] hover:bg-[#F8F8F7]"
+            >
+              <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+              Unduh .pdf
+            </button>
+            <button
+              type="button"
+              onClick={handleExportDocx}
+              disabled={isExportingDocx}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#111827] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1F2937] disabled:opacity-50"
+            >
+              {isExportingDocx ? (
+                <Loader2
+                  className="h-3.5 w-3.5 animate-spin"
+                  strokeWidth={1.75}
+                />
+              ) : (
+                <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+              )}
+              Unduh .docx
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Missing Fields Placeholder Checklist */}
+      {draftText && missingFields.length > 0 && (
+        <div className="mb-3 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3.5">
+          <p className="text-xs font-semibold text-[#92400E]">
+            Bagian yang perlu dilengkapi sebelum finalisasi (
+            {missingFields.length}):
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {missingFields.map((field) => (
+              <span
+                key={field}
+                className="rounded border border-[#FDE68A] bg-white px-2 py-0.5 text-[11px] font-medium text-[#92400E]"
+              >
+                [{field}]
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* A4 Legal Paper Sheet */}
+      <div className="flex flex-1 flex-col rounded-xl border border-[#E5E5E3] bg-white p-6 shadow-xs sm:p-10">
+        {isGenerating ? (
+          <div className="flex flex-1 flex-col items-center justify-center py-24 text-center">
+            <Loader2
+              className="h-6 w-6 animate-spin text-[#111827]"
+              strokeWidth={1.75}
+            />
+            <p className="mt-3 text-sm font-medium text-[#18181B]">
+              Menyusun Naskah Resmi...
+            </p>
+            <p className="mt-1 text-xs text-[#71717A]">
+              Menerapkan struktur baku hukum Indonesia, Standar Perusahaan, dan
+              Pustaka Terverifikasi.
+            </p>
+          </div>
+        ) : draftText ? (
+          <textarea
+            value={draftText}
+            onChange={(e) => setDraftText(e.target.value)}
+            className="font-legal-serif min-h-[560px] w-full flex-1 resize-y bg-transparent text-[15px] leading-[1.8] text-[#18181B] focus:outline-none"
+          />
+        ) : (
+          <div className="flex flex-1 flex-col items-center justify-center py-24 text-center">
+            <FileText className="h-8 w-8 text-[#D4D4D0]" strokeWidth={1.5} />
+            <p className="mt-3 text-sm font-medium text-[#18181B]">
+              Lembar Naskah Siap Disusun
+            </p>
+            <p className="mt-1 max-w-sm text-xs leading-relaxed text-[#71717A]">
+              {studioMode === "custom"
+                ? "Tulis instruksi bebas di sisi kiri lalu klik Susun Draf Dokumen untuk menghasilkan naskah hukum lengkap di sini."
+                : "Lengkapi formulir di sisi kiri lalu klik Susun Berkas untuk menampilkan naskah lengkap di sini."}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Inline Revision Bar directly below Paper Preview */}
+      {draftText && (
+        <form
+          onSubmit={handleApplyRevision}
+          className="mt-3 rounded-xl border border-[#E5E5E3] bg-white p-3"
+        >
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <PenLine
+                className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717A]"
+                strokeWidth={1.75}
+              />
+              <input
+                type="text"
+                value={revisionInput}
+                onChange={(e) => setRevisionInput(e.target.value)}
+                disabled={isRevising}
+                placeholder="Minta revisi cepat pada draf ini... (misal: ubah jadi 60:40, tambah klausul denda 1%/hari, perketat kerahasiaan)"
+                className="w-full rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] py-2 pl-8 pr-3 text-xs text-[#18181B] placeholder:text-[#71717A] focus:border-[#111827] focus:bg-white focus:outline-none disabled:opacity-50"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={isRevising || !revisionInput.trim()}
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#111827] px-3.5 py-2 text-xs font-medium text-white transition hover:bg-[#1F2937] disabled:opacity-50"
+            >
+              {isRevising ? (
+                <>
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin"
+                    strokeWidth={1.75}
+                  />
+                  Merevisi...
+                </>
+              ) : (
+                <>
+                  <Send className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  Terapkan Revisi
+                </>
+              )}
+            </button>
+          </div>
+          {revisionSavedNotice && (
+            <p className="mt-1.5 text-[11px] font-medium text-[#065F46]">
+              Revisi berhasil diterapkan pada naskah dan dicatat ke Log Audit.
+            </p>
+          )}
+        </form>
+      )}
+    </div>
+  );
+
+  // MODE A: PERINTAH BEBAS (Quick Custom Mode)
+  if (studioMode === "custom") {
+    return (
+      <div className="mx-auto max-w-6xl space-y-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-[#18181B]">
+              Studio Berkas
+            </h1>
+            <p className="mt-1 text-sm text-[#52525B]">
+              Susun berkas hukum secara cepat dari satu instruksi bebas, atau
+              beralih ke Form Terstruktur untuk 90+ templat baku.
+            </p>
+          </div>
+          {renderModeSwitcher()}
+        </div>
+
+        {errorMessage && (
+          <div className="flex items-start gap-2.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-4 text-sm text-[#991B1B]">
+            <AlertCircle
+              className="mt-0.5 h-4 w-4 shrink-0"
+              strokeWidth={1.75}
+            />
+            <span>{errorMessage}</span>
+          </div>
+        )}
+
+        <div className="grid gap-6 lg:grid-cols-12">
+          {/* Left: Perintah Bebas Form */}
+          <form
+            onSubmit={handleGenerateCustom}
+            className="space-y-4 rounded-xl border border-[#E5E5E3] bg-white p-6 lg:col-span-5"
+          >
+            <div>
+              <label className="block text-xs font-semibold text-[#18181B]">
+                Instruksi Penyusunan Dokumen
+              </label>
+              <textarea
+                rows={7}
+                required
+                value={customPrompt}
+                onChange={(e) => setCustomPrompt(e.target.value)}
+                placeholder="Tulis instruksi bebas... Contoh: Buatkan perjanjian kerja sama bagi hasil dengan pembagian Pihak 1 sebesar 70% dan Pihak 2 sebesar 30%, jangka waktu 2 tahun, penyelesaian sengketa di PN Surabaya."
+                className="mt-2 w-full rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-3 text-sm leading-relaxed text-[#18181B] placeholder:text-[#71717A] focus:border-[#111827] focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            {/* 3 Subtle 1-Click Quick-Fill Chips */}
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-medium text-[#71717A]">
+                Contoh cepat (klik untuk isi):
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {QUICK_CUSTOM_CHIPS.map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => setCustomPrompt(chip)}
+                    className="rounded-md border border-[#E5E5E3] bg-[#F8F8F7] px-2.5 py-1 text-left text-xs text-[#52525B] transition hover:border-[#111827]/40 hover:bg-white hover:text-[#18181B]"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Optional Compact Selectors */}
+            <div className="space-y-3 border-t border-[#E5E5E3] pt-4">
+              <div>
+                <label className="block text-xs font-medium text-[#18181B]">
+                  Jenis Berkas (Opsional)
+                </label>
+                <select
+                  value={documentTypeHint}
+                  onChange={(e) => setDocumentTypeHint(e.target.value)}
+                  className="mt-1.5 w-full rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-3 py-2 text-xs text-[#18181B] focus:border-[#111827] focus:bg-white focus:outline-none"
+                >
+                  {CUSTOM_DOC_TYPE_HINTS.map((hint) => (
+                    <option key={hint} value={hint}>
+                      {hint}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#18181B]">
+                  Posisi Negosiasi
+                </label>
+                <div className="mt-1.5 grid grid-cols-3 gap-2">
+                  {CUSTOM_POSTURES.map((posture) => (
+                    <button
+                      key={posture}
+                      type="button"
+                      onClick={() => setCustomPosture(posture)}
+                      className={`rounded-lg border px-2 py-2 text-xs font-medium transition ${
+                        customPosture === posture
+                          ? "border-[#111827] bg-[#111827] text-white"
+                          : "border-[#E5E5E3] bg-[#F8F8F7] text-[#52525B] hover:text-[#18181B]"
+                      }`}
+                    >
+                      {posture}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isGenerating || !customPrompt.trim()}
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#111827] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#1F2937] disabled:opacity-50"
+            >
+              {isGenerating ? (
+                <>
+                  <Loader2
+                    className="h-4 w-4 animate-spin"
+                    strokeWidth={1.75}
+                  />
+                  Menyusun Draf Dokumen...
+                </>
+              ) : (
+                <>
+                  <FileText className="h-4 w-4" strokeWidth={1.75} />
+                  Susun Draf Dokumen
+                </>
+              )}
+            </button>
+          </form>
+
+          {/* Right: Live A4 Paper Preview + Missing Placeholders + Inline Revision Bar */}
+          {renderPaperPreviewPanel()}
+        </div>
+      </div>
+    );
+  }
+
+  // MODE B: FORM TERSTRUKTUR — Step 1 Catalog Picker
+  if (!selectedDoc) {
+    return (
+      <div className="mx-auto max-w-6xl space-y-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-[#18181B]">
+              Studio Berkas
+            </h1>
+            <p className="mt-1 text-sm text-[#52525B]">
+              Pilih templat terstruktur untuk{" "}
+              <span className="font-medium text-[#18181B]">
+                {showAllInstitutions
+                  ? "Semua Instansi (5 Sektor)"
+                  : activeProfile.label}
+              </span>{" "}
+              — {filteredCatalog.length} berkas tersedia.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {renderModeSwitcher()}
+          </div>
+        </div>
+
+        {/* Search & Filter Row */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => setSelectedCategory("ALL")}
+              className={`rounded-md border px-3 py-1.5 text-xs font-medium transition ${
+                selectedCategory === "ALL"
+                  ? "border-[#111827] bg-[#111827] text-white"
+                  : "border-[#E5E5E3] bg-white text-[#52525B] hover:text-[#18181B]"
+              }`}
+            >
+              Semua Kategori
+            </button>
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={`rounded-md border px-3 py-1.5 text-xs font-medium transition ${
+                  selectedCategory === cat
+                    ? "border-[#111827] bg-[#111827] text-white"
+                    : "border-[#E5E5E3] bg-white text-[#52525B] hover:text-[#18181B]"
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717A]"
+                strokeWidth={1.75}
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari jenis berkas..."
+                className="w-52 rounded-lg border border-[#E5E5E3] bg-white py-1.5 pl-8 pr-3 text-xs text-[#18181B] placeholder:text-[#71717A] focus:border-[#111827] focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowAllInstitutions((prev) => !prev)}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                showAllInstitutions
+                  ? "border-[#111827] bg-[#111827] text-white"
+                  : "border-[#E5E5E3] bg-white text-[#52525B] hover:text-[#18181B]"
+              }`}
+            >
+              {showAllInstitutions ? "Semua Instansi" : "Tampilkan Semua"}
+            </button>
+          </div>
+        </div>
+
+        {/* Document Cards Grid */}
+        {filteredCatalog.length === 0 ? (
+          <div className="rounded-xl border border-[#E5E5E3] bg-white p-10 text-center text-sm text-[#71717A]">
+            Tidak ditemukan berkas yang cocok dengan pencarian Anda.
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredCatalog.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleSelectDocument(item)}
+                className="group flex flex-col justify-between rounded-xl border border-[#E5E5E3] bg-white p-4 text-left transition hover:border-[#111827]/50"
+              >
+                <div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded bg-[#F4F4F5] px-2 py-0.5 text-[11px] font-medium text-[#52525B]">
+                      {item.category}
+                    </span>
+                    {showAllInstitutions && (
+                      <span className="rounded border border-[#E5E5E3] px-1.5 py-0.5 text-[10px] text-[#71717A]">
+                        {getInstitutionProfile(item.institution).shortLabel}
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="mt-2 text-sm font-semibold text-[#18181B] group-hover:text-[#111827]">
+                    {item.name}
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-[#52525B]">
+                    {item.shortDesc}
+                  </p>
+                </div>
+                <span className="mt-3 text-xs font-medium text-[#111827]">
+                  Susun berkas
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // MODE B: FORM TERSTRUKTUR — Step 2 Tailored Form + Paper Preview
+  const currentFields = SCHEMA_FIELDS[selectedDoc.formSchemaType];
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <button
+            type="button"
+            onClick={() => setSelectedDoc(null)}
+            className="inline-flex items-center gap-1 text-xs font-medium text-[#52525B] hover:text-[#18181B]"
+          >
+            <ChevronLeft className="h-3.5 w-3.5" strokeWidth={1.75} />
+            Kembali ke Katalog Berkas
+          </button>
+          <h1 className="mt-1.5 text-xl font-semibold tracking-tight text-[#18181B]">
+            {selectedDoc.name}
+          </h1>
+          <p className="mt-0.5 text-xs text-[#71717A]">
+            {getInstitutionProfile(selectedDoc.institution).label} —{" "}
+            {selectedDoc.category}
+          </p>
+        </div>
+        {renderModeSwitcher()}
+      </div>
+
+      {errorMessage && (
+        <div className="flex items-start gap-2.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-4 text-sm text-[#991B1B]">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
+          <span>{errorMessage}</span>
+        </div>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-12">
+        <form
+          onSubmit={handleGenerateStructured}
+          className="space-y-4 rounded-xl border border-[#E5E5E3] bg-white p-6 lg:col-span-5"
+        >
+          <div className="rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-3 text-xs leading-relaxed text-[#52525B]">
+            <span className="font-semibold text-[#18181B]">
+              Struktur Resmi:{" "}
+            </span>
+            {selectedDoc.structureGuide}
+          </div>
+
+          {currentFields.map((field) => (
+            <div key={field.key}>
+              <label className="block text-xs font-medium text-[#18181B]">
+                {field.label}
+              </label>
+
+              {field.options ? (
+                <div className="mt-1.5 grid grid-cols-3 gap-2">
+                  {field.options.map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() =>
+                        setFields((prev) => ({ ...prev, [field.key]: opt }))
+                      }
+                      className={`rounded-lg border px-2 py-2 text-xs font-medium transition ${
+                        fields[field.key] === opt
+                          ? "border-[#111827] bg-[#111827] text-white"
+                          : "border-[#E5E5E3] bg-[#F8F8F7] text-[#52525B] hover:text-[#18181B]"
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+              ) : field.multiline ? (
+                <textarea
+                  rows={3}
+                  required={field.required}
+                  value={fields[field.key] ?? ""}
+                  onChange={(e) =>
+                    setFields((prev) => ({
+                      ...prev,
+                      [field.key]: e.target.value,
+                    }))
+                  }
+                  placeholder={field.placeholder}
+                  className="mt-1.5 w-full rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-3 py-2 text-sm text-[#18181B] placeholder:text-[#71717A] focus:border-[#111827] focus:bg-white focus:outline-none"
+                />
+              ) : (
+                <input
+                  type="text"
+                  required={field.required}
+                  value={fields[field.key] ?? ""}
+                  onChange={(e) =>
+                    setFields((prev) => ({
+                      ...prev,
+                      [field.key]: e.target.value,
+                    }))
+                  }
+                  placeholder={field.placeholder}
+                  className="mt-1.5 w-full rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-3 py-2 text-sm text-[#18181B] placeholder:text-[#71717A] focus:border-[#111827] focus:bg-white focus:outline-none"
+                />
+              )}
+            </div>
+          ))}
+
+          <button
+            type="submit"
+            disabled={isGenerating}
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#111827] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#1F2937] disabled:opacity-50"
+          >
+            {isGenerating ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
+                Menyusun Naskah Resmi...
+              </>
+            ) : (
+              <>
+                <FileText className="h-4 w-4" strokeWidth={1.75} />
+                Susun Berkas
+              </>
+            )}
+          </button>
+        </form>
+
+        {renderPaperPreviewPanel()}
+      </div>
+    </div>
+  );
+}
