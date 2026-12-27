@@ -1,0 +1,389 @@
+"use client";
+
+import React, { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import {
+  AlertCircle,
+  ArrowRight,
+  BookOpen,
+  Check,
+  Loader2,
+  MessageSquare,
+  RefreshCw,
+  Send,
+} from "lucide-react";
+import {
+  CitationInspectorDrawer,
+  CitationPill,
+} from "@/components/CitationInspectorDrawer";
+import { PiiAnonymizerBar } from "@/components/PiiAnonymizerBar";
+import { PortalFooter } from "@/components/PortalFooter";
+import { PortalHeader } from "@/components/PortalHeader";
+import { VoiceNoteTrigger } from "@/components/VoiceNoteTrigger";
+import { anonymizeIndonesianPii } from "@/lib/anonymizer";
+import { PLAIN_LEGAL_GLOSSARY } from "@/lib/plain-terms";
+import { LegalStorageService } from "@/lib/storage";
+import { useUxMode } from "@/lib/ux-mode";
+import type { AskLawResponse } from "@/app/api/ask-law/route";
+import type { StatuteCorpusEntry, VerifiedCitation } from "@/types/legal";
+
+const SAMPLE_QUESTIONS = [
+  "Kalau di-PHK mendadak tanpa surat peringatan, saya berhak dapat pesangon berapa?",
+  "Penyewa ruko telat bayar sewa 3 bulan, apakah pemilik boleh langsung mengusir?",
+  "Apa syarat dasar mendirikan PT dan mengurus NIB di OSS untuk usaha baru?",
+  "Batas waktu mengajukan banding perkara perdata setelah putusan berapa hari?",
+];
+
+function KlinikInner() {
+  const searchParams = useSearchParams();
+  const [uxMode] = useUxMode();
+  const [question, setQuestion] = useState("");
+  const [piiEnabled, setPiiEnabled] = useState(true);
+  const [customPii, setCustomPii] = useState("");
+  const [customCorpus, setCustomCorpus] = useState<StatuteCorpusEntry[]>([]);
+
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [errorRetryable, setErrorRetryable] = useState(false);
+  const [result, setResult] = useState<AskLawResponse | null>(null);
+  const [inspectedCitation, setInspectedCitation] =
+    useState<VerifiedCitation | null>(null);
+
+  useEffect(() => {
+    setCustomCorpus(LegalStorageService.getCustomCorpus());
+  }, []);
+
+  const askQuestion = async (qOverride?: string) => {
+    const rawQ = (qOverride ?? question).trim();
+    if (!rawQ || isLoading) return;
+    setErrorMsg(null);
+    setErrorRetryable(false);
+    setIsLoading(true);
+    try {
+      const terms = customPii
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const safeQ = piiEnabled
+        ? anonymizeIndonesianPii(rawQ, terms).maskedText
+        : rawQ;
+
+      const res = await fetch("/api/ask-law", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: safeQ,
+          uxMode,
+          customCorpus,
+        }),
+      });
+      const text = await res.text();
+      let data: {
+        result?: AskLawResponse;
+        error?: string;
+        retryable?: boolean;
+      } = {};
+      try {
+        data = JSON.parse(text);
+      } catch {
+        data = {
+          error: "Respon server tidak valid. Silakan coba lagi.",
+          retryable: true,
+        };
+      }
+
+      if (!res.ok || !data.result) {
+        setErrorMsg(data.error || "Gagal memproses pertanyaan hukum.");
+        setErrorRetryable(data.retryable !== false);
+        return;
+      }
+      setResult(data.result);
+    } catch {
+      setErrorMsg("Gangguan koneksi saat menghubungi Klinik Tanya Hukum.");
+      setErrorRetryable(true);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    const initialQ = searchParams.get("q");
+    if (initialQ && initialQ.trim()) {
+      setQuestion(initialQ.trim());
+      void askQuestion(initialQ.trim());
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div className="flex min-h-screen flex-col bg-[#F8F8F7] text-[#0F172A]">
+      <PortalHeader />
+
+      <main className="flex-1 px-4 py-10 sm:px-8">
+        <div className="mx-auto max-w-4xl space-y-6">
+          <div className="space-y-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E5E3] bg-white px-3 py-1 text-[11px] font-medium text-[#475569]">
+              <MessageSquare className="h-3.5 w-3.5" strokeWidth={1.75} />
+              Klinik Tanya Hukum —{" "}
+              {uxMode === "simpel" ? "Mode Bahasa Awam" : "Mode Profesional"}
+            </span>
+            <h1 className="font-legal-serif text-3xl font-bold text-[#0F172A]">
+              Tanya Masalah Hukum dengan Bahasa Sehari-hari
+            </h1>
+            <p className="text-sm leading-relaxed text-[#475569]">
+              Ceritakan pertanyaanmu lewat ketikan atau Voice Note. Jawaban
+              dilengkapi langkah praktis, penjelasan istilah sederhana, dan
+              rujukan pasal asli yang berlaku.
+            </p>
+          </div>
+
+          {/* Input Box */}
+          <div className="rounded-xl border border-[#E5E5E3] bg-white p-5 space-y-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void askQuestion();
+              }}
+              className="space-y-3"
+            >
+              <textarea
+                rows={4}
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                placeholder="Tulis pertanyaan hukum Anda di sini... Contoh: Kalau di-PHK mendadak apakah berhak dapat pesangon?"
+                className="w-full rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-3.5 text-sm leading-relaxed text-[#0F172A] placeholder:text-[#71717A] focus:border-[#111827] focus:bg-white focus:outline-none"
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <VoiceNoteTrigger
+                  institution="perusahaan"
+                  mode="chat"
+                  label="Tanya Pakai Suara (VN)"
+                  disabled={isLoading}
+                  onResult={(vn) => {
+                    const safe = anonymizeIndonesianPii(
+                      vn.instruksi_rapi
+                    ).maskedText;
+                    setQuestion(safe);
+                    void askQuestion(safe);
+                  }}
+                />
+                <button
+                  type="submit"
+                  disabled={isLoading || !question.trim()}
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#111827] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#1F2937] disabled:opacity-50"
+                >
+                  {isLoading ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+                      Mencari Dasar Hukum...
+                    </>
+                  ) : (
+                    <>
+                      <Send className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      Tanyakan Sekarang
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+
+            {/* 4 Sample Questions */}
+            <div className="space-y-1.5 border-t border-[#E5E5E3] pt-3">
+              <p className="text-[11px] font-medium text-[#71717A]">
+                Contoh pertanyaan siap klik:
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {SAMPLE_QUESTIONS.map((sq) => (
+                  <button
+                    key={sq}
+                    type="button"
+                    disabled={isLoading}
+                    onClick={() => {
+                      setQuestion(sq);
+                      void askQuestion(sq);
+                    }}
+                    className="rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-3 py-1.5 text-left text-xs text-[#475569] transition hover:border-[#111827] hover:bg-white hover:text-[#0F172A]"
+                  >
+                    {sq}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <PiiAnonymizerBar
+              enabled={piiEnabled}
+              onToggle={setPiiEnabled}
+              customTermsRaw={customPii}
+              onChangeCustomTerms={setCustomPii}
+              sampleTextForPreview={question}
+            />
+
+            {errorMsg && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs text-[#991B1B]">
+                <span className="flex items-start gap-2">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
+                  <span>{errorMsg}</span>
+                </span>
+                {errorRetryable && (
+                  <button
+                    type="button"
+                    onClick={() => askQuestion()}
+                    className="inline-flex items-center gap-1 rounded-md border border-[#991B1B] bg-white px-2.5 py-1 text-[11px] font-medium text-[#991B1B]"
+                  >
+                    <RefreshCw className="h-3 w-3" strokeWidth={1.75} />
+                    Coba Lagi
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Structured Answer Card */}
+          {result && (
+            <div className="space-y-4 rounded-xl border border-[#E5E5E3] bg-white p-6">
+              <div className="space-y-2 border-b border-[#E5E5E3] pb-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#065F46]">
+                  Jawaban Singkat
+                </p>
+                <p className="font-legal-serif text-base leading-relaxed text-[#0F172A]">
+                  {result.jawaban_singkat}
+                </p>
+              </div>
+
+              {result.penjelasan_langkah_demi_langkah.length > 0 && (
+                <div className="space-y-2">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-[#0F172A]">
+                    Yang Bisa Kamu Lakukan Sekarang
+                  </h2>
+                  <ol className="space-y-2">
+                    {result.penjelasan_langkah_demi_langkah.map((step, i) => (
+                      <li
+                        key={i}
+                        className="flex items-start gap-2.5 rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-3.5 py-2.5 text-xs leading-relaxed text-[#0F172A]"
+                      >
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#111827] text-[10px] font-semibold text-white">
+                          {i + 1}
+                        </span>
+                        <span>{step}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+
+              {result.istilah_penting.length > 0 && (
+                <div className="space-y-2 border-t border-[#E5E5E3] pt-4">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-[#0F172A]">
+                    Kamus Istilah Penting
+                  </h2>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {result.istilah_penting.map((it, idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-3 text-xs"
+                      >
+                        <p className="font-semibold text-[#0F172A]">
+                          {it.istilah}
+                        </p>
+                        <p className="mt-0.5 text-[#475569]">
+                          {it.arti_sederhana}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-2 border-t border-[#E5E5E3] pt-4">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#0F172A]">
+                  Dasar Hukum &amp; Verifikasi Pasal
+                </h2>
+                <p className="text-xs text-[#475569]">{result.catatan_sumber}</p>
+                {result.dasar_hukum.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {result.dasar_hukum.map((cit, idx) => (
+                      <CitationPill
+                        key={idx}
+                        citation={cit}
+                        onClick={setInspectedCitation}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* 1-Click Next Action into Workspace */}
+              <div className="flex flex-col gap-3 rounded-xl border border-[#111827] bg-[#F8F8F7] p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-xs font-semibold text-[#0F172A]">
+                    {result.saran_fitur_lanjutan.label}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#475569]">
+                    {result.saran_fitur_lanjutan.deskripsi}
+                  </p>
+                </div>
+                <Link
+                  href={result.saran_fitur_lanjutan.href}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#111827] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#1F2937]"
+                >
+                  Buka di Ruang Kerja
+                  <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {/* Mini Plain-Language Glossary Reference */}
+          <div className="rounded-xl border border-[#E5E5E3] bg-white p-5 space-y-3">
+            <div className="flex items-center gap-2">
+              <BookOpen className="h-4 w-4 text-[#0F172A]" strokeWidth={1.75} />
+              <h2 className="text-sm font-semibold text-[#0F172A]">
+                Kamus Singkat Istilah Hukum untuk Pemula
+              </h2>
+            </div>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {PLAIN_LEGAL_GLOSSARY.map((item) => (
+                <div
+                  key={item.legalTerm}
+                  className="rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-3 text-xs"
+                >
+                  <p className="font-semibold text-[#0F172A]">
+                    {item.plainLabel}{" "}
+                    <span className="font-normal text-[#71717A]">
+                      ({item.legalTerm})
+                    </span>
+                  </p>
+                  <p className="mt-0.5 text-[#475569]">{item.shortExplain}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <PortalFooter />
+
+      <CitationInspectorDrawer
+        citation={inspectedCitation}
+        customCorpus={customCorpus}
+        onClose={() => setInspectedCitation(null)}
+      />
+    </div>
+  );
+}
+
+export default function KlinikPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[#F8F8F7] text-xs text-[#71717A]">
+          Memuat Klinik Tanya Hukum...
+        </div>
+      }
+    >
+      <KlinikInner />
+    </Suspense>
+  );
+}

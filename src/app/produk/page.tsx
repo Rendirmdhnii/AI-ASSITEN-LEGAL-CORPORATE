@@ -1,0 +1,233 @@
+import React from "react";
+import Link from "next/link";
+import {
+  ArrowRight,
+  BookOpen,
+  Calendar,
+  Check,
+  ClipboardCheck,
+  Clock,
+  FileSearch,
+  GitCompareArrows,
+  GraduationCap,
+  HeartHandshake,
+  MessageSquare,
+  Mic,
+  Newspaper,
+  PenLine,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
+import { PortalFooter } from "@/components/PortalFooter";
+import { PortalHeader } from "@/components/PortalHeader";
+
+const LIVE_PRODUCTS = [
+  {
+    group: "LexaNusa Riset",
+    items: [
+      {
+        title: "Klinik Tanya Hukum Bahasa Awam",
+        desc: "Tanya masalah hukum harian dengan bahasa sederhana atau profesional, lengkap langkah praktis dan sitasi pasal terverifikasi.",
+        href: "/klinik",
+        icon: MessageSquare,
+      },
+      {
+        title: "Pusat Data Peraturan RI & Live JDIH",
+        desc: "Pencarian pasal hukum positif Indonesia lengkap status keberlakuan (Berlaku / Diubah) dan tombol verifikasi live JDIH.",
+        href: "/pusat-data",
+        icon: BookOpen,
+      },
+      {
+        title: "Pustaka Internal & Upload PDF/SOP (RAG)",
+        desc: "Unggah buku, jurnal, atau SOP internal perusahaan agar otomatis menjadi rujukan AI saat memeriksa dan menyusun berkas.",
+        href: "/workspace?nav=library",
+        icon: ShieldCheck,
+      },
+    ],
+  },
+  {
+    group: "LexaNusa Kerja",
+    items: [
+      {
+        title: "Studio Draf Berstandar Firma Hukum",
+        desc: "Perintah bebas, VN, atau form terstruktur 80+ jenis berkas dengan 3 gaya template (Klasik Hukum, Korporat Modern, Naskah Dinas) serta ekspor Word & PDF.",
+        href: "/workspace?inst=perusahaan&mod=corp-kontrak&tool=draft",
+        icon: PenLine,
+      },
+      {
+        title: "Periksa Berkas & Anonimisasi PII",
+        desc: "Review risiko, usulan redline, 4 perspektif hukum, serta penyamaran otomatis NIK/NPWP/telepon/email di browser sesuai UU PDP & PP 33/2026.",
+        href: "/workspace?inst=perusahaan&mod=corp-kontrak&tool=review",
+        icon: FileSearch,
+      },
+      {
+        title: "Pembanding Universal Dokumen 1 vs 2",
+        desc: "Bandingkan 2 versi kontrak, uji kesesuaian regulasi, analisis gugatan vs jawaban, atau cek konsistensi fakta & bukti.",
+        href: "/workspace?inst=perusahaan&mod=corp-kontrak&tool=compare",
+        icon: GitCompareArrows,
+      },
+      {
+        title: "Rekam Rapat / VN ke Memo (hingga 50 MB)",
+        desc: "Rekam rapat langsung (auto-segmen 5 menit) atau upload audio hingga 50 MB menjadi Legal Memo, Risalah, Notulen, atau Draf Berkas.",
+        href: "/workspace?inst=perusahaan&mod=corp-kontrak&tool=meeting",
+        icon: Mic,
+      },
+      {
+        title: "Mode Audit Hukum (LHA) & Mode LBH",
+        desc: "Generator LHA, Management Letter, Action Plan interaktif untuk auditor, serta formulir bahasa sederhana dan pro bono untuk LBH.",
+        href: "/workspace?inst=audit&mod=aud-hasil&tool=audit_lha",
+        icon: ClipboardCheck,
+      },
+      {
+        title: "Kelengkapan Berkas & Kalender Tenggat",
+        desc: "Lacak kelengkapan dokumen wajib (memisahkan dokumen terbitan instansi resmi), pengingat izin/kontrak, dan ekspor kalender .ics.",
+        href: "/workspace?nav=calendar",
+        icon: Calendar,
+      },
+    ],
+  },
+];
+
+const ROADMAP_ITEMS = [
+  {
+    title: "Akademi & Sertifikasi Kepatuhan",
+    status: "Segera Hadir",
+    desc: "Program pelatihan praktis kepatuhan UU PDP, legal drafting, dan tata kelola perusahaan bersama praktisi hukum.",
+    icon: GraduationCap,
+  },
+  {
+    title: "Direktori & Konsultasi Advokat Berlisensi",
+    status: "Tahap Pengembangan",
+    desc: "Jembatan eskalasi terverifikasi dari draf/analisis LexaNusa ke advokat berlisensi PERADI/organisasi advokat sesuai UU No. 18/2003.",
+    icon: Users,
+  },
+  {
+    title: "Ringkasan Pembaruan Regulasi Harian",
+    status: "Segera Hadir",
+    desc: "Pemantauan otomatis terbitnya UU, PP, Perpres, Permen, dan Perda baru dari portal JDIH resmi dengan ringkasan dampak bisnis.",
+    icon: Newspaper,
+  },
+  {
+    title: "Kolaborasi Tim & Sinkronisasi Cloud Instansi",
+    status: "Tahap Pengembangan",
+    desc: "Ruang kerja multi-pengguna dengan persetujuan berjenjang (approval workflow) dan opsi penyimpanan server khusus instansi.",
+    icon: HeartHandshake,
+  },
+];
+
+export default function ProdukPage() {
+  return (
+    <div className="flex min-h-screen flex-col bg-[#F8F8F7] text-[#0F172A]">
+      <PortalHeader />
+
+      <main className="flex-1 px-4 py-10 sm:px-8">
+        <div className="mx-auto max-w-6xl space-y-12">
+          <div className="max-w-3xl space-y-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
+              Katalog Ekosistem LexaNusa
+            </p>
+            <h1 className="font-legal-serif text-3xl font-bold text-[#0F172A]">
+              Seluruh Produk &amp; Peta Pengembangan
+            </h1>
+            <p className="text-sm leading-relaxed text-[#475569]">
+              Semua fitur inti di bawah berstatus <strong>Aktif</strong> dan
+              dapat langsung dijalankan. Modul ekosistem mendatang ditandai
+              secara transparan sebagai <strong>Segera Hadir</strong> atau{" "}
+              <strong>Tahap Pengembangan</strong>.
+            </p>
+          </div>
+
+          {LIVE_PRODUCTS.map((section) => (
+            <section key={section.group} className="space-y-4">
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-semibold uppercase tracking-wider text-[#0F172A]">
+                  {section.group}
+                </h2>
+                <span className="inline-flex items-center gap-1 rounded bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-medium text-[#065F46]">
+                  <Check className="h-3 w-3" strokeWidth={2} />
+                  Aktif
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {section.items.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.title}
+                      href={item.href}
+                      className="group flex flex-col justify-between rounded-xl border border-[#E5E5E3] bg-white p-5 transition hover:border-[#111827]"
+                    >
+                      <div>
+                        <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] text-[#0F172A] transition group-hover:bg-[#111827] group-hover:text-white">
+                          <Icon className="h-4 w-4" strokeWidth={1.75} />
+                        </div>
+                        <h3 className="mt-4 text-sm font-semibold text-[#0F172A]">
+                          {item.title}
+                        </h3>
+                        <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
+                          {item.desc}
+                        </p>
+                      </div>
+                      <div className="mt-4 flex items-center gap-1 text-xs font-medium text-[#0F172A]">
+                        <span>Buka Fitur</span>
+                        <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+
+          {/* Honest Roadmap Section */}
+          <section id="roadmap" className="scroll-mt-20 space-y-4 border-t border-[#E5E5E3] pt-10">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-[#0F172A]">
+                Peta Pengembangan Ekosistem
+              </h2>
+              <span className="inline-flex items-center gap-1 rounded bg-[#FFFBEB] px-2 py-0.5 text-[10px] font-medium text-[#92400E]">
+                <Clock className="h-3 w-3" strokeWidth={1.75} />
+                Segera Hadir / Tahap Pengembangan
+              </span>
+            </div>
+            <p className="max-w-2xl text-xs leading-relaxed text-[#475569]">
+              Modul-modul berikut sedang dalam tahap pengembangan dan belum
+              diluncurkan secara publik. Tidak ada data atau direktori simulasi
+              yang ditampilkan sebelum siap secara resmi.
+            </p>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {ROADMAP_ITEMS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div
+                    key={item.title}
+                    className="rounded-xl border border-[#E5E5E3] bg-white p-5 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] text-[#475569]">
+                        <Icon className="h-4 w-4" strokeWidth={1.75} />
+                      </div>
+                      <span className="rounded bg-[#FFFBEB] px-2 py-0.5 text-[10px] font-medium text-[#92400E]">
+                        {item.status}
+                      </span>
+                    </div>
+                    <h3 className="text-sm font-semibold text-[#0F172A]">
+                      {item.title}
+                    </h3>
+                    <p className="text-xs leading-relaxed text-[#475569]">
+                      {item.desc}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <PortalFooter />
+    </div>
+  );
+}

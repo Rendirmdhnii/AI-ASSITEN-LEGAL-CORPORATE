@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeftRight,
@@ -8,7 +10,9 @@ import {
   Calendar,
   Clock,
   FileText,
+  Home,
   Menu,
+  MessageSquare,
   Mic,
   Scale,
   X,
@@ -44,6 +48,7 @@ import {
   type SampleContract,
 } from "@/lib/sample-contracts";
 import { LegalStorageService, getDefaultDeadlines } from "@/lib/storage";
+import { useUxMode } from "@/lib/ux-mode";
 import type {
   ActionPlanStatus,
   ActiveNavView,
@@ -101,6 +106,8 @@ function getSmartCorporateDivisionForModule(moduleId: string): string {
 }
 
 export function LexaNusaApp() {
+  const searchParams = useSearchParams();
+  const [uxMode, setUxMode] = useUxMode();
   const [hydrated, setHydrated] = useState(false);
   const [showPortal, setShowPortal] = useState(true);
   const [institution, setInstitution] = useState<InstitutionType>("perusahaan");
@@ -195,13 +202,96 @@ export function LexaNusaApp() {
     const savedActiveId = LegalStorageService.getActiveSessionId();
     const savedActiveMemoId = LegalStorageService.getActiveMemoId();
 
-    if (savedInst) {
-      setInstitution(savedInst);
+    const paramInst = searchParams.get("inst");
+    const paramMod = searchParams.get("mod");
+    const paramTool = searchParams.get("tool");
+    const paramNav = searchParams.get("nav");
+    const paramMode = searchParams.get("mode");
+    const paramQ = searchParams.get("q");
+
+    if (paramMode === "simpel" || paramMode === "pro") {
+      setUxMode(paramMode);
+    }
+
+    const validInsts: InstitutionType[] = [
+      "perusahaan",
+      "lawfirm",
+      "lbh",
+      "audit",
+      "pemerintahan",
+    ];
+    const resolvedInst: InstitutionType | null =
+      paramInst && validInsts.includes(paramInst as InstitutionType)
+        ? (paramInst as InstitutionType)
+        : savedInst;
+
+    if (resolvedInst) {
+      setInstitution(resolvedInst);
+      LegalStorageService.saveInstitution(resolvedInst);
       setShowPortal(false);
-      const defMod = getDefaultModuleForInstitution(savedInst);
-      setActiveModuleId(defMod.id);
-      setModuleToolView(getDefaultToolViewForModule(defMod));
-      setSubContextId(getDefaultSubContext(savedInst));
+      const targetMod =
+        (paramMod ? getModuleById(paramMod) : undefined) ??
+        getDefaultModuleForInstitution(resolvedInst);
+      const safeMod =
+        targetMod.institution === resolvedInst
+          ? targetMod
+          : getDefaultModuleForInstitution(resolvedInst);
+      setActiveModuleId(safeMod.id);
+
+      const validTools: ModuleToolView[] = [
+        "directory",
+        "draft",
+        "review",
+        "meeting",
+        "compare",
+        "lbh_intake",
+        "audit_lha",
+        "legal_memo",
+      ];
+      if (paramTool && validTools.includes(paramTool as ModuleToolView)) {
+        setModuleToolView(paramTool as ModuleToolView);
+      } else {
+        setModuleToolView(getDefaultToolViewForModule(safeMod));
+      }
+
+      if (resolvedInst === "perusahaan") {
+        setSubContextId(getSmartCorporateDivisionForModule(safeMod.id));
+      } else {
+        setSubContextId(getDefaultSubContext(resolvedInst));
+      }
+
+      if (
+        paramNav === "calendar" ||
+        paramNav === "library" ||
+        paramNav === "history"
+      ) {
+        setActiveNav(paramNav);
+      }
+
+      if (paramQ && paramQ.trim()) {
+        const cleanQ = paramQ.trim();
+        const tid = Date.now();
+        if (paramTool === "lbh_intake") {
+          setPendingVoiceLbh({ id: tid, prompt: cleanQ, transcript: cleanQ });
+        } else if (paramTool === "legal_memo") {
+          setPendingVoiceMemo({ id: tid, prompt: cleanQ, transcript: cleanQ });
+        } else {
+          setModuleToolView("draft");
+          setPendingVoiceDraft({
+            id: tid,
+            prompt: cleanQ,
+            transcript: cleanQ,
+            mode: "draft",
+          });
+        }
+      }
+    } else if (
+      paramNav === "calendar" ||
+      paramNav === "library" ||
+      paramNav === "history"
+    ) {
+      setShowPortal(false);
+      setActiveNav(paramNav);
     } else {
       setShowPortal(true);
     }
@@ -1003,7 +1093,11 @@ export function LexaNusaApp() {
       {/* Sidebar Header: Brand + Active Institution + Ganti button */}
       <div className="border-b border-[#E5E5E3] px-4 py-4">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
+          <Link
+            href="/"
+            className="flex items-center gap-2.5 transition hover:opacity-85"
+            title="Kembali ke Beranda LexaNusa"
+          >
             <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#111827] text-white">
               <Scale className="h-4 w-4" strokeWidth={1.75} />
             </div>
@@ -1015,7 +1109,7 @@ export function LexaNusaApp() {
                 Alur Kerja Hukum Indonesia
               </p>
             </div>
-          </div>
+          </Link>
           {isMobile && (
             <button
               type="button"
@@ -1107,6 +1201,20 @@ export function LexaNusaApp() {
                 </button>
               );
             })}
+            <Link
+              href="/klinik"
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-[#52525B] transition hover:bg-[#F8F8F7] hover:text-[#18181B]"
+            >
+              <MessageSquare className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+              <span>Klinik Tanya Hukum</span>
+            </Link>
+            <Link
+              href="/"
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-[#52525B] transition hover:bg-[#F8F8F7] hover:text-[#18181B]"
+            >
+              <Home className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+              <span>Beranda Portal</span>
+            </Link>
           </div>
         </div>
       </nav>
@@ -1164,14 +1272,44 @@ export function LexaNusaApp() {
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setVnModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#111827] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[#1F2937]"
-          >
-            <Mic className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Perintah VN
-          </button>
+          <div className="flex items-center gap-2.5">
+            <div
+              className="inline-flex items-center rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-0.5"
+              role="group"
+              aria-label="Mode tampilan bahasa"
+            >
+              <button
+                type="button"
+                onClick={() => setUxMode("simpel")}
+                className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
+                  uxMode === "simpel"
+                    ? "bg-[#111827] text-white"
+                    : "text-[#52525B] hover:text-[#18181B]"
+                }`}
+              >
+                Simpel
+              </button>
+              <button
+                type="button"
+                onClick={() => setUxMode("pro")}
+                className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
+                  uxMode === "pro"
+                    ? "bg-[#111827] text-white"
+                    : "text-[#52525B] hover:text-[#18181B]"
+                }`}
+              >
+                Pro
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setVnModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#111827] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[#1F2937]"
+            >
+              <Mic className="h-3.5 w-3.5" strokeWidth={1.75} />
+              Perintah VN
+            </button>
+          </div>
         </header>
 
         {/* Sticky Top Header (Mobile) */}
@@ -1230,6 +1368,30 @@ export function LexaNusaApp() {
         )}
 
         <main className="flex-1 px-4 py-6 sm:px-8 sm:py-8">
+          {/* Calm 3-Step Visual Progress Banner in Mode Simpel */}
+          {uxMode === "simpel" && (
+            <div className="mx-auto mb-5 max-w-6xl rounded-xl border border-[#E5E5E3] bg-white px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-[#0F172A]">
+                  Panduan Mode Simpel:
+                </span>
+                <div className="flex flex-wrap items-center gap-2 text-[#475569]">
+                  <span className="rounded-md bg-[#F8F8F7] px-2.5 py-1 font-medium text-[#0F172A]">
+                    1. Masukkan Berkas / Cerita
+                  </span>
+                  <span>→</span>
+                  <span className="rounded-md bg-[#F8F8F7] px-2.5 py-1 font-medium text-[#0F172A]">
+                    2. Periksa &amp; Setujui
+                  </span>
+                  <span>→</span>
+                  <span className="rounded-md bg-[#F8F8F7] px-2.5 py-1 font-medium text-[#0F172A]">
+                    3. Unduh Hasil Rapi (Word/PDF)
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Active Institution Module Workspace */}
           {activeNav === "module" && (
             <ModuleWorkspace
