@@ -68,6 +68,8 @@ interface ReviewWorkspaceProps {
   onChangeLitigationSubMode: (m: LitigationSubMode) => void;
   isAnalyzing: boolean;
   errorMessage: string | null;
+  errorRetryable?: boolean;
+  onRetryAnalyze?: () => Promise<void>;
   isSendingChat: boolean;
   chatError: string | null;
   onClearError: () => void;
@@ -96,6 +98,8 @@ export function ReviewWorkspace({
   onChangeLitigationSubMode,
   isAnalyzing,
   errorMessage,
+  errorRetryable,
+  onRetryAnalyze,
   isSendingChat,
   chatError,
   onClearError,
@@ -277,25 +281,38 @@ export function ReviewWorkspace({
         </div>
 
         {(validationError || errorMessage) && (
-          <div className="mt-6 flex items-start gap-3 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-4 text-sm text-[#991B1B]">
-            <AlertCircle
-              className="mt-0.5 h-4 w-4 shrink-0"
-              strokeWidth={1.75}
-            />
-            <p className="flex-1 leading-relaxed">
-              {validationError || errorMessage}
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setValidationError(null);
-                onClearError();
-              }}
-              className="rounded p-0.5 hover:bg-[#FEE2E2]"
-              aria-label="Tutup pesan"
-            >
-              <X className="h-4 w-4" strokeWidth={1.75} />
-            </button>
+          <div className="mt-6 flex flex-col gap-3 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-4 text-sm text-[#991B1B] sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <AlertCircle
+                className="mt-0.5 h-4 w-4 shrink-0"
+                strokeWidth={1.75}
+              />
+              <p className="flex-1 leading-relaxed">
+                {validationError || errorMessage}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {!validationError && errorRetryable && onRetryAnalyze && (
+                <button
+                  type="button"
+                  onClick={onRetryAnalyze}
+                  className="rounded-md bg-[#991B1B] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#7F1D1D]"
+                >
+                  Coba Lagi
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setValidationError(null);
+                  onClearError();
+                }}
+                className="rounded p-0.5 hover:bg-[#FEE2E2]"
+                aria-label="Tutup pesan"
+              >
+                <X className="h-4 w-4" strokeWidth={1.75} />
+              </button>
+            </div>
           </div>
         )}
 

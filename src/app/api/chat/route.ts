@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import {
+  formatGeminiError,
+  generateContentWithRetry,
   getGeminiClient,
-  getGeminiModel,
-  parseGeminiError,
 } from "@/lib/gemini";
 import { buildChatSystemPrompt } from "@/lib/legal-prompts";
 import { retrieveRelevantStatutes } from "@/lib/rag-retriever";
@@ -81,9 +81,7 @@ export async function POST(request: Request) {
       },
     ];
 
-    const model = getGeminiModel();
-    const response = await client.models.generateContent({
-      model,
+    const { response, model } = await generateContentWithRetry(client, {
       contents,
       config: {
         systemInstruction,
@@ -105,7 +103,7 @@ export async function POST(request: Request) {
       timestamp: new Date().toISOString(),
     });
   } catch (error) {
-    const { status, message } = parseGeminiError(error);
-    return NextResponse.json({ error: message }, { status });
+    const { status, message, retryable } = formatGeminiError(error);
+    return NextResponse.json({ error: message, retryable }, { status });
   }
 }

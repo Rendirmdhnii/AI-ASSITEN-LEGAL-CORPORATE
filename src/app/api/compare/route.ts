@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import mammoth from "mammoth";
 import {
   extractJsonFromText,
+  formatGeminiError,
+  generateContentWithRetry,
   getGeminiClient,
-  getGeminiModel,
-  parseGeminiError,
 } from "@/lib/gemini";
 import { formatPlaybookRulesForPrompt } from "@/lib/legal-prompts";
 import {
@@ -217,8 +217,7 @@ KELUARAN WAJIB (HANYA JSON VALID):
       text: "Bandingkan V1 dan V2 pasal demi pasal secara tajam dan kembalikan JSON valid sesuai skema.",
     });
 
-    const response = await client.models.generateContent({
-      model: getGeminiModel(),
+    const { response } = await generateContentWithRetry(client, {
       contents: [{ role: "user", parts }],
       config: {
         systemInstruction,
@@ -312,7 +311,7 @@ KELUARAN WAJIB (HANYA JSON VALID):
 
     return NextResponse.json({ result });
   } catch (error) {
-    const { status, message } = parseGeminiError(error);
-    return NextResponse.json({ error: message }, { status });
+    const { status, message, retryable } = formatGeminiError(error);
+    return NextResponse.json({ error: message, retryable }, { status });
   }
 }

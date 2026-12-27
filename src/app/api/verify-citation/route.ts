@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import {
+  formatGeminiError,
+  generateContentWithRetry,
   getGeminiClient,
-  getGeminiModel,
-  parseGeminiError,
 } from "@/lib/gemini";
 
 export const maxDuration = 60;
@@ -30,11 +30,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const model = getGeminiModel();
-
     // CRITICAL: Do NOT combine responseMimeType: "application/json" with tools: [{ googleSearch: {} }]
-    const response = await client.models.generateContent({
-      model,
+    const { response } = await generateContentWithRetry(client, {
       contents: [
         {
           role: "user",
@@ -98,7 +95,7 @@ Berikan laporan verifikasi singkat, formal, dan terstruktur dalam Bahasa Indones
       verifiedAt: new Date().toISOString(),
     });
   } catch (error) {
-    const { status, message } = parseGeminiError(error);
-    return NextResponse.json({ error: message }, { status });
+    const { status, message, retryable } = formatGeminiError(error);
+    return NextResponse.json({ error: message, retryable }, { status });
   }
 }

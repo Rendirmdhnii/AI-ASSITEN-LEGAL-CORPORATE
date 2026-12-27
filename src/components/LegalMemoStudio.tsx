@@ -71,13 +71,20 @@ export function LegalMemoStudio({
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorRetryable, setErrorRetryable] = useState(false);
+  const [lastPayload, setLastPayload] = useState<{
+    input: LegalMemoInput;
+    file?: File | null;
+  } | null>(null);
   const [isExportingDocx, setIsExportingDocx] = useState(false);
 
   const runMemoGeneration = async (
     payloadInput: LegalMemoInput,
     file?: File | null
   ) => {
+    setLastPayload({ input: payloadInput, file });
     setErrorMessage(null);
+    setErrorRetryable(false);
     setIsGenerating(true);
 
     try {
@@ -106,6 +113,7 @@ export function LegalMemoStudio({
         setErrorMessage(
           data.error || "Gagal menyusun Legal Memorandum. Silakan coba lagi."
         );
+        setErrorRetryable(data.retryable !== false);
         return;
       }
 
@@ -120,6 +128,7 @@ export function LegalMemoStudio({
       setErrorMessage(
         "Terjadi gangguan jaringan saat menghubungi layanan Legal Memorandum."
       );
+      setErrorRetryable(true);
     } finally {
       setIsGenerating(false);
     }
@@ -185,9 +194,23 @@ export function LegalMemoStudio({
       </div>
 
       {errorMessage && (
-        <div className="flex items-start gap-2.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-4 text-sm text-[#991B1B]">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
-          <span>{errorMessage}</span>
+        <div className="flex flex-col gap-2.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-4 text-sm text-[#991B1B] sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
+            <span>{errorMessage}</span>
+          </div>
+          {errorRetryable && lastPayload && (
+            <button
+              type="button"
+              onClick={() =>
+                runMemoGeneration(lastPayload.input, lastPayload.file)
+              }
+              disabled={isGenerating}
+              className="shrink-0 self-start rounded-md bg-[#991B1B] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#7F1D1D] disabled:opacity-50 sm:self-auto"
+            >
+              Coba Lagi
+            </button>
+          )}
         </div>
       )}
 

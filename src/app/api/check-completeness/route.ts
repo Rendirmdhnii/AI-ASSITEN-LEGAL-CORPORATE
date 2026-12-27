@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import {
   extractJsonFromText,
+  formatGeminiError,
+  generateContentWithRetry,
   getGeminiClient,
-  getGeminiModel,
-  parseGeminiError,
 } from "@/lib/gemini";
 import { getInstitutionRubricPrompt } from "@/lib/legal-prompts";
 import {
@@ -104,8 +104,7 @@ KELUARAN WAJIB (HANYA JSON VALID):
       )
       .join("\n");
 
-    const response = await client.models.generateContent({
-      model: getGeminiModel(),
+    const { response } = await generateContentWithRetry(client, {
       contents: [
         {
           role: "user",
@@ -169,7 +168,7 @@ KELUARAN WAJIB (HANYA JSON VALID):
 
     return NextResponse.json({ result });
   } catch (error) {
-    const { status, message } = parseGeminiError(error);
-    return NextResponse.json({ error: message }, { status });
+    const { status, message, retryable } = formatGeminiError(error);
+    return NextResponse.json({ error: message, retryable }, { status });
   }
 }

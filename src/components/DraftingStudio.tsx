@@ -349,6 +349,10 @@ export function DraftingStudio({
   const [missingFields, setMissingFields] = useState<string[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorRetryable, setErrorRetryable] = useState(false);
+  const [lastFailedAction, setLastFailedAction] = useState<
+    "custom" | "structured" | "revise" | null
+  >(null);
   const [copied, setCopied] = useState(false);
   const [isExportingDocx, setIsExportingDocx] = useState(false);
 
@@ -442,6 +446,7 @@ export function DraftingStudio({
     ok: boolean;
     data: Record<string, unknown> | null;
     error: string | null;
+    retryable: boolean;
   }> => {
     const rawText = await res.text();
     let parsed: Record<string, unknown> | null = null;
@@ -457,10 +462,12 @@ export function DraftingStudio({
       const serverErr =
         parsed && typeof parsed.error === "string" && parsed.error.trim()
           ? parsed.error.trim()
-          : rawText.trim()
-            ? `HTTP ${res.status}: ${rawText.replace(/<[^>]*>/g, " ").trim().slice(0, 180)}`
-            : `HTTP ${res.status}: ${fallbackMsg}`;
-      return { ok: false, data: parsed, error: serverErr };
+          : fallbackMsg;
+      const retryable =
+        parsed && typeof parsed.retryable === "boolean"
+          ? parsed.retryable
+          : res.status >= 500 || res.status === 429;
+      return { ok: false, data: parsed, error: serverErr, retryable };
     }
 
     if (!parsed) {
@@ -469,16 +476,18 @@ export function DraftingStudio({
         data: null,
         error:
           "Respons server tidak berformat JSON yang valid. Silakan coba kembali.",
+        retryable: true,
       };
     }
 
-    return { ok: true, data: parsed, error: null };
+    return { ok: true, data: parsed, error: null, retryable: false };
   };
 
-  const handleGenerateCustom = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const runCustomDraft = async () => {
     if (isGenerating || !customPrompt.trim()) return;
     setErrorMessage(null);
+    setErrorRetryable(false);
+    setLastFailedAction(null);
     setIsGenerating(true);
 
     try {
@@ -507,6 +516,8 @@ export function DraftingStudio({
         setErrorMessage(
           parsed.error || "Gagal menyusun draf dokumen. Silakan coba kembali."
         );
+        setErrorRetryable(parsed.retryable);
+        setLastFailedAction("custom");
         return;
       }
 
@@ -522,6 +533,8 @@ export function DraftingStudio({
           "Server mengembalikan naskah kosong. Silakan perjelas instruksi lalu coba lagi.";
         console.error("[LexaNusa Studio Draf - custom] Empty draftText", data);
         setErrorMessage(msg);
+        setErrorRetryable(true);
+        setLastFailedAction("custom");
         return;
       }
 
@@ -537,19 +550,25 @@ export function DraftingStudio({
     } catch (err) {
       console.error("[LexaNusa Studio Draf - custom] Network/Runtime error:", err);
       setErrorMessage(
-        err instanceof Error
-          ? `Gagal menghubungi server penyusunan berkas: ${err.message}`
-          : "Terjadi gangguan jaringan saat menghubungi server penyusunan berkas."
+        "Terjadi gangguan jaringan saat menghubungi server penyusunan berkas. Silakan coba kembali."
       );
+      setErrorRetryable(true);
+      setLastFailedAction("custom");
     } finally {
       setIsGenerating(false);
     }
   };
 
-  const handleGenerateStructured = async (e: React.FormEvent) => {
+  const handleGenerateCustom = async (e: React.FormEvent) => {
     e.preventDefault();
+    await runCustomDraft();
+  };
+
+  const runStructuredDraft = async () => {
     if (isGenerating || !selectedDoc) return;
     setErrorMessage(null);
+    setErrorRetryable(false);
+    setLastFailedAction(null);
     setIsGenerating(true);
 
     const payload: StudioDraftPayload = {
@@ -587,6 +606,8 @@ export function DraftingStudio({
         setErrorMessage(
           parsed.error || "Gagal menyusun naskah berkas. Silakan coba kembali."
         );
+        setErrorRetryable(parsed.retryable);
+        setLastFailedAction("structured");
         return;
       }
 
@@ -601,6 +622,8 @@ export function DraftingStudio({
           data
         );
         setErrorMessage(msg);
+        setErrorRetryable(true);
+        setLastFailedAction("structured");
         return;
       }
 
@@ -619,19 +642,25 @@ export function DraftingStudio({
         err
       );
       setErrorMessage(
-        err instanceof Error
-          ? `Gagal menghubungi server penyusunan berkas: ${err.message}`
-          : "Terjadi gangguan jaringan saat menghubungi server penyusunan berkas."
+        "Terjadi gangguan jaringan saat menghubungi server penyusunan berkas. Silakan coba kembali."
       );
+      setErrorRetryable(true);
+      setLastFailedAction("structured");
     } finally {
       setIsGenerating(false);
     }
   };
 
-  const handleApplyRevision = async (e: React.FormEvent) => {
+  const handleGenerateStructured = async (e: React.FormEvent) => {
     e.preventDefault();
+    await runStructuredDraft();
+  };
+
+  const runApplyRevision = async () => {
     if (!draftText.trim() || !revisionInput.trim() || isRevising) return;
     setErrorMessage(null);
+    setErrorRetryable(false);
+    setLastFailedAction(null);
     setIsRevising(true);
 
     const instruction = revisionInput.trim();
@@ -662,6 +691,8 @@ export function DraftingStudio({
           parsed.error ||
             "Gagal menerapkan revisi pada draf. Silakan coba lagi."
         );
+        setErrorRetryable(parsed.retryable);
+        setLastFailedAction("revise");
         return;
       }
 
@@ -681,13 +712,24 @@ export function DraftingStudio({
     } catch (err) {
       console.error("[LexaNusa Studio Draf - revise] Network/Runtime error:", err);
       setErrorMessage(
-        err instanceof Error
-          ? `Gagal menerapkan revisi draf: ${err.message}`
-          : "Gangguan jaringan saat menerapkan revisi draf."
+        "Gangguan jaringan saat menerapkan revisi draf. Silakan coba kembali."
       );
+      setErrorRetryable(true);
+      setLastFailedAction("revise");
     } finally {
       setIsRevising(false);
     }
+  };
+
+  const handleApplyRevision = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await runApplyRevision();
+  };
+
+  const handleRetryLastAction = async () => {
+    if (lastFailedAction === "custom") await runCustomDraft();
+    else if (lastFailedAction === "structured") await runStructuredDraft();
+    else if (lastFailedAction === "revise") await runApplyRevision();
   };
 
   const handleCopy = async () => {
@@ -745,10 +787,22 @@ export function DraftingStudio({
     errorMessage ? (
       <div
         role="alert"
-        className="flex items-start gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs leading-relaxed text-[#991B1B]"
+        className="flex flex-col gap-2.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs leading-relaxed text-[#991B1B] sm:flex-row sm:items-center sm:justify-between"
       >
-        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
-        <span className="break-words">{errorMessage}</span>
+        <div className="flex items-start gap-2">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
+          <span className="break-words">{errorMessage}</span>
+        </div>
+        {errorRetryable && lastFailedAction && (
+          <button
+            type="button"
+            onClick={handleRetryLastAction}
+            disabled={isGenerating || isRevising}
+            className="shrink-0 self-start rounded-md bg-[#991B1B] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#7F1D1D] disabled:opacity-50 sm:self-auto"
+          >
+            Coba Lagi
+          </button>
+        )}
       </div>
     ) : null;
 

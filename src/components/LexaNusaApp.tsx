@@ -134,6 +134,10 @@ export function LexaNusaApp() {
 
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
+  const [analyzeRetryable, setAnalyzeRetryable] = useState(false);
+  const [lastAnalyzeTarget, setLastAnalyzeTarget] = useState<
+    { type: "file"; file: File } | { type: "sample"; sample: SampleContract } | null
+  >(null);
   const [isSendingChat, setIsSendingChat] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
   const [hasApiKey, setHasApiKey] = useState<boolean | null>(null);
@@ -268,7 +272,9 @@ export function LexaNusaApp() {
   );
 
   const handleAnalyzeFile = async (file: File) => {
+    setLastAnalyzeTarget({ type: "file", file });
     setAnalyzeError(null);
+    setAnalyzeRetryable(false);
     setIsAnalyzing(true);
     try {
       const isTxt = file.name.toLowerCase().endsWith(".txt");
@@ -313,6 +319,7 @@ export function LexaNusaApp() {
         setAnalyzeError(
           data.error || "Gagal memeriksa berkas. Silakan coba kembali."
         );
+        setAnalyzeRetryable(data.retryable !== false);
         return;
       }
 
@@ -331,13 +338,16 @@ export function LexaNusaApp() {
       setAnalyzeError(
         "Terjadi gangguan koneksi saat mengirim berkas ke server."
       );
+      setAnalyzeRetryable(true);
     } finally {
       setIsAnalyzing(false);
     }
   };
 
   const handleAnalyzeSample = async (sample: SampleContract) => {
+    setLastAnalyzeTarget({ type: "sample", sample });
     setAnalyzeError(null);
+    setAnalyzeRetryable(false);
     setIsAnalyzing(true);
     try {
       const terms = reviewCustomPii
@@ -367,6 +377,7 @@ export function LexaNusaApp() {
         setAnalyzeError(
           data.error || "Gagal memeriksa berkas contoh. Silakan coba kembali."
         );
+        setAnalyzeRetryable(data.retryable !== false);
         return;
       }
 
@@ -382,8 +393,18 @@ export function LexaNusaApp() {
       );
     } catch {
       setAnalyzeError("Terjadi gangguan koneksi saat memeriksa berkas contoh.");
+      setAnalyzeRetryable(true);
     } finally {
       setIsAnalyzing(false);
+    }
+  };
+
+  const handleRetryAnalyze = async () => {
+    if (!lastAnalyzeTarget || isAnalyzing) return;
+    if (lastAnalyzeTarget.type === "file") {
+      await handleAnalyzeFile(lastAnalyzeTarget.file);
+    } else {
+      await handleAnalyzeSample(lastAnalyzeTarget.sample);
     }
   };
 
@@ -1010,9 +1031,14 @@ export function LexaNusaApp() {
                     onChangeLitigationSubMode={setLitigationSubMode}
                     isAnalyzing={isAnalyzing}
                     errorMessage={analyzeError}
+                    errorRetryable={analyzeRetryable && Boolean(lastAnalyzeTarget)}
+                    onRetryAnalyze={handleRetryAnalyze}
                     isSendingChat={isSendingChat}
                     chatError={chatError}
-                    onClearError={() => setAnalyzeError(null)}
+                    onClearError={() => {
+                      setAnalyzeError(null);
+                      setAnalyzeRetryable(false);
+                    }}
                     onAnalyzeFile={handleAnalyzeFile}
                     onAnalyzeSample={handleAnalyzeSample}
                     onResetWorkspace={handleResetWorkspace}

@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import mammoth from "mammoth";
 import {
   extractJsonFromText,
+  formatGeminiError,
+  generateContentWithRetry,
   getGeminiClient,
-  getGeminiModel,
-  parseGeminiError,
 } from "@/lib/gemini";
 import { buildAnalyzeSystemPrompt } from "@/lib/legal-prompts";
 import {
@@ -390,7 +390,6 @@ export async function POST(request: Request) {
       litigationSubMode,
       institution
     );
-    const model = getGeminiModel();
 
     const contents = inlineFilePart
       ? [
@@ -415,8 +414,7 @@ export async function POST(request: Request) {
           },
         ];
 
-    const response = await client.models.generateContent({
-      model,
+    const { response, model } = await generateContentWithRetry(client, {
       contents,
       config: {
         systemInstruction,
@@ -468,7 +466,7 @@ export async function POST(request: Request) {
       analyzedAt: new Date().toISOString(),
     });
   } catch (error) {
-    const { status, message } = parseGeminiError(error);
-    return NextResponse.json({ error: message }, { status });
+    const { status, message, retryable } = formatGeminiError(error);
+    return NextResponse.json({ error: message, retryable }, { status });
   }
 }

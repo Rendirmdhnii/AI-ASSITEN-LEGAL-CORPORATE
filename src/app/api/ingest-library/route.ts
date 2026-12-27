@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import mammoth from "mammoth";
 import {
   extractJsonFromText,
+  formatGeminiError,
+  generateContentWithRetry,
   getGeminiClient,
-  getGeminiModel,
-  parseGeminiError,
 } from "@/lib/gemini";
 import type { StatuteCorpusEntry } from "@/types/legal";
 
@@ -145,9 +145,7 @@ export async function POST(request: Request) {
         );
       }
 
-      const model = getGeminiModel();
-      const response = await client.models.generateContent({
-        model,
+      const { response } = await generateContentWithRetry(client, {
         contents: [
           {
             role: "user",
@@ -240,7 +238,7 @@ Kembalikan HANYA JSON valid:
       { status: 400 }
     );
   } catch (error) {
-    const { status, message } = parseGeminiError(error);
-    return NextResponse.json({ error: message }, { status });
+    const { status, message, retryable } = formatGeminiError(error);
+    return NextResponse.json({ error: message, retryable }, { status });
   }
 }

@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import {
   extractJsonFromText,
+  formatGeminiError,
+  generateContentWithRetry,
   getGeminiClient,
-  getGeminiModel,
-  parseGeminiError,
 } from "@/lib/gemini";
 import {
   buildCustomDraftSystemPrompt,
@@ -68,7 +68,6 @@ export async function POST(request: Request) {
       ? body.customCorpus
       : [];
     const institution: InstitutionType = body.institution || "perusahaan";
-    const model = getGeminiModel();
 
     // MODE 1: Quick Custom Free-Text Prompt
     if (body.mode === "custom") {
@@ -86,8 +85,7 @@ export async function POST(request: Request) {
         12
       );
 
-      const response = await client.models.generateContent({
-        model,
+      const { response, model } = await generateContentWithRetry(client, {
         contents: [
           {
             role: "user",
@@ -179,8 +177,7 @@ export async function POST(request: Request) {
         10
       );
 
-      const response = await client.models.generateContent({
-        model,
+      const { response, model } = await generateContentWithRetry(client, {
         contents: [
           {
             role: "user",
@@ -296,8 +293,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const response = await client.models.generateContent({
-      model,
+    const { response, model } = await generateContentWithRetry(client, {
       contents: [
         {
           role: "user",
@@ -325,7 +321,7 @@ export async function POST(request: Request) {
       generatedAt: new Date().toISOString(),
     });
   } catch (error) {
-    const { status, message } = parseGeminiError(error);
-    return NextResponse.json({ error: message }, { status });
+    const { status, message, retryable } = formatGeminiError(error);
+    return NextResponse.json({ error: message, retryable }, { status });
   }
 }

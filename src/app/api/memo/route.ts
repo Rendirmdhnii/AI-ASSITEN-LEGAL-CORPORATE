@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import mammoth from "mammoth";
 import {
   extractJsonFromText,
+  formatGeminiError,
+  generateContentWithRetry,
   getGeminiClient,
-  getGeminiModel,
-  parseGeminiError,
 } from "@/lib/gemini";
 import { buildMemoSystemPrompt } from "@/lib/legal-prompts";
 import {
@@ -210,9 +210,7 @@ ${supportingText ? `\n- Ringkasan Dokumen Pendukung (${input.dokumenPendukungNam
           },
         ];
 
-    const model = getGeminiModel();
-    const response = await client.models.generateContent({
-      model,
+    const { response, model } = await generateContentWithRetry(client, {
       contents,
       config: {
         systemInstruction,
@@ -327,7 +325,7 @@ ${supportingText ? `\n- Ringkasan Dokumen Pendukung (${input.dokumenPendukungNam
       createdAt: new Date().toISOString(),
     });
   } catch (error) {
-    const { status, message } = parseGeminiError(error);
-    return NextResponse.json({ error: message }, { status });
+    const { status, message, retryable } = formatGeminiError(error);
+    return NextResponse.json({ error: message, retryable }, { status });
   }
 }

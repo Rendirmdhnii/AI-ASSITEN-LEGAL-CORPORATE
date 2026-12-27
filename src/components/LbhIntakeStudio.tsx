@@ -83,6 +83,8 @@ export function LbhIntakeStudio({
 
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorRetryable, setErrorRetryable] = useState(false);
+  const [lastInput, setLastInput] = useState<LbhIntakeInput | null>(null);
   const [result, setResult] = useState<LbhIntakeResult | null>(null);
 
   useEffect(() => {
@@ -141,7 +143,9 @@ export function LbhIntakeStudio({
   };
 
   const processLbhCase = async (inputData: LbhIntakeInput) => {
+    setLastInput(inputData);
     setErrorMessage(null);
+    setErrorRetryable(false);
     setIsProcessing(true);
 
     const terms = customPiiTerms
@@ -176,6 +180,7 @@ export function LbhIntakeStudio({
         setErrorMessage(
           data.error || "Gagal menyusun ringkasan perkara LBH."
         );
+        setErrorRetryable(data.retryable !== false);
         return;
       }
 
@@ -184,6 +189,7 @@ export function LbhIntakeStudio({
       onCaseProcessed(parsed.judul_kasus);
     } catch {
       setErrorMessage("Gangguan jaringan saat menghubungi layanan Mode LBH.");
+      setErrorRetryable(true);
     } finally {
       setIsProcessing(false);
     }
@@ -241,9 +247,21 @@ export function LbhIntakeStudio({
       />
 
       {errorMessage && (
-        <div className="flex items-start gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-4 text-xs text-[#991B1B]">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
-          <span>{errorMessage}</span>
+        <div className="flex flex-col gap-2.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-4 text-xs text-[#991B1B] sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
+            <span>{errorMessage}</span>
+          </div>
+          {errorRetryable && lastInput && (
+            <button
+              type="button"
+              onClick={() => processLbhCase(lastInput)}
+              disabled={isProcessing}
+              className="shrink-0 self-start rounded-md bg-[#991B1B] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#7F1D1D] disabled:opacity-50 sm:self-auto"
+            >
+              Coba Lagi
+            </button>
+          )}
         </div>
       )}
 

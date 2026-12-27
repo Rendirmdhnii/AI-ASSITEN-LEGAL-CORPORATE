@@ -81,6 +81,7 @@ export function ContractComparator({
 
   const [isComparing, setIsComparing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorRetryable, setErrorRetryable] = useState(false);
   const [result, setResult] = useState<ContractCompareResult | null>(null);
 
   const loadDemo = () => {
@@ -98,6 +99,7 @@ export function ContractComparator({
     }
 
     setErrorMessage(null);
+    setErrorRetryable(false);
     setIsComparing(true);
 
     const terms = customPiiTerms
@@ -141,6 +143,7 @@ export function ContractComparator({
       const data = await res.json();
       if (!res.ok) {
         setErrorMessage(data.error || "Gagal membandingkan kedua versi kontrak.");
+        setErrorRetryable(data.retryable !== false);
         return;
       }
 
@@ -149,6 +152,7 @@ export function ContractComparator({
       onCompareCompleted(cmp.pergeseran_risiko, cmp.perubahan_antarversi.length);
     } catch {
       setErrorMessage("Gangguan jaringan saat membandingkan versi kontrak.");
+      setErrorRetryable(true);
     } finally {
       setIsComparing(false);
     }
@@ -288,9 +292,21 @@ export function ContractComparator({
       </div>
 
       {errorMessage && (
-        <div className="flex items-start gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-4 text-xs text-[#991B1B]">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
-          <span>{errorMessage}</span>
+        <div className="flex flex-col gap-2.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-4 text-xs text-[#991B1B] sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
+            <span>{errorMessage}</span>
+          </div>
+          {errorRetryable && (
+            <button
+              type="button"
+              onClick={handleCompare}
+              disabled={isComparing}
+              className="shrink-0 self-start rounded-md bg-[#991B1B] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#7F1D1D] disabled:opacity-50 sm:self-auto"
+            >
+              Coba Lagi
+            </button>
+          )}
         </div>
       )}
 
