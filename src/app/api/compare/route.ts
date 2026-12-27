@@ -17,35 +17,39 @@ import {
   validateCitationsAgainstCorpus,
 } from "@/lib/rag-retriever";
 import type {
-  ContractCompareResult,
-  ContractDiffItem,
   InstitutionType,
   PlaybookRule,
-  RiskLevel,
   StatuteCorpusEntry,
+  UniversalCompareItem,
+  UniversalCompareMode,
+  UniversalCompareResult,
+  UniversalFindingKind,
+  UniversalImpactLevel,
   VerifiedCitation,
 } from "@/types/legal";
 
 export const maxDuration = 60;
 
-const MAX_FILE_BYTES = 4 * 1024 * 1024;
+const MAX_COMBINED_BYTES = 4 * 1024 * 1024; // 4 MB total safe under Vercel 4.5MB limit
 
-function normalizeRisk(v: unknown): RiskLevel {
-  if (v === "Critical" || v === "High" || v === "Moderate" || v === "Low") {
-    return v;
-  }
-  return "High";
-}
+const MODE_INSTRUCTIONS: Record<UniversalCompareMode, string> = {
+  revisi_versi:
+    "Mode PERBANDINGAN VERSI / REDLINE: Dokumen 1 adalah Versi Awal / Draf Kita, Dokumen 2 adalah Versi Revisi / Draf Pihak Lawan. Deteksi setiap perubahan tersembunyi (Diubah, Ditambah, Dihapus), terutama batas ganti rugi (liability cap), pemutusan sepihak, UU PDP, HKI, denda, force majeure, dan forum sengketa.",
+  uji_kesesuaian:
+    "Mode UJI KESESUAIAN / HARMONISASI REGULASI: Dokumen 1 adalah Dokumen/Kebijakan/Rancangan Kita, Dokumen 2 adalah Aturan/Standar/Acuan. Evaluasi kesesuaian vertikal/horizontal, celah kewenangan, kewajiban yang belum terpenuhi, dan potensi konflik norma.",
+  analisis_berlawanan:
+    "Mode ANALISIS BERLAWANAN / SENGKETA: Dokumen 1 adalah Posisi/Gugatan/Tuntutan Kita, Dokumen 2 adalah Jawaban/Eksepsi/Dalil Pihak Lawan. Petakan dalil yang bertentangan, kelemahan pembuktian pihak lawan, celah yang harus dibantah di Replik/Pleidoi, serta kekuatan posisi masing-masing.",
+  verifikasi_fakta:
+    "Mode CEK KONSISTENSI FAKTA & BUKTI: Dokumen 1 adalah Kronologi/Klaim/Aduan, Dokumen 2 adalah Bukti/Surat Resmi. Uji kesesuaian tanggal, angka, identitas, prosedur hukum, serta identifikasi ketidakkonsistenan atau hak yang dilanggar.",
+};
 
-async function extractTextOrInline(file: File): Promise<{
+async function extractFileContent(file: File): Promise<{
   text?: string;
   inlinePart?: { inlineData: { data: string; mimeType: string } };
 }> {
-  if (file.size > MAX_FILE_BYTES) {
-    throw new Error(`Ukuran berkas "${file.name}" melebihi 4 MB.`);
-  }
   const lower = file.name.toLowerCase();
   const buf = Buffer.from(await file.arrayBuffer());
+
   if (lower.endsWith(".docx")) {
     const res = await mammoth.extractRawText({ buffer: buf });
     return { text: res.value.trim() };
@@ -60,53 +64,127 @@ async function extractTextOrInline(file: File): Promise<{
       },
     };
   }
+  if (lower.endsWith(".png")) {
+    return {
+      inlinePart: {
+        inlineData: { data: buf.toString("base64"), mimeType: "image/png" },
+      },
+    };
+  }
+  if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) {
+    return {
+      inlinePart: {
+        inlineData: { data: buf.toString("base64"), mimeType: "image/jpeg" },
+      },
+    };
+  }
   throw new Error(
-    `Format berkas "${file.name}" tidak didukung. Gunakan .pdf, .docx, atau .txt.`
+    `Format berkas "${file.name}" tidak didukung. Gunakan .pdf, .docx, .txt, .png, atau .jpg.`
   );
+}
+
+function normalizeFindingKind(v: unknown): UniversalFindingKind {
+  if (
+    v === "Diubah" ||
+    v === "Ditambah" ||
+    v === "Dihapus" ||
+    v === "Bertentangan" ||
+    v === "Sesuai" ||
+    v === "Kurang Lengkap"
+  ) {
+    return v;
+  }
+  return "Diubah";
+}
+
+function normalizeImpact(v: unknown): UniversalImpactLevel {
+  if (v === "Kritis" || v === "Tinggi" || v === "Sedang" || v === "Rendah") {
+    return v;
+  }
+  if (v === "Critical") return "Kritis";
+  if (v === "High") return "Tinggi";
+  if (v === "Moderate") return "Sedang";
+  if (v === "Low") return "Rendah";
+  return "Tinggi";
 }
 
 export async function POST(request: Request) {
   const { client, error: keyError } = getGeminiClient();
   if (!client) {
     return NextResponse.json(
-      { error: keyError ?? "GEMINI_API_KEY tidak tersedia." },
+      { error: keyError ?? "GEMINI_API_KEY tidak tersedia.", retryable: false },
       { status: 503 }
     );
   }
 
   try {
     const contentType = request.headers.get("content-type") ?? "";
-    let v1Text = "";
-    let v2Text = "";
-    let v1Inline: { inlineData: { data: string; mimeType: string } } | null =
+    let doc1Text = "";
+    let doc2Text = "";
+    let doc1Inline: { inlineData: { data: string; mimeType: string } } | null =
       null;
-    let v2Inline: { inlineData: { data: string; mimeType: string } } | null =
+    let doc2Inline: { inlineData: { data: string; mimeType: string } } | null =
       null;
-    let playbookRules: PlaybookRule[] = [];
-    let customCorpus: StatuteCorpusEntry[] = [];
+    let labelDoc1 = "Dokumen 1";
+    let labelDoc2 = "Dokumen 2";
+    let mode: UniversalCompareMode = "revisi_versi";
+    let focusInstruction = "";
     let institution: InstitutionType = "perusahaan";
+    let moduleName = "";
     let subContext: string | undefined;
     let chiefCounselReview = false;
+    let playbookRules: PlaybookRule[] = [];
+    let customCorpus: StatuteCorpusEntry[] = [];
 
     if (contentType.includes("multipart/form-data")) {
       const fd = await request.formData();
-      const f1 = fd.get("fileV1");
-      const f2 = fd.get("fileV2");
-      v1Text = String(fd.get("textV1") ?? "").trim();
-      v2Text = String(fd.get("textV2") ?? "").trim();
+      const f1 = fd.get("fileDoc1") ?? fd.get("fileV1");
+      const f2 = fd.get("fileDoc2") ?? fd.get("fileV2");
+      doc1Text = String(fd.get("textDoc1") ?? fd.get("textV1") ?? "").trim();
+      doc2Text = String(fd.get("textDoc2") ?? fd.get("textV2") ?? "").trim();
+
+      const totalSize =
+        (f1 instanceof File ? f1.size : 0) + (f2 instanceof File ? f2.size : 0);
+      if (totalSize > MAX_COMBINED_BYTES) {
+        return NextResponse.json(
+          {
+            error:
+              "Total ukuran gabungan Dokumen 1 dan Dokumen 2 melebihi 4 MB. Mohon kompres berkas atau tempelkan teksnya.",
+            retryable: false,
+          },
+          { status: 413 }
+        );
+      }
+
+      if (fd.get("labelDoc1")) labelDoc1 = String(fd.get("labelDoc1")).trim();
+      if (fd.get("labelDoc2")) labelDoc2 = String(fd.get("labelDoc2")).trim();
+      if (fd.get("mode")) {
+        const m = String(fd.get("mode"));
+        if (
+          m === "revisi_versi" ||
+          m === "uji_kesesuaian" ||
+          m === "analisis_berlawanan" ||
+          m === "verifikasi_fakta"
+        ) {
+          mode = m;
+        }
+      }
+      if (fd.get("focusInstruction")) {
+        focusInstruction = String(fd.get("focusInstruction")).trim();
+      }
+      if (fd.get("institution")) {
+        institution = String(fd.get("institution")) as InstitutionType;
+      }
+      if (fd.get("moduleName")) {
+        moduleName = String(fd.get("moduleName")).trim();
+      }
+      if (fd.get("subContext")) {
+        subContext = String(fd.get("subContext")).trim();
+      }
+      if (fd.get("chiefCounselReview") === "true") chiefCounselReview = true;
 
       const rulesRaw = fd.get("playbookRules");
       const corpusRaw = fd.get("customCorpus");
-      const instRaw = fd.get("institution");
-      const subRaw = fd.get("subContext");
-      const clcRaw = fd.get("chiefCounselReview");
-      if (typeof instRaw === "string" && instRaw.trim()) {
-        institution = instRaw as InstitutionType;
-      }
-      if (typeof subRaw === "string" && subRaw.trim()) {
-        subContext = subRaw.trim();
-      }
-      if (clcRaw === "true") chiefCounselReview = true;
       if (typeof rulesRaw === "string" && rulesRaw.trim()) {
         try {
           playbookRules = JSON.parse(rulesRaw) as PlaybookRule[];
@@ -123,28 +201,42 @@ export async function POST(request: Request) {
       }
 
       if (f1 instanceof File && f1.size > 0) {
-        const res = await extractTextOrInline(f1);
-        if (res.text) v1Text = res.text;
-        if (res.inlinePart) v1Inline = res.inlinePart;
+        const res = await extractFileContent(f1);
+        if (res.text) doc1Text = res.text;
+        if (res.inlinePart) doc1Inline = res.inlinePart;
       }
       if (f2 instanceof File && f2.size > 0) {
-        const res = await extractTextOrInline(f2);
-        if (res.text) v2Text = res.text;
-        if (res.inlinePart) v2Inline = res.inlinePart;
+        const res = await extractFileContent(f2);
+        if (res.text) doc2Text = res.text;
+        if (res.inlinePart) doc2Inline = res.inlinePart;
       }
     } else {
       const body = (await request.json()) as {
+        textDoc1?: string;
+        textDoc2?: string;
         textV1?: string;
         textV2?: string;
+        labelDoc1?: string;
+        labelDoc2?: string;
+        mode?: UniversalCompareMode;
+        focusInstruction?: string;
         institution?: InstitutionType;
+        moduleName?: string;
         subContext?: string;
         chiefCounselReview?: boolean;
         playbookRules?: PlaybookRule[];
         customCorpus?: StatuteCorpusEntry[];
       };
-      v1Text = body.textV1?.trim() ?? "";
-      v2Text = body.textV2?.trim() ?? "";
+      doc1Text = (body.textDoc1 ?? body.textV1 ?? "").trim();
+      doc2Text = (body.textDoc2 ?? body.textV2 ?? "").trim();
+      if (body.labelDoc1) labelDoc1 = body.labelDoc1.trim();
+      if (body.labelDoc2) labelDoc2 = body.labelDoc2.trim();
+      if (body.mode) mode = body.mode;
+      if (body.focusInstruction) {
+        focusInstruction = body.focusInstruction.trim();
+      }
       if (body.institution) institution = body.institution;
+      if (body.moduleName) moduleName = body.moduleName.trim();
       if (body.subContext) subContext = body.subContext;
       if (typeof body.chiefCounselReview === "boolean") {
         chiefCounselReview = body.chiefCounselReview;
@@ -153,32 +245,36 @@ export async function POST(request: Request) {
       if (Array.isArray(body.customCorpus)) customCorpus = body.customCorpus;
     }
 
-    if ((!v1Text && !v1Inline) || (!v2Text && !v2Inline)) {
+    if ((!doc1Text && !doc1Inline) || (!doc2Text && !doc2Inline)) {
       return NextResponse.json(
         {
           error:
-            "Mohon sediakan kedua versi dokumen (V1 dan V2) melalui unggah berkas atau tempel teks.",
+            "Mohon sediakan kedua dokumen (Dokumen 1 dan Dokumen 2) melalui unggah berkas atau tempel teks.",
+          retryable: false,
         },
         { status: 400 }
       );
     }
 
     const retrieved = retrieveRelevantStatutes(
-      `${v1Text.slice(0, 2500)} ${v2Text.slice(0, 2500)}`,
+      `${moduleName} ${focusInstruction} ${doc1Text.slice(0, 2200)} ${doc2Text.slice(0, 2200)}`,
       customCorpus,
       12
     );
 
-    const systemInstruction = `Anda adalah Senior Contract Counsel pada platform LexaNusa yang membandingkan 2 versi kontrak (Versi Awal V1 / Draf Kita vs Versi Revisi V2 / Draf Pihak Lawan).
+    const systemInstruction = `Anda adalah Senior Legal Counsel pada platform LexaNusa Indonesia yang melakukan analisis perbandingan mendalam antara dua dokumen hukum (${labelDoc1} vs ${labelDoc2}).
 
 ${getInstitutionRubricPrompt(institution)}
 ${getSubContextFocusPrompt(institution, subContext, chiefCounselReview)}
 
-ATURAN WAJIB:
-1. Identifikasi setiap perubahan substantif antarversi (Diubah, Ditambah, atau Dihapus), terutama perubahan tersembunyi pada batas ganti rugi (liability cap), pemutusan sepihak, pelindungan data pribadi (UU PDP), HKI, denda, force majeure, dan forum penyelesaian sengketa.
-2. Evaluasi dampak hukumnya dari sudut pandang perlindungan pihak kita (pemilik V1) berdasarkan hukum positif RI dan Standar Perusahaan.
-3. Gunakan HANYA [SOURCE_ID] valid dari Pustaka Hukum di bawah ini. Jangan pernah mengarang nomor pasal.
-4. Jangan gunakan emoji.
+MODE PERBANDINGAN AKTIF:
+${MODE_INSTRUCTIONS[mode]}
+${focusInstruction ? `\nFOKUS KHUSUS PENGGUNA: ${focusInstruction}` : ""}
+
+ATURAN WAJIB ANTI-HALUSINASI:
+1. Bandingkan secara objektif, tajam, dan terstruktur: perbedaan, kontradiksi, klausul/fakta yang hilang, kekuatan masing-masing dokumen, dan rekomendasi konkret.
+2. Gunakan HANYA [SOURCE_ID] valid dari Pustaka Hukum Terverifikasi di bawah ini. Jika tidak ada di pustaka, isi "source_id": null dan "status_verifikasi": "Perlu Verifikasi Manual", dan JANGAN pernah mengarang nomor pasal/putusan.
+3. JANGAN gunakan emoji.
 
 STANDAR PERUSAHAAN AKTIF:
 ${formatPlaybookRulesForPrompt(playbookRules)}
@@ -188,20 +284,22 @@ ${formatCorpusForPrompt(retrieved)}
 
 KELUARAN WAJIB (HANYA JSON VALID):
 {
-  "ringkasan_perubahan": "string",
-  "pergeseran_risiko": "Lebih Aman | Netral | Lebih Berisiko bagi Kita",
-  "perubahan_antarversi": [
+  "judul_analisis": "string",
+  "ringkasan_eksekutif": "string",
+  "penilaian_utama": "Lebih Menguntungkan | Seimbang | Lebih Berisiko | Terdapat Konflik Regulasi | Konsisten | Perlu Klarifikasi",
+  "kekuatan_dokumen_1": ["string"],
+  "kekuatan_dokumen_2": ["string"],
+  "celah_yang_belum_diatur": ["string"],
+  "perbandingan_detail": [
     {
-      "id": "DIFF-01",
-      "pasal": "string",
-      "tipe_perubahan": "Diubah | Ditambah | Dihapus",
-      "teks_v1": "string",
-      "teks_v2": "string",
-      "tingkat_risiko": "Critical | High | Moderate | Low",
-      "dampak_hukum": "string",
-      "dasar_hukum": "string",
-      "rekomendasi_tindakan": "Terima | Tolak | Negosiasi Ulang",
-      "usulan_klausul_balik": "string",
+      "id": "CMP-01",
+      "bagian_atau_pasal": "string",
+      "jenis_temuan": "Diubah | Ditambah | Dihapus | Bertentangan | Sesuai | Kurang Lengkap",
+      "ringkasan_dok_1": "string",
+      "ringkasan_dok_2": "string",
+      "tingkat_dampak": "Kritis | Tinggi | Sedang | Rendah",
+      "analisis_dan_masukan": "string",
+      "rekomendasi_konkret": "string",
       "sitasi": [
         {
           "source_id": "SRC-... atau null",
@@ -210,6 +308,14 @@ KELUARAN WAJIB (HANYA JSON VALID):
           "kutipan_relevan": "string"
         }
       ]
+    }
+  ],
+  "masukan_strategis": ["string"],
+  "rekomendasi_tindak_lanjut": [
+    {
+      "tindakan": "string",
+      "pic": "string",
+      "target_tenggat": "YYYY-MM-DD atau deskripsi waktu"
     }
   ],
   "daftar_sitasi": [
@@ -225,25 +331,18 @@ KELUARAN WAJIB (HANYA JSON VALID):
     const parts: Array<
       { text: string } | { inlineData: { data: string; mimeType: string } }
     > = [];
-    if (v1Inline) {
-      parts.push({ text: "DOKUMEN VERSI AWAL (V1 / DRAF KITA):" }, v1Inline);
+    if (doc1Inline) {
+      parts.push({ text: `DOKUMEN 1 (${labelDoc1}):` }, doc1Inline);
     } else {
-      parts.push({
-        text: `DOKUMEN VERSI AWAL (V1 / DRAF KITA):\n${v1Text}`,
-      });
+      parts.push({ text: `DOKUMEN 1 (${labelDoc1}):\n${doc1Text}` });
     }
-    if (v2Inline) {
-      parts.push(
-        { text: "DOKUMEN VERSI REVISI (V2 / DRAF PIHAK LAWAN):" },
-        v2Inline
-      );
+    if (doc2Inline) {
+      parts.push({ text: `DOKUMEN 2 (${labelDoc2}):` }, doc2Inline);
     } else {
-      parts.push({
-        text: `DOKUMEN VERSI REVISI (V2 / DRAF PIHAK LAWAN):\n${v2Text}`,
-      });
+      parts.push({ text: `DOKUMEN 2 (${labelDoc2}):\n${doc2Text}` });
     }
     parts.push({
-      text: "Bandingkan V1 dan V2 pasal demi pasal secara tajam dan kembalikan JSON valid sesuai skema.",
+      text: "Lakukan analisis perbandingan hukum menyeluruh sesuai mode dan skema JSON wajib.",
     });
 
     const { response } = await generateContentWithRetry(client, {
@@ -255,10 +354,13 @@ KELUARAN WAJIB (HANYA JSON VALID):
       },
     });
 
-    const rawText = response.text;
+    const rawText = response.text?.trim();
     if (!rawText) {
       return NextResponse.json(
-        { error: "AI tidak mengembalikan hasil perbandingan kontrak." },
+        {
+          error: "AI tidak mengembalikan hasil perbandingan dokumen.",
+          retryable: true,
+        },
         { status: 502 }
       );
     }
@@ -268,79 +370,91 @@ KELUARAN WAJIB (HANYA JSON VALID):
       unknown
     >;
 
-    const shiftRaw = raw.pergeseran_risiko;
-    const pergeseran_risiko: ContractCompareResult["pergeseran_risiko"] =
-      shiftRaw === "Lebih Aman" ||
-      shiftRaw === "Netral" ||
-      shiftRaw === "Lebih Berisiko bagi Kita"
-        ? shiftRaw
-        : "Lebih Berisiko bagi Kita";
-
     const allCitations: VerifiedCitation[] = [];
-    const diffsRaw = Array.isArray(raw.perubahan_antarversi)
-      ? raw.perubahan_antarversi
+    const detailsRaw = Array.isArray(raw.perbandingan_detail)
+      ? raw.perbandingan_detail
       : [];
 
-    const perubahan_antarversi: ContractDiffItem[] = diffsRaw.map((d, idx) => {
-      const obj = (d ?? {}) as Record<string, unknown>;
-      const tipe =
-        obj.tipe_perubahan === "Diubah" ||
-        obj.tipe_perubahan === "Ditambah" ||
-        obj.tipe_perubahan === "Dihapus"
-          ? obj.tipe_perubahan
-          : "Diubah";
-      const rec =
-        obj.rekomendasi_tindakan === "Terima" ||
-        obj.rekomendasi_tindakan === "Tolak" ||
-        obj.rekomendasi_tindakan === "Negosiasi Ulang"
-          ? obj.rekomendasi_tindakan
-          : "Negosiasi Ulang";
-      const sitasi = validateCitationsAgainstCorpus(obj.sitasi, customCorpus);
-      allCitations.push(...sitasi);
-
-      return {
-        id:
-          typeof obj.id === "string" && obj.id.trim()
-            ? obj.id.trim()
-            : `DIFF-${String(idx + 1).padStart(2, "0")}`,
-        pasal: String(obj.pasal ?? `Perubahan #${idx + 1}`),
-        tipe_perubahan: tipe,
-        teks_v1: String(obj.teks_v1 ?? "(Tidak ada di V1)"),
-        teks_v2: String(obj.teks_v2 ?? "(Dihapus di V2)"),
-        tingkat_risiko: normalizeRisk(obj.tingkat_risiko),
-        dampak_hukum: String(obj.dampak_hukum ?? "-"),
-        dasar_hukum: String(obj.dasar_hukum ?? "-"),
-        rekomendasi_tindakan: rec,
-        usulan_klausul_balik:
-          typeof obj.usulan_klausul_balik === "string"
-            ? obj.usulan_klausul_balik
-            : undefined,
-        sitasi,
-      };
-    });
+    const perbandingan_detail: UniversalCompareItem[] = detailsRaw.map(
+      (d, idx) => {
+        const obj = (d ?? {}) as Record<string, unknown>;
+        const sitasi = validateCitationsAgainstCorpus(obj.sitasi, customCorpus);
+        allCitations.push(...sitasi);
+        return {
+          id: String(obj.id ?? `CMP-${String(idx + 1).padStart(2, "0")}`),
+          bagian_atau_pasal: String(
+            obj.bagian_atau_pasal ?? `Bagian ${idx + 1}`
+          ),
+          jenis_temuan: normalizeFindingKind(obj.jenis_temuan),
+          ringkasan_dok_1: String(obj.ringkasan_dok_1 ?? "-"),
+          ringkasan_dok_2: String(obj.ringkasan_dok_2 ?? "-"),
+          tingkat_dampak: normalizeImpact(obj.tingkat_dampak),
+          analisis_dan_masukan: String(obj.analisis_dan_masukan ?? ""),
+          rekomendasi_konkret: String(obj.rekomendasi_konkret ?? ""),
+          sitasi,
+        };
+      }
+    );
 
     const topCitations = validateCitationsAgainstCorpus(
       raw.daftar_sitasi,
       customCorpus
     );
-    const mergedMap = new Map<string, VerifiedCitation>();
+    const dedupMap = new Map<string, VerifiedCitation>();
     for (const c of [...topCitations, ...allCitations]) {
-      const k = c.source_id ?? c.regulasi.toLowerCase();
-      if (!mergedMap.has(k)) mergedMap.set(k, c);
+      const key = c.source_id ?? c.regulasi.toLowerCase();
+      if (!dedupMap.has(key)) dedupMap.set(key, c);
     }
 
-    const result: ContractCompareResult = {
-      ringkasan_perubahan: String(
-        raw.ringkasan_perubahan ?? "Ringkasan perubahan tidak tersedia."
-      ),
-      pergeseran_risiko,
-      perubahan_antarversi,
-      daftar_sitasi: Array.from(mergedMap.values()),
+    const followUpRaw = Array.isArray(raw.rekomendasi_tindak_lanjut)
+      ? raw.rekomendasi_tindak_lanjut
+      : [];
+
+    const result: UniversalCompareResult = {
+      mode_perbandingan: mode,
+      judul_analisis: String(
+        raw.judul_analisis ?? `Perbandingan ${labelDoc1} vs ${labelDoc2}`
+      ).trim(),
+      label_dok_1: labelDoc1,
+      label_dok_2: labelDoc2,
+      ringkasan_eksekutif: String(raw.ringkasan_eksekutif ?? "").trim(),
+      penilaian_utama: String(raw.penilaian_utama ?? "Perlu Klarifikasi").trim(),
+      kekuatan_dokumen_1: Array.isArray(raw.kekuatan_dokumen_1)
+        ? raw.kekuatan_dokumen_1.map(String).filter(Boolean)
+        : [],
+      kekuatan_dokumen_2: Array.isArray(raw.kekuatan_dokumen_2)
+        ? raw.kekuatan_dokumen_2.map(String).filter(Boolean)
+        : [],
+      celah_yang_belum_diatur: Array.isArray(raw.celah_yang_belum_diatur)
+        ? raw.celah_yang_belum_diatur.map(String).filter(Boolean)
+        : [],
+      perbandingan_detail,
+      masukan_strategis: Array.isArray(raw.masukan_strategis)
+        ? raw.masukan_strategis.map(String).filter(Boolean)
+        : [],
+      rekomendasi_tindak_lanjut: followUpRaw
+        .map((r) => {
+          const obj = (r ?? {}) as Record<string, unknown>;
+          return {
+            tindakan: String(obj.tindakan ?? "").trim(),
+            pic: String(obj.pic ?? "Tim Legal").trim(),
+            target_tenggat: String(obj.target_tenggat ?? "Segera").trim(),
+          };
+        })
+        .filter((r) => r.tindakan),
+      daftar_sitasi: Array.from(dedupMap.values()),
     };
 
-    return NextResponse.json({ result });
-  } catch (error) {
-    const { status, message, retryable } = formatGeminiError(error);
-    return NextResponse.json({ error: message, retryable }, { status });
+    return NextResponse.json({
+      result,
+      comparedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    console.error("[LexaNusa /api/compare] Error:", err);
+    const formatted = formatGeminiError(err);
+    return NextResponse.json(
+      { error: formatted.message, retryable: formatted.retryable },
+      { status: formatted.status }
+    );
   }
 }

@@ -341,6 +341,7 @@ export interface PlaybookRule {
 export type AuditActionType =
   | "DOCUMENT_ANALYZED"
   | "DOCUMENT_COMPARED"
+  | "MEETING_DOC_GENERATED"
   | "COMPLETENESS_CHECKED"
   | "REDLINE_APPROVED"
   | "REDLINE_REJECTED"
@@ -494,3 +495,97 @@ export interface InstitutionModuleDef {
 }
 
 export type ActiveNavView = "module" | "calendar" | "library" | "history";
+
+// =========================================================================
+// MEETING & VN RECORDER -> STRUCTURED LEGAL DOCUMENT
+// =========================================================================
+export type MeetingOutputType =
+  | "legal_memo"
+  | "notulen_keputusan"
+  | "risalah_rapat"
+  | "draf_berkas"
+  | "kronologi_lbh"
+  | "notulen_audit"
+  | "nota_dinas";
+
+export interface MeetingSegmentTranscript {
+  segmentIndex: number;
+  transkrip: string;
+  ringkasan_segmen: string;
+}
+
+export interface MeetingActionItem {
+  tindakan: string;
+  pic: string;
+  target_tenggat: string;
+  prioritas: "Tinggi" | "Sedang" | "Rendah";
+}
+
+export interface MeetingToDocResult {
+  judul_dokumen: string;
+  output_type: MeetingOutputType;
+  metadata: {
+    instansi: string;
+    modul: string;
+    tanggal: string;
+    peserta: string;
+    dasar_instruksi: string;
+  };
+  ringkasan_eksekutif: string;
+  poin_pembahasan: string[];
+  isi_dokumen_lengkap: string;
+  daftar_keputusan_dan_tindak_lanjut: MeetingActionItem[];
+  risiko_dan_catatan_kritis: string[];
+  sitasi_terverifikasi: VerifiedCitation[];
+}
+
+// =========================================================================
+// UNIVERSAL DOKUMEN 1 VS DOKUMEN 2 COMPARATOR
+// =========================================================================
+export type UniversalCompareMode =
+  | "revisi_versi"
+  | "uji_kesesuaian"
+  | "analisis_berlawanan"
+  | "verifikasi_fakta";
+
+export type UniversalFindingKind =
+  | "Diubah"
+  | "Ditambah"
+  | "Dihapus"
+  | "Bertentangan"
+  | "Sesuai"
+  | "Kurang Lengkap";
+
+export type UniversalImpactLevel = "Kritis" | "Tinggi" | "Sedang" | "Rendah";
+
+export interface UniversalCompareItem {
+  id: string;
+  bagian_atau_pasal: string;
+  jenis_temuan: UniversalFindingKind;
+  ringkasan_dok_1: string;
+  ringkasan_dok_2: string;
+  tingkat_dampak: UniversalImpactLevel;
+  analisis_dan_masukan: string;
+  rekomendasi_konkret: string;
+  sitasi: VerifiedCitation[];
+}
+
+export interface UniversalCompareResult {
+  mode_perbandingan: UniversalCompareMode;
+  judul_analisis: string;
+  label_dok_1: string;
+  label_dok_2: string;
+  ringkasan_eksekutif: string;
+  penilaian_utama: string;
+  kekuatan_dokumen_1: string[];
+  kekuatan_dokumen_2: string[];
+  celah_yang_belum_diatur: string[];
+  perbandingan_detail: UniversalCompareItem[];
+  masukan_strategis: string[];
+  rekomendasi_tindak_lanjut: {
+    tindakan: string;
+    pic: string;
+    target_tenggat: string;
+  }[];
+  daftar_sitasi: VerifiedCitation[];
+}

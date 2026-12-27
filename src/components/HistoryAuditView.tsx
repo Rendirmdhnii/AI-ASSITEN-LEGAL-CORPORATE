@@ -28,7 +28,8 @@ interface HistoryAuditViewProps {
 
 const ACTION_LABELS: Record<AuditActionType, string> = {
   DOCUMENT_ANALYZED: "Pemeriksaan Berkas",
-  DOCUMENT_COMPARED: "Perbandingan V1 vs V2",
+  DOCUMENT_COMPARED: "Perbandingan Dokumen",
+  MEETING_DOC_GENERATED: "Dokumen Rapat / VN",
   COMPLETENESS_CHECKED: "Cek Kelengkapan Berkas",
   REDLINE_APPROVED: "Revisi Disetujui",
   REDLINE_REJECTED: "Revisi Diabaikan",

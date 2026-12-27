@@ -1307,13 +1307,28 @@ export function LexaNusaApp() {
                   "Ringkasan kronologi dan checklist berkas LBH disusun."
                 )
               }
+              onMeetingDocGenerated={(title, outputType) =>
+                appendAuditLog(
+                  "MEETING_DOC_GENERATED",
+                  title,
+                  `Dokumen hasil rekaman rapat/VN (${outputType}) disusun pada modul ${activeModule.label}.`
+                )
+              }
               onCompareCompleted={(shift, count) =>
                 appendAuditLog(
                   "DOCUMENT_COMPARED",
-                  "Perbandingan V1 vs V2",
-                  `${count} perubahan terdeteksi — Pergeseran risiko: ${shift}.`
+                  `Perbandingan Dokumen (${activeModule.label})`,
+                  `${count} poin perbandingan terdeteksi — Penilaian: ${shift}.`
                 )
               }
+              onSendCompareToMemo={(briefText, title) => {
+                setPendingVoiceMemo({
+                  id: Date.now(),
+                  prompt: `${title}\n\n${briefText}`,
+                  transcript: `Ringkasan dari Perbandingan Dokumen: ${title}`,
+                });
+                setModuleToolView("legal_memo");
+              }}
               onCompletenessChecked={(matter, score) =>
                 appendAuditLog(
                   "COMPLETENESS_CHECKED",

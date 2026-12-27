@@ -21,14 +21,15 @@ import {
   Upload,
 } from "lucide-react";
 import { CitationPill } from "@/components/CitationInspectorDrawer";
-import { ContractComparator } from "@/components/ContractComparator";
 import { DivisionSelector } from "@/components/DivisionSelector";
 import { DraftingStudio } from "@/components/DraftingStudio";
 import { LbhIntakeStudio } from "@/components/LbhIntakeStudio";
 import { LegalAuditStudio } from "@/components/LegalAuditStudio";
 import { LegalMemoStudio } from "@/components/LegalMemoStudio";
+import { MeetingVoiceStudio } from "@/components/MeetingVoiceStudio";
 import { PiiAnonymizerBar } from "@/components/PiiAnonymizerBar";
 import { ReviewWorkspace } from "@/components/ReviewWorkspace";
+import { UniversalComparator } from "@/components/UniversalComparator";
 import { getDocumentsForModule } from "@/lib/document-catalog";
 import type { SampleContract } from "@/lib/sample-contracts";
 import type {
@@ -43,6 +44,7 @@ import type {
   LegalDeadlineItem,
   LegalMemoSession,
   LitigationSubMode,
+  MeetingOutputType,
   ModuleDocRecord,
   ModuleDocStatus,
   PlaybookRule,
@@ -55,6 +57,7 @@ export type ModuleToolView =
   | "directory"
   | "draft"
   | "review"
+  | "meeting"
   | "compare"
   | "lbh_intake"
   | "audit_lha"
@@ -150,8 +153,10 @@ interface ModuleWorkspaceProps {
   } | null;
   onConsumeVoiceLbh: () => void;
   onLbhCaseProcessed: (title: string) => void;
-  // Compare & Completeness & Citations
+  // Compare, Meeting, Completeness & Citations
+  onMeetingDocGenerated: (title: string, outputType: MeetingOutputType) => void;
   onCompareCompleted: (shift: string, count: number) => void;
+  onSendCompareToMemo: (briefText: string, title: string) => void;
   onCompletenessChecked: (matterTitle: string, score: number) => void;
   onInspectCitation: (citation: VerifiedCitation) => void;
 }
@@ -237,7 +242,9 @@ export function ModuleWorkspace({
   pendingVoiceLbh,
   onConsumeVoiceLbh,
   onLbhCaseProcessed,
+  onMeetingDocGenerated,
   onCompareCompleted,
+  onSendCompareToMemo,
   onCompletenessChecked,
   onInspectCitation,
 }: ModuleWorkspaceProps) {
@@ -589,121 +596,151 @@ export function ModuleWorkspace({
         />
       )}
 
-      {/* 3. Primary Quick Action Bar inside the Module */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E5E5E3] bg-white p-3">
-        <div className="flex flex-wrap items-center gap-2">
+      {/* 3. Universal 3-Pillar Workspace Switch (Available in EVERY module across ALL 5 institutions) */}
+      <div className="rounded-xl border border-[#E5E5E3] bg-white p-1.5">
+        <div className="grid grid-cols-1 gap-1 sm:grid-cols-3">
           <button
             type="button"
             onClick={() => onChangeToolView("directory")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition ${
-              toolView === "directory"
+            className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition ${
+              toolView !== "meeting" && toolView !== "compare"
                 ? "bg-[#111827] text-white"
-                : "border border-[#E5E5E3] bg-white text-[#18181B] hover:border-[#111827]"
+                : "text-[#52525B] hover:bg-[#F8F8F7] hover:text-[#18181B]"
             }`}
           >
             <FileText className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Daftar Berkas ({moduleDocs.length})
+            <span>Kelola &amp; Draf</span>
           </button>
 
           <button
             type="button"
-            onClick={() => handleOpenDraftForDoc(null)}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition ${
-              toolView === "draft"
+            onClick={() => onChangeToolView("meeting")}
+            className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition ${
+              toolView === "meeting"
                 ? "bg-[#111827] text-white"
-                : "border border-[#E5E5E3] bg-white text-[#18181B] hover:border-[#111827]"
+                : "text-[#52525B] hover:bg-[#F8F8F7] hover:text-[#18181B]"
             }`}
           >
             <Mic className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Tulis / Rekam VN Perintah Bebas
+            <span>Rekam / VN Rapat</span>
           </button>
 
           <button
             type="button"
-            onClick={() => handleOpenReviewForDoc()}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition ${
-              toolView === "review"
+            onClick={() => onChangeToolView("compare")}
+            className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition ${
+              toolView === "compare"
                 ? "bg-[#111827] text-white"
-                : "border border-[#E5E5E3] bg-white text-[#18181B] hover:border-[#111827]"
+                : "text-[#52525B] hover:bg-[#F8F8F7] hover:text-[#18181B]"
             }`}
           >
-            <FileSearch className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Periksa Berkas
+            <GitCompareArrows className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <span>Bandingkan Dokumen</span>
           </button>
+        </div>
+      </div>
 
-          {/* Contextual Module Shortcuts (ONLY where relevant!) */}
-          {activeModule.shortcut === "compare" && (
+      {/* Sub-Action Bar inside Pillar 1 (Kelola & Draf) */}
+      {toolView !== "meeting" && toolView !== "compare" && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E5E5E3] bg-white p-3">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => onChangeToolView("compare")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition ${
-                toolView === "compare"
+              onClick={() => onChangeToolView("directory")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                toolView === "directory"
                   ? "bg-[#111827] text-white"
                   : "border border-[#E5E5E3] bg-white text-[#18181B] hover:border-[#111827]"
               }`}
             >
-              <GitCompareArrows className="h-3.5 w-3.5" strokeWidth={1.75} />
-              Bandingkan 2 Versi (V1 vs V2)
+              <FileText className="h-3.5 w-3.5" strokeWidth={1.75} />
+              Daftar Berkas ({moduleDocs.length})
             </button>
-          )}
 
-          {activeModule.shortcut === "lbh_intake" && (
             <button
               type="button"
-              onClick={() => onChangeToolView("lbh_intake")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition ${
-                toolView === "lbh_intake"
+              onClick={() => handleOpenDraftForDoc(null)}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                toolView === "draft"
                   ? "bg-[#111827] text-white"
                   : "border border-[#E5E5E3] bg-white text-[#18181B] hover:border-[#111827]"
               }`}
             >
-              <HeartHandshake className="h-3.5 w-3.5" strokeWidth={1.75} />
-              Formulir Bahasa Sederhana &amp; VN
+              <PenLine className="h-3.5 w-3.5" strokeWidth={1.75} />
+              Tulis / VN Perintah Bebas
             </button>
-          )}
 
-          {activeModule.shortcut === "audit_lha" && (
             <button
               type="button"
-              onClick={() => onChangeToolView("audit_lha")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition ${
-                toolView === "audit_lha"
+              onClick={() => handleOpenReviewForDoc()}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                toolView === "review"
                   ? "bg-[#111827] text-white"
                   : "border border-[#E5E5E3] bg-white text-[#18181B] hover:border-[#111827]"
               }`}
             >
-              <ClipboardCheck className="h-3.5 w-3.5" strokeWidth={1.75} />
-              Generator LHA &amp; Action Plan
+              <FileSearch className="h-3.5 w-3.5" strokeWidth={1.75} />
+              Periksa Berkas
             </button>
-          )}
 
-          {activeModule.shortcut === "legal_memo" && (
+            {activeModule.shortcut === "lbh_intake" && (
+              <button
+                type="button"
+                onClick={() => onChangeToolView("lbh_intake")}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                  toolView === "lbh_intake"
+                    ? "bg-[#111827] text-white"
+                    : "border border-[#E5E5E3] bg-white text-[#18181B] hover:border-[#111827]"
+                }`}
+              >
+                <HeartHandshake className="h-3.5 w-3.5" strokeWidth={1.75} />
+                Formulir Bahasa Sederhana &amp; VN
+              </button>
+            )}
+
+            {activeModule.shortcut === "audit_lha" && (
+              <button
+                type="button"
+                onClick={() => onChangeToolView("audit_lha")}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                  toolView === "audit_lha"
+                    ? "bg-[#111827] text-white"
+                    : "border border-[#E5E5E3] bg-white text-[#18181B] hover:border-[#111827]"
+                }`}
+              >
+                <ClipboardCheck className="h-3.5 w-3.5" strokeWidth={1.75} />
+                Generator LHA &amp; Action Plan
+              </button>
+            )}
+
+            {activeModule.shortcut === "legal_memo" && (
+              <button
+                type="button"
+                onClick={() => onChangeToolView("legal_memo")}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                  toolView === "legal_memo"
+                    ? "bg-[#111827] text-white"
+                    : "border border-[#E5E5E3] bg-white text-[#18181B] hover:border-[#111827]"
+                }`}
+              >
+                <Scale className="h-3.5 w-3.5" strokeWidth={1.75} />
+                Legal Memo (IRAC &amp; 4 Perspektif)
+              </button>
+            )}
+          </div>
+
+          {toolView !== "directory" && !isFlagshipToolModule && (
             <button
               type="button"
-              onClick={() => onChangeToolView("legal_memo")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition ${
-                toolView === "legal_memo"
-                  ? "bg-[#111827] text-white"
-                  : "border border-[#E5E5E3] bg-white text-[#18181B] hover:border-[#111827]"
-              }`}
+              onClick={() => onChangeToolView("directory")}
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#52525B] hover:text-[#18181B]"
             >
-              <Scale className="h-3.5 w-3.5" strokeWidth={1.75} />
-              Legal Memo (IRAC &amp; 4 Perspektif)
+              <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} />
+              Kembali ke Daftar Berkas
             </button>
           )}
         </div>
-
-        {toolView !== "directory" && !isFlagshipToolModule && (
-          <button
-            type="button"
-            onClick={() => onChangeToolView("directory")}
-            className="inline-flex items-center gap-1 text-xs font-medium text-[#52525B] hover:text-[#18181B]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Kembali ke Daftar Berkas
-          </button>
-        )}
-      </div>
+      )}
 
       {/* 4. Active View Body */}
       {toolView === "directory" && (
@@ -1039,12 +1076,37 @@ export function ModuleWorkspace({
         </div>
       )}
 
+      {toolView === "meeting" && (
+        <MeetingVoiceStudio
+          institution={institution}
+          moduleName={activeModule.label}
+          subContextLabel={subContextLabel}
+          chiefCounselReview={
+            institution === "perusahaan" ? chiefCounselReview : false
+          }
+          playbookRules={playbookRules}
+          customCorpus={customCorpus}
+          onPushDeadlinesToCalendar={onPushDeadlinesToCalendar}
+          onInspectCitation={onInspectCitation}
+          onDocumentGenerated={onMeetingDocGenerated}
+        />
+      )}
+
       {toolView === "compare" && (
-        <ContractComparator
+        <UniversalComparator
+          institution={institution}
+          moduleId={activeModule.id}
+          moduleName={activeModule.label}
+          subContextLabel={subContextLabel}
+          chiefCounselReview={
+            institution === "perusahaan" ? chiefCounselReview : false
+          }
           playbookRules={playbookRules}
           customCorpus={customCorpus}
           onInspectCitation={onInspectCitation}
           onCompareCompleted={onCompareCompleted}
+          onSendToLegalMemo={onSendCompareToMemo}
+          onPushDeadlinesToCalendar={onPushDeadlinesToCalendar}
         />
       )}
 
