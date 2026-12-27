@@ -11,10 +11,14 @@ import {
   MicOff,
 } from "lucide-react";
 import { CitationPill } from "@/components/CitationInspectorDrawer";
+import { DocumentPaperPreview } from "@/components/DocumentPaperPreview";
 import { PiiAnonymizerBar } from "@/components/PiiAnonymizerBar";
 import { VoiceNoteTrigger } from "@/components/VoiceNoteTrigger";
 import { anonymizeIndonesianPii } from "@/lib/anonymizer";
-import { exportLbhSummaryDocx, exportLbhSummaryPdf } from "@/lib/exporters";
+import { lbhResultToDocumentAST } from "@/lib/document-normalizer";
+import { exportLegalDocx } from "@/lib/export-docx";
+import { exportLegalPdf } from "@/lib/export-pdf";
+import type { DocumentStylePreset } from "@/types/document-ast";
 import type {
   LbhIntakeInput,
   LbhIntakeResult,
@@ -239,6 +243,10 @@ export function LbhIntakeStudio({
   ]
     .filter(Boolean)
     .join("\n");
+
+  const [lbhStylePreset, setLbhStylePreset] =
+    useState<DocumentStylePreset>("klasik_hukum");
+  const [showPrintA4, setShowPrintA4] = useState(false);
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -468,7 +476,20 @@ export function LbhIntakeStudio({
               <div className="flex flex-wrap items-center justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => exportLbhSummaryPdf(result)}
+                  onClick={() => setShowPrintA4((p) => !p)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E5E3] bg-white px-3 py-1.5 text-xs font-medium text-[#18181B] hover:border-[#111827]"
+                >
+                  <FileText className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  {showPrintA4 ? "Tampilan Interaktif" : "Pratinjau Cetak A4"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportLegalPdf(
+                      lbhResultToDocumentAST(result, lbhStylePreset),
+                      `Ringkasan_LBH_${result.judul_kasus}`
+                    )
+                  }
                   className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E5E3] bg-white px-3 py-1.5 text-xs font-medium text-[#18181B] hover:bg-[#F8F8F7]"
                 >
                   <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -476,7 +497,12 @@ export function LbhIntakeStudio({
                 </button>
                 <button
                   type="button"
-                  onClick={() => exportLbhSummaryDocx(result)}
+                  onClick={() =>
+                    exportLegalDocx(
+                      lbhResultToDocumentAST(result, lbhStylePreset),
+                      `Ringkasan_LBH_${result.judul_kasus}`
+                    )
+                  }
                   className="inline-flex items-center gap-1.5 rounded-lg bg-[#111827] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1F2937]"
                 >
                   <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -484,6 +510,13 @@ export function LbhIntakeStudio({
                 </button>
               </div>
 
+              {showPrintA4 ? (
+                <DocumentPaperPreview
+                  ast={lbhResultToDocumentAST(result, lbhStylePreset)}
+                  onChangeAst={(next) => setLbhStylePreset(next.stylePreset)}
+                  allowManualEdit={false}
+                />
+              ) : (
               <article className="space-y-6 rounded-xl border border-[#E5E5E3] bg-white p-6 sm:p-8">
                 <header className="border-b border-[#E5E5E3] pb-4">
                   <span className="rounded bg-[#F4F4F5] px-2 py-0.5 text-xs font-medium text-[#52525B]">
@@ -605,6 +638,7 @@ export function LbhIntakeStudio({
                   </section>
                 )}
               </article>
+              )}
             </div>
           ) : (
             <div className="flex min-h-[540px] flex-col items-center justify-center rounded-xl border border-[#E5E5E3] bg-white p-10 text-center">

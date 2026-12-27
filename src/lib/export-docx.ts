@@ -1,0 +1,1181 @@
+"use client";
+
+import { LEGAL_DISCLAIMER_ID } from "@/lib/legal-prompts";
+import { sanitizeLegalText } from "@/lib/document-normalizer";
+import type {
+  DocumentBlock,
+  LegalDocumentAST,
+  SignatureParty,
+} from "@/types/document-ast";
+
+function sanitizeFileName(name: string): string {
+  return (
+    name
+      .replace(/\.[^/.]+$/, "")
+      .replace(/[^a-zA-Z0-9_-]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 64) || "Dokumen_Hukum_LexaNusa"
+  );
+}
+
+function getListMarker(
+  style: "arabic" | "parens_arabic" | "alpha_lower" | "roman_lower" | "bullet",
+  idx: number,
+  explicitLabel?: string
+): string {
+  if (explicitLabel) return explicitLabel;
+  if (style === "parens_arabic") return `(${idx + 1})`;
+  if (style === "alpha_lower") return `${String.fromCharCode(97 + (idx % 26))}.`;
+  if (style === "roman_lower") {
+    const romans = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii"];
+    return `${romans[idx] ?? String(idx + 1)}.`;
+  }
+  if (style === "bullet") return "•";
+  return `${idx + 1}.`;
+}
+
+export async function exportLegalDocx(
+  ast: LegalDocumentAST,
+  customFilename?: string
+): Promise<void> {
+  const [docx, { saveAs }] = await Promise.all([
+    import("docx"),
+    import("file-saver"),
+  ]);
+
+  const {
+    AlignmentType,
+    BorderStyle,
+    Document,
+    Footer,
+    Header,
+    Packer,
+    PageNumber,
+    Paragraph,
+    ShadingType,
+    Table,
+    TableCell,
+    TableRow,
+    TabStopPosition,
+    TabStopType,
+    TextRun,
+    UnderlineType,
+    WidthType,
+  } = docx;
+
+  const isModern = ast.stylePreset === "korporat_modern";
+  const isDinas = ast.stylePreset === "naskah_dinas";
+  const fontFamily = isModern ? "Calibri" : "Times New Roman";
+  const baseSize = isModern ? 21 : 22; // 10.5pt or 11pt in half-points
+  const baseLine = isModern ? 285 : 310;
+  const accentColor = "111827";
+  const mutedColor = "71717A";
+  const borderColor = "D4D4D0";
+
+  const thinBorder = {
+    style: BorderStyle.SINGLE,
+    size: 4,
+    color: borderColor,
+  };
+
+  const noBorder = {
+    style: BorderStyle.NONE,
+    size: 0,
+    color: "FFFFFF",
+  };
+
+  const cellBorders = {
+    top: thinBorder,
+    bottom: thinBorder,
+    left: thinBorder,
+    right: thinBorder,
+  };
+
+  const noBorders = {
+    top: noBorder,
+    bottom: noBorder,
+    left: noBorder,
+    right: noBorder,
+  };
+
+  type DocChild = InstanceType<typeof Paragraph> | InstanceType<typeof Table>;
+  const children: DocChild[] = [];
+
+  // 1. Institution Header (Kop Surat)
+  if (ast.institutionHeader?.orgName) {
+    children.push(
+      new Paragraph({
+        alignment: isModern ? AlignmentType.LEFT : AlignmentType.CENTER,
+        spacing: { after: 40 },
+        children: [
+          new TextRun({
+            text: sanitizeLegalText(ast.institutionHeader.orgName).toUpperCase(),
+            bold: true,
+            font: fontFamily,
+            size: 26,
+            color: accentColor,
+          }),
+        ],
+      })
+    );
+    if (ast.institutionHeader.subLine) {
+      children.push(
+        new Paragraph({
+          alignment: isModern ? AlignmentType.LEFT : AlignmentType.CENTER,
+          spacing: { after: 30 },
+          children: [
+            new TextRun({
+              text: sanitizeLegalText(ast.institutionHeader.subLine),
+              font: fontFamily,
+              size: 19,
+              color: "52525B",
+            }),
+          ],
+        })
+      );
+    }
+    if (ast.institutionHeader.addressLine) {
+      children.push(
+        new Paragraph({
+          alignment: isModern ? AlignmentType.LEFT : AlignmentType.CENTER,
+          spacing: { after: 120 },
+          border: {
+            bottom: {
+              style: isDinas ? BorderStyle.DOUBLE : BorderStyle.SINGLE,
+              size: isDinas ? 12 : 6,
+              color: accentColor,
+            },
+          },
+          children: [
+            new TextRun({
+              text: sanitizeLegalText(ast.institutionHeader.addressLine),
+              font: fontFamily,
+              size: 17,
+              color: mutedColor,
+            }),
+          ],
+        })
+      );
+    }
+  }
+
+  // 2. Date/Place line (for letters/litigation)
+  if (ast.datePlaceLine) {
+    children.push(
+      new Paragraph({
+        alignment: AlignmentType.RIGHT,
+        spacing: { after: 160 },
+        children: [
+          new TextRun({
+            text: sanitizeLegalText(ast.datePlaceLine),
+            font: fontFamily,
+            size: baseSize,
+          }),
+        ],
+      })
+    );
+  }
+
+  // 3. Document Title + Subtitle + Nomor
+  children.push(
+    new Paragraph({
+      alignment: isModern ? AlignmentType.LEFT : AlignmentType.CENTER,
+      keepNext: true,
+      spacing: { before: 60, after: ast.subtitle || ast.documentNumber ? 60 : 180 },
+      border:
+        !ast.subtitle && !ast.documentNumber
+          ? {
+              bottom: {
+                style: isModern ? BorderStyle.SINGLE : BorderStyle.DOUBLE,
+                size: isModern ? 8 : 10,
+                color: accentColor,
+              },
+            }
+          : undefined,
+      children: [
+        new TextRun({
+          text: sanitizeLegalText(ast.title).toUpperCase(),
+          bold: true,
+          font: fontFamily,
+          size: isModern ? 28 : 26,
+          color: accentColor,
+        }),
+      ],
+    })
+  );
+
+  if (ast.subtitle) {
+    children.push(
+      new Paragraph({
+        alignment: isModern ? AlignmentType.LEFT : AlignmentType.CENTER,
+        keepNext: true,
+        spacing: { after: ast.documentNumber ? 40 : 160 },
+        children: [
+          new TextRun({
+            text: sanitizeLegalText(ast.subtitle),
+            bold: !isModern,
+            font: fontFamily,
+            size: 21,
+            color: "52525B",
+          }),
+        ],
+      })
+    );
+  }
+
+  if (ast.documentNumber) {
+    children.push(
+      new Paragraph({
+        alignment: isModern ? AlignmentType.LEFT : AlignmentType.CENTER,
+        keepNext: true,
+        spacing: { after: 200 },
+        border: {
+          bottom: {
+            style: isModern ? BorderStyle.SINGLE : BorderStyle.DOUBLE,
+            size: isModern ? 6 : 10,
+            color: accentColor,
+          },
+        },
+        children: [
+          new TextRun({
+            text: sanitizeLegalText(ast.documentNumber),
+            font: fontFamily,
+            size: 20,
+            color: "52525B",
+          }),
+        ],
+      })
+    );
+  }
+
+  // 4. Metadata Table (Memo / LHA / Litigation)
+  if (ast.metadataTable && ast.metadataTable.length > 0) {
+    children.push(
+      new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        rows: ast.metadataTable.map(
+          (row) =>
+            new TableRow({
+              cantSplit: true,
+              children: [
+                new TableCell({
+                  width: { size: 28, type: WidthType.PERCENTAGE },
+                  shading: { type: ShadingType.CLEAR, fill: "F4F4F2" },
+                  borders: cellBorders,
+                  margins: { top: 90, bottom: 90, left: 120, right: 120 },
+                  children: [
+                    new Paragraph({
+                      children: [
+                        new TextRun({
+                          text: sanitizeLegalText(row.label),
+                          bold: true,
+                          font: fontFamily,
+                          size: 19,
+                          color: accentColor,
+                        }),
+                      ],
+                    }),
+                  ],
+                }),
+                new TableCell({
+                  width: { size: 72, type: WidthType.PERCENTAGE },
+                  borders: cellBorders,
+                  margins: { top: 90, bottom: 90, left: 120, right: 120 },
+                  children: [
+                    new Paragraph({
+                      children: [
+                        new TextRun({
+                          text: sanitizeLegalText(row.value),
+                          font: fontFamily,
+                          size: 19,
+                        }),
+                      ],
+                    }),
+                  ],
+                }),
+              ],
+            })
+        ),
+      }),
+      new Paragraph({ spacing: { after: 160 }, children: [] })
+    );
+  }
+
+  // Helper to render AST blocks
+  const appendBlocks = (blocks: DocumentBlock[]) => {
+    for (const block of blocks) {
+      switch (block.type) {
+        case "heading_pasal": {
+          children.push(
+            new Paragraph({
+              alignment: isModern ? AlignmentType.LEFT : AlignmentType.CENTER,
+              keepNext: true,
+              spacing: { before: 260, after: block.title ? 30 : 120 },
+              children: [
+                new TextRun({
+                  text: sanitizeLegalText(block.numberLabel).toUpperCase(),
+                  bold: true,
+                  font: fontFamily,
+                  size: baseSize,
+                  color: accentColor,
+                }),
+              ],
+            })
+          );
+          if (block.title) {
+            children.push(
+              new Paragraph({
+                alignment: isModern ? AlignmentType.LEFT : AlignmentType.CENTER,
+                keepNext: true,
+                spacing: { before: 0, after: 120 },
+                children: [
+                  new TextRun({
+                    text: sanitizeLegalText(block.title).toUpperCase(),
+                    bold: true,
+                    font: fontFamily,
+                    size: baseSize,
+                    color: accentColor,
+                  }),
+                ],
+              })
+            );
+          }
+          break;
+        }
+
+        case "heading_section": {
+          const lvl = block.level ?? 2;
+          children.push(
+            new Paragraph({
+              alignment: AlignmentType.LEFT,
+              keepNext: true,
+              spacing: { before: lvl === 1 ? 240 : 180, after: 100 },
+              border:
+                isModern && lvl === 1
+                  ? {
+                      bottom: {
+                        style: BorderStyle.SINGLE,
+                        size: 6,
+                        color: borderColor,
+                      },
+                    }
+                  : undefined,
+              children: [
+                new TextRun({
+                  text: sanitizeLegalText(block.text),
+                  bold: true,
+                  font: fontFamily,
+                  size: lvl === 1 ? baseSize + 2 : baseSize,
+                  color: accentColor,
+                }),
+              ],
+            })
+          );
+          break;
+        }
+
+        case "paragraph": {
+          const align =
+            block.align === "center"
+              ? AlignmentType.CENTER
+              : block.align === "left"
+                ? AlignmentType.LEFT
+                : AlignmentType.BOTH;
+          const runs: InstanceType<typeof TextRun>[] = [];
+          if (block.boldLead) {
+            runs.push(
+              new TextRun({
+                text: `${sanitizeLegalText(block.boldLead)} `,
+                bold: true,
+                font: fontFamily,
+                size: baseSize,
+              })
+            );
+          }
+          runs.push(
+            new TextRun({
+              text: sanitizeLegalText(block.text),
+              font: fontFamily,
+              size: baseSize,
+            })
+          );
+          children.push(
+            new Paragraph({
+              alignment: align,
+              spacing: { after: 120, line: baseLine },
+              indent: block.indent ? { firstLine: 560 } : undefined,
+              children: runs,
+            })
+          );
+          break;
+        }
+
+        case "parties_block": {
+          block.parties.forEach((party, idx) => {
+            children.push(
+              new Paragraph({
+                alignment: AlignmentType.BOTH,
+                spacing: { after: 120, line: baseLine },
+                indent: { left: 420, hanging: 420 },
+                children: [
+                  new TextRun({
+                    text: `${idx + 1}.\t`,
+                    bold: true,
+                    font: fontFamily,
+                    size: baseSize,
+                  }),
+                  new TextRun({
+                    text: sanitizeLegalText(party.name),
+                    bold: true,
+                    font: fontFamily,
+                    size: baseSize,
+                  }),
+                  new TextRun({
+                    text: `, ${sanitizeLegalText(party.details)}. ${sanitizeLegalText(party.capacity)} (untuk selanjutnya disebut sebagai "`,
+                    font: fontFamily,
+                    size: baseSize,
+                  }),
+                  new TextRun({
+                    text: sanitizeLegalText(party.role),
+                    bold: true,
+                    font: fontFamily,
+                    size: baseSize,
+                  }),
+                  new TextRun({
+                    text: `").`,
+                    font: fontFamily,
+                    size: baseSize,
+                  }),
+                ],
+              })
+            );
+          });
+          break;
+        }
+
+        case "definition_list": {
+          block.items.forEach((item, idx) => {
+            children.push(
+              new Paragraph({
+                alignment: AlignmentType.BOTH,
+                spacing: { after: 100, line: baseLine },
+                indent: { left: 420, hanging: 420 },
+                children: [
+                  new TextRun({
+                    text: `${idx + 1}.\t`,
+                    font: fontFamily,
+                    size: baseSize,
+                  }),
+                  new TextRun({
+                    text: `"${sanitizeLegalText(item.term)}"`,
+                    bold: true,
+                    font: fontFamily,
+                    size: baseSize,
+                  }),
+                  new TextRun({
+                    text: ` berarti ${sanitizeLegalText(item.definition)}`,
+                    font: fontFamily,
+                    size: baseSize,
+                  }),
+                ],
+              })
+            );
+          });
+          break;
+        }
+
+        case "numbered_list": {
+          block.items.forEach((item, idx) => {
+            const marker = getListMarker(block.style, idx, item.label);
+            children.push(
+              new Paragraph({
+                alignment: AlignmentType.BOTH,
+                spacing: { after: 90, line: baseLine },
+                indent: { left: 460, hanging: 460 },
+                children: [
+                  new TextRun({
+                    text: `${marker}\t`,
+                    bold: block.style === "parens_arabic",
+                    font: fontFamily,
+                    size: baseSize,
+                  }),
+                  new TextRun({
+                    text: sanitizeLegalText(item.text),
+                    font: fontFamily,
+                    size: baseSize,
+                  }),
+                ],
+              })
+            );
+            item.subItems?.forEach((sub, sIdx) => {
+              children.push(
+                new Paragraph({
+                  alignment: AlignmentType.BOTH,
+                  spacing: { after: 70, line: baseLine },
+                  indent: { left: 860, hanging: 380 },
+                  children: [
+                    new TextRun({
+                      text: `${String.fromCharCode(97 + (sIdx % 26))}.\t`,
+                      font: fontFamily,
+                      size: baseSize,
+                    }),
+                    new TextRun({
+                      text: sanitizeLegalText(sub),
+                      font: fontFamily,
+                      size: baseSize,
+                    }),
+                  ],
+                })
+              );
+            });
+          });
+          break;
+        }
+
+        case "table": {
+          if (block.caption) {
+            children.push(
+              new Paragraph({
+                keepNext: true,
+                spacing: { before: 140, after: 60 },
+                children: [
+                  new TextRun({
+                    text: sanitizeLegalText(block.caption),
+                    bold: true,
+                    font: fontFamily,
+                    size: baseSize - 2,
+                    color: accentColor,
+                  }),
+                ],
+              })
+            );
+          }
+
+          const colCount = Math.max(
+            block.headers.length,
+            block.rows[0]?.length ?? 1
+          );
+          const widths =
+            block.columnWidthsPercent &&
+            block.columnWidthsPercent.length === colCount
+              ? block.columnWidthsPercent
+              : Array.from({ length: colCount }, () =>
+                  Math.floor(100 / colCount)
+                );
+
+          const tableRows: InstanceType<typeof TableRow>[] = [];
+          if (block.headers.length > 0) {
+            tableRows.push(
+              new TableRow({
+                tableHeader: true,
+                cantSplit: true,
+                children: block.headers.map(
+                  (h, cIdx) =>
+                    new TableCell({
+                      width: {
+                        size: widths[cIdx] ?? Math.floor(100 / colCount),
+                        type: WidthType.PERCENTAGE,
+                      },
+                      shading: { type: ShadingType.CLEAR, fill: "F3F3F1" },
+                      borders: cellBorders,
+                      margins: { top: 100, bottom: 100, left: 120, right: 120 },
+                      children: [
+                        new Paragraph({
+                          children: [
+                            new TextRun({
+                              text: sanitizeLegalText(h),
+                              bold: true,
+                              font: fontFamily,
+                              size: 19,
+                              color: accentColor,
+                            }),
+                          ],
+                        }),
+                      ],
+                    })
+                ),
+              })
+            );
+          }
+
+          block.rows.forEach((row, rIdx) => {
+            const fill = isModern && rIdx % 2 === 1 ? "FAFAFA" : undefined;
+            tableRows.push(
+              new TableRow({
+                cantSplit: true,
+                children: Array.from({ length: colCount }, (_, cIdx) => (
+                  new TableCell({
+                    width: {
+                      size: widths[cIdx] ?? Math.floor(100 / colCount),
+                      type: WidthType.PERCENTAGE,
+                    },
+                    shading: fill
+                      ? { type: ShadingType.CLEAR, fill }
+                      : undefined,
+                    borders: cellBorders,
+                    margins: { top: 90, bottom: 90, left: 120, right: 120 },
+                    children: [
+                      new Paragraph({
+                        spacing: { line: 260 },
+                        children: [
+                          new TextRun({
+                            text: sanitizeLegalText(row[cIdx] ?? "-"),
+                            font: fontFamily,
+                            size: 19,
+                          }),
+                        ],
+                      }),
+                    ],
+                  })
+                )),
+              })
+            );
+          });
+
+          if (tableRows.length > 0) {
+            children.push(
+              new Table({
+                width: { size: 100, type: WidthType.PERCENTAGE },
+                rows: tableRows,
+              }),
+              new Paragraph({ spacing: { after: 140 }, children: [] })
+            );
+          }
+          break;
+        }
+
+        case "callout": {
+          const fill =
+            block.tone === "risk"
+              ? "FEF2F2"
+              : block.tone === "info"
+                ? "F4F4F2"
+                : "F8F8F7";
+          const leftColor =
+            block.tone === "risk" ? "991B1B" : accentColor;
+          children.push(
+            new Table({
+              width: { size: 100, type: WidthType.PERCENTAGE },
+              rows: [
+                new TableRow({
+                  cantSplit: true,
+                  children: [
+                    new TableCell({
+                      width: { size: 100, type: WidthType.PERCENTAGE },
+                      shading: { type: ShadingType.CLEAR, fill },
+                      borders: {
+                        top: thinBorder,
+                        bottom: thinBorder,
+                        right: thinBorder,
+                        left: {
+                          style: BorderStyle.SINGLE,
+                          size: 18,
+                          color: leftColor,
+                        },
+                      },
+                      margins: { top: 120, bottom: 120, left: 160, right: 160 },
+                      children: [
+                        ...(block.title
+                          ? [
+                              new Paragraph({
+                                spacing: { after: 60 },
+                                children: [
+                                  new TextRun({
+                                    text: sanitizeLegalText(block.title),
+                                    bold: true,
+                                    font: fontFamily,
+                                    size: 19,
+                                    color: leftColor,
+                                  }),
+                                ],
+                              }),
+                            ]
+                          : []),
+                        new Paragraph({
+                          alignment: AlignmentType.BOTH,
+                          spacing: { line: 270 },
+                          children: [
+                            new TextRun({
+                              text: sanitizeLegalText(block.text),
+                              font: fontFamily,
+                              size: 19,
+                            }),
+                          ],
+                        }),
+                      ],
+                    }),
+                  ],
+                }),
+              ],
+            }),
+            new Paragraph({ spacing: { after: 140 }, children: [] })
+          );
+          break;
+        }
+
+        case "divider": {
+          children.push(
+            new Paragraph({
+              spacing: { before: 100, after: 140 },
+              border: {
+                bottom: {
+                  style: BorderStyle.SINGLE,
+                  size: 6,
+                  color: borderColor,
+                },
+              },
+              children: [],
+            })
+          );
+          break;
+        }
+
+        case "page_break": {
+          children.push(
+            new Paragraph({ pageBreakBefore: true, children: [] })
+          );
+          break;
+        }
+      }
+    }
+  };
+
+  appendBlocks(ast.blocks);
+
+  // 5. Closing Text
+  if (ast.closingText) {
+    children.push(
+      new Paragraph({
+        alignment: AlignmentType.BOTH,
+        keepNext: true,
+        spacing: { before: 180, after: 180, line: baseLine },
+        children: [
+          new TextRun({
+            text: sanitizeLegalText(ast.closingText),
+            font: fontFamily,
+            size: baseSize,
+          }),
+        ],
+      })
+    );
+  }
+
+  // 6. Signature Place & Date
+  if (ast.signaturePlaceDate) {
+    children.push(
+      new Paragraph({
+        alignment:
+          ast.signatures.length === 1
+            ? AlignmentType.RIGHT
+            : AlignmentType.CENTER,
+        keepNext: true,
+        spacing: { before: 80, after: 160 },
+        children: [
+          new TextRun({
+            text: sanitizeLegalText(ast.signaturePlaceDate),
+            font: fontFamily,
+            size: baseSize,
+          }),
+        ],
+      })
+    );
+  }
+
+  // 7. Unbreakable 2-Column Signature Block
+  const buildSignatureCell = (sig?: SignatureParty) => {
+    if (!sig) {
+      return new TableCell({
+        width: { size: 50, type: WidthType.PERCENTAGE },
+        borders: noBorders,
+        children: [new Paragraph({ children: [] })],
+      });
+    }
+    return new TableCell({
+      width: { size: 50, type: WidthType.PERCENTAGE },
+      borders: noBorders,
+      margins: { top: 80, bottom: 80, left: 100, right: 100 },
+      children: [
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 30 },
+          children: [
+            new TextRun({
+              text: sanitizeLegalText(sig.roleLabel).toUpperCase(),
+              bold: true,
+              font: fontFamily,
+              size: 20,
+              color: accentColor,
+            }),
+          ],
+        }),
+        ...(sig.organization
+          ? [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: { after: 160 },
+                children: [
+                  new TextRun({
+                    text: sanitizeLegalText(sig.organization),
+                    font: fontFamily,
+                    size: 19,
+                  }),
+                ],
+              }),
+            ]
+          : [new Paragraph({ spacing: { after: 160 }, children: [] })]),
+        ...(sig.showMaterai
+          ? [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: { before: 120, after: 220 },
+                children: [
+                  new TextRun({
+                    text: "[ Materai Rp10.000 ]",
+                    font: fontFamily,
+                    size: 16,
+                    color: mutedColor,
+                  }),
+                ],
+              }),
+            ]
+          : [
+              new Paragraph({
+                spacing: { before: 240, after: 240 },
+                children: [],
+              }),
+            ]),
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 20 },
+          children: [
+            new TextRun({
+              text: sanitizeLegalText(sig.name),
+              bold: true,
+              underline: { type: UnderlineType.SINGLE },
+              font: fontFamily,
+              size: 20,
+            }),
+          ],
+        }),
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          children: [
+            new TextRun({
+              text: sanitizeLegalText(sig.title),
+              font: fontFamily,
+              size: 19,
+              color: "52525B",
+            }),
+          ],
+        }),
+      ],
+    });
+  };
+
+  if (ast.signatures.length > 0) {
+    const sigRows: InstanceType<typeof TableRow>[] = [];
+    if (ast.signatures.length === 1) {
+      sigRows.push(
+        new TableRow({
+          cantSplit: true,
+          children: [
+            buildSignatureCell(undefined),
+            buildSignatureCell(ast.signatures[0]),
+          ],
+        })
+      );
+    } else {
+      for (let i = 0; i < ast.signatures.length; i += 2) {
+        sigRows.push(
+          new TableRow({
+            cantSplit: true,
+            children: [
+              buildSignatureCell(ast.signatures[i]),
+              buildSignatureCell(ast.signatures[i + 1]),
+            ],
+          })
+        );
+      }
+    }
+
+    children.push(
+      new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        rows: sigRows,
+      })
+    );
+  }
+
+  // Optional Witnesses Row
+  if (ast.witnesses && ast.witnesses.length > 0) {
+    children.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        keepNext: true,
+        spacing: { before: 240, after: 100 },
+        children: [
+          new TextRun({
+            text: "SAKSI-SAKSI",
+            bold: true,
+            font: fontFamily,
+            size: 19,
+            color: mutedColor,
+          }),
+        ],
+      }),
+      new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        rows: [
+          new TableRow({
+            cantSplit: true,
+            children: ast.witnesses.slice(0, 2).map(
+              (w) =>
+                new TableCell({
+                  width: {
+                    size: ast.witnesses!.length === 1 ? 100 : 50,
+                    type: WidthType.PERCENTAGE,
+                  },
+                  borders: noBorders,
+                  children: [
+                    new Paragraph({
+                      alignment: AlignmentType.CENTER,
+                      spacing: { after: 320 },
+                      children: [
+                        new TextRun({
+                          text: sanitizeLegalText(w.roleLabel),
+                          font: fontFamily,
+                          size: 18,
+                          color: "52525B",
+                        }),
+                      ],
+                    }),
+                    new Paragraph({
+                      alignment: AlignmentType.CENTER,
+                      children: [
+                        new TextRun({
+                          text: `( ${sanitizeLegalText(w.name)} )`,
+                          font: fontFamily,
+                          size: 19,
+                        }),
+                      ],
+                    }),
+                  ],
+                })
+            ),
+          }),
+        ],
+      })
+    );
+  }
+
+  // 8. Appendices (each on its own fresh page)
+  if (ast.appendices && ast.appendices.length > 0) {
+    for (const app of ast.appendices) {
+      children.push(
+        new Paragraph({
+          pageBreakBefore: true,
+          alignment: isModern ? AlignmentType.LEFT : AlignmentType.CENTER,
+          keepNext: true,
+          spacing: { after: 160 },
+          border: {
+            bottom: {
+              style: BorderStyle.SINGLE,
+              size: 6,
+              color: accentColor,
+            },
+          },
+          children: [
+            new TextRun({
+              text: sanitizeLegalText(app.title).toUpperCase(),
+              bold: true,
+              font: fontFamily,
+              size: 24,
+              color: accentColor,
+            }),
+          ],
+        })
+      );
+      appendBlocks(app.blocks);
+    }
+  }
+
+  // 9. Citations Summary (if present)
+  if (ast.citationSummary && ast.citationSummary.length > 0) {
+    children.push(
+      new Paragraph({
+        keepNext: true,
+        spacing: { before: 260, after: 80 },
+        children: [
+          new TextRun({
+            text: "DAFTAR SITASI & SUMBER HUKUM",
+            bold: true,
+            font: fontFamily,
+            size: 19,
+            color: accentColor,
+          }),
+        ],
+      })
+    );
+    ast.citationSummary.forEach((c, idx) => {
+      children.push(
+        new Paragraph({
+          spacing: { after: 50 },
+          children: [
+            new TextRun({
+              text: `${idx + 1}. ${sanitizeLegalText(c.regulasi)} [${c.status_verifikasi} — ${c.status_berlaku}]`,
+              font: fontFamily,
+              size: 17,
+              color: "52525B",
+            }),
+          ],
+        })
+      );
+    });
+  }
+
+  // Subtle Legal Disclaimer at end
+  children.push(
+    new Paragraph({
+      spacing: { before: 260 },
+      children: [
+        new TextRun({
+          text: LEGAL_DISCLAIMER_ID,
+          italics: true,
+          font: fontFamily,
+          size: 15,
+          color: mutedColor,
+        }),
+      ],
+    })
+  );
+
+  // Build Document with True A4 + Running Header (page 2+) & Footer
+  const headerTitle = sanitizeLegalText(ast.title).slice(0, 80);
+
+  const doc = new Document({
+    sections: [
+      {
+        properties: {
+          titlePage: true, // differentFirstPageHeaderFooter
+          page: {
+            size: { width: 11906, height: 16838 }, // True A4 in twips
+            margin: {
+              top: 1270,
+              bottom: 1270,
+              left: 1440,
+              right: 1440,
+            },
+          },
+        },
+        headers: {
+          first: new Header({ children: [] }),
+          default: new Header({
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.RIGHT,
+                border: {
+                  bottom: {
+                    style: BorderStyle.SINGLE,
+                    size: 4,
+                    color: borderColor,
+                  },
+                },
+                spacing: { after: 80 },
+                children: [
+                  new TextRun({
+                    text: headerTitle,
+                    font: fontFamily,
+                    size: 17,
+                    color: mutedColor,
+                  }),
+                ],
+              }),
+            ],
+          }),
+        },
+        footers: {
+          first: new Footer({
+            children: [
+              new Paragraph({
+                tabStops: [
+                  {
+                    type: TabStopType.RIGHT,
+                    position: TabStopPosition.MAX,
+                  },
+                ],
+                children: [
+                  new TextRun({
+                    text: "LexaNusa — Draf Dokumen Hukum\tHalaman ",
+                    font: fontFamily,
+                    size: 16,
+                    color: mutedColor,
+                  }),
+                  new TextRun({
+                    children: [PageNumber.CURRENT],
+                    font: fontFamily,
+                    size: 16,
+                    color: mutedColor,
+                  }),
+                  new TextRun({
+                    text: " dari ",
+                    font: fontFamily,
+                    size: 16,
+                    color: mutedColor,
+                  }),
+                  new TextRun({
+                    children: [PageNumber.TOTAL_PAGES],
+                    font: fontFamily,
+                    size: 16,
+                    color: mutedColor,
+                  }),
+                ],
+              }),
+            ],
+          }),
+          default: new Footer({
+            children: [
+              new Paragraph({
+                tabStops: [
+                  {
+                    type: TabStopType.RIGHT,
+                    position: TabStopPosition.MAX,
+                  },
+                ],
+                children: [
+                  new TextRun({
+                    text: "LexaNusa — Draf Dokumen Hukum\tHalaman ",
+                    font: fontFamily,
+                    size: 16,
+                    color: mutedColor,
+                  }),
+                  new TextRun({
+                    children: [PageNumber.CURRENT],
+                    font: fontFamily,
+                    size: 16,
+                    color: mutedColor,
+                  }),
+                  new TextRun({
+                    text: " dari ",
+                    font: fontFamily,
+                    size: 16,
+                    color: mutedColor,
+                  }),
+                  new TextRun({
+                    children: [PageNumber.TOTAL_PAGES],
+                    font: fontFamily,
+                    size: 16,
+                    color: mutedColor,
+                  }),
+                ],
+              }),
+            ],
+          }),
+        },
+        children,
+      },
+    ],
+  });
+
+  const blob = await Packer.toBlob(doc);
+  saveAs(blob, `${sanitizeFileName(customFilename || ast.title)}.docx`);
+}

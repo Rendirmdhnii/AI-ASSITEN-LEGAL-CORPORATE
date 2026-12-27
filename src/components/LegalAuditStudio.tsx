@@ -9,10 +9,14 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { CitationPill } from "@/components/CitationInspectorDrawer";
+import { DocumentPaperPreview } from "@/components/DocumentPaperPreview";
 import { RiskPill } from "@/components/LegalBadges";
 import { PiiAnonymizerBar } from "@/components/PiiAnonymizerBar";
 import { anonymizeIndonesianPii } from "@/lib/anonymizer";
-import { exportLegalAuditDocx, exportLegalAuditPdf } from "@/lib/exporters";
+import { auditResultToDocumentAST } from "@/lib/document-normalizer";
+import { exportLegalDocx } from "@/lib/export-docx";
+import { exportLegalPdf } from "@/lib/export-pdf";
+import type { DocumentStylePreset } from "@/types/document-ast";
 import type {
   ActionPlanStatus,
   LegalAuditSession,
@@ -186,6 +190,10 @@ export function LegalAuditStudio({
     setCalendarPushed(true);
   };
 
+  const [auditStylePreset, setAuditStylePreset] =
+    useState<DocumentStylePreset>("korporat_modern");
+  const [showPrintA4, setShowPrintA4] = useState(false);
+
   return (
     <div className="space-y-6">
       <PiiAnonymizerBar
@@ -353,10 +361,25 @@ export function LegalAuditStudio({
                     : "Kirim Tenggat ke Kalender"}
                 </button>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => exportLegalAuditPdf(activeAudit.audit)}
+                    onClick={() => setShowPrintA4((p) => !p)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E5E3] bg-white px-3 py-1.5 text-xs font-medium text-[#18181B] hover:border-[#111827]"
+                  >
+                    {showPrintA4 ? "Tampilan Interaktif" : "Pratinjau Cetak A4"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      exportLegalPdf(
+                        auditResultToDocumentAST(
+                          activeAudit.audit,
+                          auditStylePreset
+                        ),
+                        `LHA_${activeAudit.audit.nama_entitas}`
+                      )
+                    }
                     className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E5E3] bg-white px-3 py-1.5 text-xs font-medium text-[#18181B] hover:bg-[#F8F8F7]"
                   >
                     <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -364,7 +387,15 @@ export function LegalAuditStudio({
                   </button>
                   <button
                     type="button"
-                    onClick={() => exportLegalAuditDocx(activeAudit.audit)}
+                    onClick={() =>
+                      exportLegalDocx(
+                        auditResultToDocumentAST(
+                          activeAudit.audit,
+                          auditStylePreset
+                        ),
+                        `LHA_${activeAudit.audit.nama_entitas}`
+                      )
+                    }
                     className="inline-flex items-center gap-1.5 rounded-lg bg-[#111827] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1F2937]"
                   >
                     <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -373,6 +404,16 @@ export function LegalAuditStudio({
                 </div>
               </div>
 
+              {showPrintA4 ? (
+                <DocumentPaperPreview
+                  ast={auditResultToDocumentAST(
+                    activeAudit.audit,
+                    auditStylePreset
+                  )}
+                  onChangeAst={(next) => setAuditStylePreset(next.stylePreset)}
+                  allowManualEdit={false}
+                />
+              ) : (
               <article className="space-y-7 rounded-xl border border-[#E5E5E3] bg-white p-6 sm:p-8">
                 <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[#111827] pb-4">
                   <div>
@@ -521,6 +562,7 @@ export function LegalAuditStudio({
                   </div>
                 </section>
               </article>
+              )}
             </div>
           ) : (
             <div className="flex min-h-[520px] flex-col items-center justify-center rounded-xl border border-[#E5E5E3] bg-white p-10 text-center">

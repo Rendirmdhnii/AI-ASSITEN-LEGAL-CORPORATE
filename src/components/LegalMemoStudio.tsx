@@ -12,12 +12,16 @@ import {
 } from "lucide-react";
 import { CitationPill } from "@/components/CitationInspectorDrawer";
 import { DivisionSelector } from "@/components/DivisionSelector";
+import { DocumentPaperPreview } from "@/components/DocumentPaperPreview";
 import { FourPerspectivePanel } from "@/components/FourPerspectivePanel";
 import { RiskPill } from "@/components/LegalBadges";
 import { VoiceNoteTrigger } from "@/components/VoiceNoteTrigger";
 import { anonymizeIndonesianPii } from "@/lib/anonymizer";
 import { getInstitutionProfile } from "@/lib/document-catalog";
-import { exportLegalMemoDocx, exportLegalMemoPdf } from "@/lib/exporters";
+import { memoResultToDocumentAST } from "@/lib/document-normalizer";
+import { exportLegalDocx } from "@/lib/export-docx";
+import { exportLegalPdf } from "@/lib/export-pdf";
+import type { DocumentStylePreset } from "@/types/document-ast";
 import {
   getDefaultSubContext,
   getSubContextOption,
@@ -246,11 +250,18 @@ export function LegalMemoStudio({
     );
   };
 
+  const [memoStylePreset, setMemoStylePreset] =
+    useState<DocumentStylePreset>("korporat_modern");
+  const [showPrintA4, setShowPrintA4] = useState(false);
+
   const handleExportDocx = async () => {
     if (!activeMemo) return;
     setIsExportingDocx(true);
     try {
-      await exportLegalMemoDocx(activeMemo);
+      await exportLegalDocx(
+        memoResultToDocumentAST(activeMemo.memo, memoStylePreset),
+        `Legal_Memo_${activeMemo.memo.perihal}`
+      );
       onExportLogged("DOCX", activeMemo.memo.perihal);
     } finally {
       setIsExportingDocx(false);
@@ -259,7 +270,10 @@ export function LegalMemoStudio({
 
   const handleExportPdf = async () => {
     if (!activeMemo) return;
-    await exportLegalMemoPdf(activeMemo);
+    await exportLegalPdf(
+      memoResultToDocumentAST(activeMemo.memo, memoStylePreset),
+      `Legal_Memo_${activeMemo.memo.perihal}`
+    );
     onExportLogged("PDF", activeMemo.memo.perihal);
   };
 
@@ -505,6 +519,14 @@ export function LegalMemoStudio({
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
+                    onClick={() => setShowPrintA4((p) => !p)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E5E3] bg-white px-3 py-1.5 text-xs font-medium text-[#18181B] hover:border-[#111827]"
+                  >
+                    <FileText className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    {showPrintA4 ? "Tampilan Interaktif" : "Pratinjau Cetak A4"}
+                  </button>
+                  <button
+                    type="button"
                     onClick={handleExportPdf}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E5E3] bg-white px-3 py-1.5 text-xs font-medium text-[#18181B] hover:bg-[#F8F8F7]"
                   >
@@ -530,7 +552,15 @@ export function LegalMemoStudio({
                 </div>
               </div>
 
-              {/* Paper Sheet */}
+              {showPrintA4 ? (
+                <DocumentPaperPreview
+                  ast={memoResultToDocumentAST(activeMemo.memo, memoStylePreset)}
+                  onChangeAst={(next) => setMemoStylePreset(next.stylePreset)}
+                  onExportLogged={onExportLogged}
+                  allowManualEdit={false}
+                />
+              ) : (
+              /* Paper Sheet */
               <article className="space-y-8 rounded-xl border border-[#E5E5E3] bg-white p-6 shadow-xs sm:p-9">
                 {/* Formal Memo Header */}
                 <header className="space-y-4 border-b border-[#111827] pb-5">
@@ -708,6 +738,7 @@ export function LegalMemoStudio({
                   </div>
                 </section>
               </article>
+              )}
             </div>
           ) : (
             <div className="flex min-h-[600px] flex-col items-center justify-center rounded-xl border border-[#E5E5E3] bg-white p-10 text-center">

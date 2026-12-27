@@ -17,10 +17,15 @@ import {
   Upload,
 } from "lucide-react";
 import { CitationPill } from "@/components/CitationInspectorDrawer";
+import { DocumentPaperPreview } from "@/components/DocumentPaperPreview";
 import { PiiAnonymizerBar } from "@/components/PiiAnonymizerBar";
 import { VoiceNoteTrigger } from "@/components/VoiceNoteTrigger";
 import { anonymizeIndonesianPii } from "@/lib/anonymizer";
-import { exportMeetingDocx, exportMeetingPdf } from "@/lib/exporters";
+import {
+  documentASTToPlainText,
+  meetingResultToDocumentAST,
+} from "@/lib/document-normalizer";
+import type { LegalDocumentAST } from "@/types/document-ast";
 import type {
   DeadlineCategory,
   InstitutionType,
@@ -274,6 +279,7 @@ export function MeetingVoiceStudio({
   const [genError, setGenError] = useState<string | null>(null);
   const [genRetryable, setGenRetryable] = useState(false);
   const [result, setResult] = useState<MeetingToDocResult | null>(null);
+  const [meetingAst, setMeetingAst] = useState<LegalDocumentAST | null>(null);
   const [editableBody, setEditableBody] = useState("");
   const [revisionInput, setRevisionInput] = useState("");
   const [isRevising, setIsRevising] = useState(false);
@@ -592,6 +598,7 @@ export function MeetingVoiceStudio({
 
       setResult(data.result);
       setEditableBody(data.result.isi_dokumen_lengkap);
+      setMeetingAst(meetingResultToDocumentAST(data.result));
       setPushedCalendar(false);
       onDocumentGenerated(data.result.judul_dokumen, outputType);
 
@@ -639,6 +646,17 @@ export function MeetingVoiceStudio({
         return;
       }
       setEditableBody(data.draftText);
+      if (data.ast && typeof data.ast === "object") {
+        setMeetingAst(data.ast as LegalDocumentAST);
+      } else if (result) {
+        setMeetingAst(
+          meetingResultToDocumentAST(
+            result,
+            data.draftText,
+            meetingAst?.stylePreset
+          )
+        );
+      }
       setRevisionInput("");
     } catch {
       setGenError("Gangguan koneksi saat menerapkan revisi.");
@@ -976,86 +994,53 @@ export function MeetingVoiceStudio({
           </div>
         ) : (
           <div className="space-y-4">
-            {/* Export & Action Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E5E5E3] bg-white px-4 py-3">
-              <div>
-                <p className="text-xs font-semibold text-[#18181B]">
-                  {result.judul_dokumen}
+            {/* Calendar Push Bar */}
+            {result.daftar_keputusan_dan_tindak_lanjut.length > 0 && (
+              <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E5E5E3] bg-white px-4 py-3">
+                <p className="text-xs text-[#52525B]">
+                  Terdeteksi{" "}
+                  <strong className="text-[#18181B]">
+                    {result.daftar_keputusan_dan_tindak_lanjut.length} tindak
+                    lanjut
+                  </strong>{" "}
+                  dari hasil rapat ini.
                 </p>
-                <p className="text-[11px] text-[#71717A]">
-                  {result.metadata.tanggal} — {result.metadata.peserta}
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {result.daftar_keputusan_dan_tindak_lanjut.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handlePushActionsToCalendar}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-2.5 py-1.5 text-xs font-medium text-[#18181B] hover:border-[#111827]"
-                  >
-                    {pushedCalendar ? (
-                      <>
-                        <Check
-                          className="h-3.5 w-3.5 text-[#065F46]"
-                          strokeWidth={2}
-                        />
-                        Terkirim ke Kalender
-                      </>
-                    ) : (
-                      <>
-                        <Calendar className="h-3.5 w-3.5" strokeWidth={1.75} />
-                        Kirim Tindak Lanjut ke Kalender
-                      </>
-                    )}
-                  </button>
-                )}
                 <button
                   type="button"
-                  onClick={() => exportMeetingDocx(result, editableBody)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#E5E5E3] bg-white px-2.5 py-1.5 text-xs font-medium text-[#18181B] hover:border-[#111827]"
+                  onClick={handlePushActionsToCalendar}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-3 py-1.5 text-xs font-medium text-[#18181B] hover:border-[#111827]"
                 >
-                  <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  Unduh .docx
+                  {pushedCalendar ? (
+                    <>
+                      <Check
+                        className="h-3.5 w-3.5 text-[#065F46]"
+                        strokeWidth={2}
+                      />
+                      Terkirim ke Kalender Tenggat
+                    </>
+                  ) : (
+                    <>
+                      <Calendar className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      Kirim Tindak Lanjut ke Kalender
+                    </>
+                  )}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => exportMeetingPdf(result, editableBody)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#111827] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[#1F2937]"
-                >
-                  <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  Unduh .pdf
-                </button>
               </div>
-            </div>
+            )}
 
-            {/* A4 Paper Sheet */}
-            <div className="rounded-xl border border-[#E5E5E3] bg-white p-6 sm:p-8 space-y-5">
-              <div className="border-b border-[#E5E5E3] pb-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
-                  {result.metadata.instansi} — {result.metadata.modul}
-                </p>
-                <h2 className="mt-1 font-serif text-xl font-semibold text-[#18181B]">
-                  {result.judul_dokumen}
-                </h2>
-                <p className="mt-2 text-xs leading-relaxed text-[#52525B]">
-                  {result.ringkasan_eksekutif}
-                </p>
-              </div>
+            {/* Multi-Page A4 Paper Sheet + 3 Templates + Executive Word/PDF Export */}
+            {meetingAst && (
+              <DocumentPaperPreview
+                ast={meetingAst}
+                onChangeAst={(next) => {
+                  setMeetingAst(next);
+                  setEditableBody(documentASTToPlainText(next));
+                }}
+              />
+            )}
 
-              {/* Editable Formal Body in Newsreader Serif */}
-              <div>
-                <p className="mb-1.5 text-[11px] font-medium text-[#71717A]">
-                  Naskah Dokumen (Klik langsung untuk menyunting teks)
-                </p>
-                <textarea
-                  rows={16}
-                  value={editableBody}
-                  onChange={(e) => setEditableBody(e.target.value)}
-                  className="w-full rounded-lg border border-[#E5E5E3] bg-[#F8F8F7]/40 p-4 font-serif text-[14px] leading-relaxed text-[#18181B] focus:border-[#111827] focus:bg-white focus:outline-none"
-                />
-              </div>
-
-              {/* Inline Quick Revision Bar (with VN trigger) */}
+            {/* Inline Quick Revision Bar (with VN trigger) + Citations */}
+            <div className="no-print rounded-xl border border-[#E5E5E3] bg-white p-4 space-y-4">
               <div className="flex flex-col gap-2 rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-3 sm:flex-row sm:items-center">
                 <input
                   type="text"
@@ -1104,76 +1089,10 @@ export function MeetingVoiceStudio({
                 </div>
               </div>
 
-              {/* Action Plan Table */}
-              {result.daftar_keputusan_dan_tindak_lanjut.length > 0 && (
-                <div className="space-y-2 border-t border-[#E5E5E3] pt-4">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#18181B]">
-                    Daftar Keputusan &amp; Tindak Lanjut
-                  </h3>
-                  <div className="overflow-x-auto rounded-lg border border-[#E5E5E3]">
-                    <table className="w-full text-left text-xs">
-                      <thead className="border-b border-[#E5E5E3] bg-[#F8F8F7] text-[11px] text-[#52525B]">
-                        <tr>
-                          <th className="px-3 py-2 font-medium">Tindakan</th>
-                          <th className="px-3 py-2 font-medium">PIC</th>
-                          <th className="px-3 py-2 font-medium">Target</th>
-                          <th className="px-3 py-2 font-medium">Prioritas</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#E5E5E3]">
-                        {result.daftar_keputusan_dan_tindak_lanjut.map(
-                          (item, idx) => (
-                            <tr key={idx}>
-                              <td className="px-3 py-2 text-[#18181B]">
-                                {item.tindakan}
-                              </td>
-                              <td className="px-3 py-2 text-[#52525B]">
-                                {item.pic}
-                              </td>
-                              <td className="px-3 py-2 text-[#52525B]">
-                                {item.target_tenggat}
-                              </td>
-                              <td className="px-3 py-2">
-                                <span
-                                  className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                                    item.prioritas === "Tinggi"
-                                      ? "bg-[#FEF2F2] text-[#991B1B]"
-                                      : item.prioritas === "Sedang"
-                                        ? "bg-[#FFFBEB] text-[#92400E]"
-                                        : "bg-[#ECFDF5] text-[#065F46]"
-                                  }`}
-                                >
-                                  {item.prioritas}
-                                </span>
-                              </td>
-                            </tr>
-                          )
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-
-              {/* Critical Notes */}
-              {result.risiko_dan_catatan_kritis.length > 0 && (
-                <div className="space-y-1.5 border-t border-[#E5E5E3] pt-4">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#991B1B]">
-                    Risiko &amp; Catatan Kritis
-                  </h3>
-                  <ul className="list-disc space-y-1 pl-4 text-xs text-[#52525B]">
-                    {result.risiko_dan_catatan_kritis.map((r, i) => (
-                      <li key={i}>{r}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* Verified Citations */}
               {result.sitasi_terverifikasi.length > 0 && (
-                <div className="space-y-2 border-t border-[#E5E5E3] pt-4">
+                <div className="space-y-2">
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-[#18181B]">
-                    Sitasi &amp; Sumber Hukum
+                    Sitasi &amp; Sumber Hukum (Klik untuk Inspector)
                   </h3>
                   <div className="flex flex-wrap gap-1.5">
                     {result.sitasi_terverifikasi.map((cit, idx) => (

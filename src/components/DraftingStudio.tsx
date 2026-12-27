@@ -16,6 +16,7 @@ import {
   Search,
   Send,
 } from "lucide-react";
+import { DocumentPaperPreview } from "@/components/DocumentPaperPreview";
 import { VoiceNoteTrigger } from "@/components/VoiceNoteTrigger";
 import { anonymizeIndonesianPii } from "@/lib/anonymizer";
 import {
@@ -24,9 +25,10 @@ import {
   getInstitutionProfile,
 } from "@/lib/document-catalog";
 import {
-  exportDraftContractDocx,
-  exportDraftContractPdf,
-} from "@/lib/exporters";
+  documentASTToPlainText,
+  plainTextToDocumentAST,
+} from "@/lib/document-normalizer";
+import type { LegalDocumentAST } from "@/types/document-ast";
 import type {
   CatalogDocumentItem,
   DocumentFormSchemaType,
@@ -367,15 +369,13 @@ export function DraftingStudio({
   // Shared Output & Inline Revision state
   const [activeDocTitle, setActiveDocTitle] = useState("Draf Dokumen Hukum");
   const [draftText, setDraftText] = useState("");
-  const [missingFields, setMissingFields] = useState<string[]>([]);
+  const [draftAst, setDraftAst] = useState<LegalDocumentAST | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [errorRetryable, setErrorRetryable] = useState(false);
   const [lastFailedAction, setLastFailedAction] = useState<
     "custom" | "structured" | "revise" | null
   >(null);
-  const [copied, setCopied] = useState(false);
-  const [isExportingDocx, setIsExportingDocx] = useState(false);
 
   const [revisionInput, setRevisionInput] = useState("");
   const [isRevising, setIsRevising] = useState(false);
@@ -440,7 +440,7 @@ export function DraftingStudio({
     setSelectedDoc(doc);
     setActiveDocTitle(doc.name);
     setDraftText("");
-    setMissingFields([]);
+    setDraftAst(null);
     setErrorMessage(null);
     const initial: Record<string, string> = {};
     for (const f of SCHEMA_FIELDS[doc.formSchemaType]) {
@@ -567,11 +567,11 @@ export function DraftingStudio({
 
       setActiveDocTitle(title);
       setDraftText(nextDraft);
-      setMissingFields(
-        Array.isArray(data.missingFields)
-          ? data.missingFields.map((f) => String(f))
-          : []
-      );
+      const nextAst =
+        data.ast && typeof data.ast === "object"
+          ? (data.ast as LegalDocumentAST)
+          : plainTextToDocumentAST(nextDraft, { title });
+      setDraftAst(nextAst);
       onDraftGenerated(title, "Perintah Bebas");
       scrollToPreviewOnMobile();
     } catch (err) {
@@ -656,11 +656,11 @@ export function DraftingStudio({
 
       setActiveDocTitle(selectedDoc.name);
       setDraftText(nextDraft);
-      setMissingFields(
-        Array.isArray(data.missingFields)
-          ? data.missingFields.map((f) => String(f))
-          : []
-      );
+      const nextAst =
+        data.ast && typeof data.ast === "object"
+          ? (data.ast as LegalDocumentAST)
+          : plainTextToDocumentAST(nextDraft, { title: selectedDoc.name });
+      setDraftAst(nextAst);
       onDraftGenerated(selectedDoc.name, selectedDoc.category);
       scrollToPreviewOnMobile();
     } catch (err) {
@@ -698,6 +698,7 @@ export function DraftingStudio({
         body: JSON.stringify({
           mode: "revise",
           currentDraft: draftText,
+          currentAst: draftAst ?? undefined,
           revisionInstruction: instruction,
           documentTitle: activeDocTitle,
           institution,
@@ -729,11 +730,16 @@ export function DraftingStudio({
       if (typeof data.draftText === "string" && data.draftText.trim()) {
         setDraftText(data.draftText);
       }
-      setMissingFields(
-        Array.isArray(data.missingFields)
-          ? data.missingFields.map((f) => String(f))
-          : []
-      );
+      if (data.ast && typeof data.ast === "object") {
+        setDraftAst(data.ast as LegalDocumentAST);
+      } else if (typeof data.draftText === "string" && data.draftText.trim()) {
+        setDraftAst(
+          plainTextToDocumentAST(data.draftText, {
+            title: activeDocTitle,
+            stylePreset: draftAst?.stylePreset,
+          })
+        );
+      }
       setRevisionInput("");
       setRevisionSavedNotice(true);
       setTimeout(() => setRevisionSavedNotice(false), 2200);
@@ -781,30 +787,6 @@ export function DraftingStudio({
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingVoiceDraft?.id]);
-
-  const handleCopy = async () => {
-    if (!draftText) return;
-    await navigator.clipboard.writeText(draftText);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
-  };
-
-  const handleExportDocx = async () => {
-    if (!draftText) return;
-    setIsExportingDocx(true);
-    try {
-      await exportDraftContractDocx(activeDocTitle, draftText);
-      onExportLogged("DOCX", activeDocTitle);
-    } finally {
-      setIsExportingDocx(false);
-    }
-  };
-
-  const handleExportPdf = async () => {
-    if (!draftText) return;
-    await exportDraftContractPdf(activeDocTitle, draftText);
-    onExportLogged("PDF", activeDocTitle);
-  };
 
   const renderModeSwitcher = () => (
     <div className="inline-flex rounded-lg border border-[#E5E5E3] bg-white p-1">
@@ -858,55 +840,6 @@ export function DraftingStudio({
 
   const renderPaperPreviewPanel = () => (
     <div ref={previewRef} className="flex scroll-mt-20 flex-col lg:col-span-7">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs font-medium text-[#71717A]">
-          Pratinjau Dokumen (dapat disunting langsung)
-        </p>
-        {draftText && (
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleCopy}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E5E3] bg-white px-3 py-1.5 text-xs font-medium text-[#18181B] hover:bg-[#F8F8F7]"
-            >
-              {copied ? (
-                <Check
-                  className="h-3.5 w-3.5 text-[#065F46]"
-                  strokeWidth={1.75}
-                />
-              ) : (
-                <Copy className="h-3.5 w-3.5" strokeWidth={1.75} />
-              )}
-              {copied ? "Tersalin" : "Salin"}
-            </button>
-            <button
-              type="button"
-              onClick={handleExportPdf}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E5E3] bg-white px-3 py-1.5 text-xs font-medium text-[#18181B] hover:bg-[#F8F8F7]"
-            >
-              <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
-              Unduh .pdf
-            </button>
-            <button
-              type="button"
-              onClick={handleExportDocx}
-              disabled={isExportingDocx}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#111827] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1F2937] disabled:opacity-50"
-            >
-              {isExportingDocx ? (
-                <Loader2
-                  className="h-3.5 w-3.5 animate-spin"
-                  strokeWidth={1.75}
-                />
-              ) : (
-                <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
-              )}
-              Unduh .docx
-            </button>
-          </div>
-        )}
-      </div>
-
       {/* Quiet Collapsible Voice Note Transcript Strip */}
       {voiceTranscript && (
         <div className="mb-3 rounded-xl border border-[#E5E5E3] bg-white px-3.5 py-2.5 text-xs">
@@ -933,63 +866,46 @@ export function DraftingStudio({
         </div>
       )}
 
-      {/* Missing Fields Placeholder Checklist */}
-      {draftText && missingFields.length > 0 && (
-        <div className="mb-3 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3.5">
-          <p className="text-xs font-semibold text-[#92400E]">
-            Bagian yang perlu dilengkapi sebelum finalisasi (
-            {missingFields.length}):
+      {errorMessage && <div className="mb-3">{renderInlineErrorAlert()}</div>}
+
+      {/* Multi-Page A4 Legal Paper Sheet */}
+      {isGenerating ? (
+        <div className="flex min-h-[520px] flex-1 flex-col items-center justify-center rounded-xl border border-[#E5E5E3] bg-white p-8 text-center">
+          <Loader2
+            className="h-6 w-6 animate-spin text-[#111827]"
+            strokeWidth={1.75}
+          />
+          <p className="mt-3 text-sm font-medium text-[#18181B]">
+            Menyusun Naskah Resmi Berstandar Firma Hukum...
           </p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {missingFields.map((field) => (
-              <span
-                key={field}
-                className="rounded border border-[#FDE68A] bg-white px-2 py-0.5 text-[11px] font-medium text-[#92400E]"
-              >
-                [{field}]
-              </span>
-            ))}
-          </div>
+          <p className="mt-1 max-w-sm text-xs leading-relaxed text-[#71717A]">
+            Menerapkan struktur baku hukum Indonesia (Komparisi, Premis, Pasal
+            lengkap, Tabel, dan Blok Tanda Tangan bermeterai).
+          </p>
+        </div>
+      ) : draftAst ? (
+        <DocumentPaperPreview
+          ast={draftAst}
+          onChangeAst={(nextAst) => {
+            setDraftAst(nextAst);
+            setDraftText(documentASTToPlainText(nextAst));
+            setActiveDocTitle(nextAst.title);
+          }}
+          onExportLogged={onExportLogged}
+        />
+      ) : (
+        <div className="flex min-h-[520px] flex-1 flex-col items-center justify-center rounded-xl border border-[#E5E5E3] bg-white p-8 text-center">
+          <FileText className="h-8 w-8 text-[#D4D4D0]" strokeWidth={1.5} />
+          <p className="mt-3 text-sm font-medium text-[#18181B]">
+            Lembar Naskah A4 Siap Disusun
+          </p>
+          <p className="mt-1 max-w-sm text-xs leading-relaxed text-[#71717A]">
+            {studioMode === "custom"
+              ? "Tulis instruksi bebas atau rekam VN di sisi kiri lalu klik Susun Draf Dokumen untuk menghasilkan naskah hukum lengkap siap cetak."
+              : "Lengkapi formulir di sisi kiri lalu klik Susun Berkas untuk menampilkan naskah A4 lengkap siap ekspor Word & PDF."}
+          </p>
         </div>
       )}
-
-      {/* A4 Legal Paper Sheet */}
-      <div className="flex flex-1 flex-col rounded-xl border border-[#E5E5E3] bg-white p-6 shadow-xs sm:p-10">
-        {errorMessage && <div className="mb-4">{renderInlineErrorAlert()}</div>}
-        {isGenerating ? (
-          <div className="flex flex-1 flex-col items-center justify-center py-24 text-center">
-            <Loader2
-              className="h-6 w-6 animate-spin text-[#111827]"
-              strokeWidth={1.75}
-            />
-            <p className="mt-3 text-sm font-medium text-[#18181B]">
-              Menyusun Naskah Resmi...
-            </p>
-            <p className="mt-1 text-xs text-[#71717A]">
-              Menerapkan struktur baku hukum Indonesia, Standar Perusahaan, dan
-              Pustaka Terverifikasi.
-            </p>
-          </div>
-        ) : draftText ? (
-          <textarea
-            value={draftText}
-            onChange={(e) => setDraftText(e.target.value)}
-            className="font-legal-serif min-h-[560px] w-full flex-1 resize-y bg-transparent text-[15px] leading-[1.8] text-[#18181B] focus:outline-none"
-          />
-        ) : (
-          <div className="flex flex-1 flex-col items-center justify-center py-24 text-center">
-            <FileText className="h-8 w-8 text-[#D4D4D0]" strokeWidth={1.5} />
-            <p className="mt-3 text-sm font-medium text-[#18181B]">
-              Lembar Naskah Siap Disusun
-            </p>
-            <p className="mt-1 max-w-sm text-xs leading-relaxed text-[#71717A]">
-              {studioMode === "custom"
-                ? "Tulis instruksi bebas di sisi kiri lalu klik Susun Draf Dokumen untuk menghasilkan naskah hukum lengkap di sini."
-                : "Lengkapi formulir di sisi kiri lalu klik Susun Berkas untuk menampilkan naskah lengkap di sini."}
-            </p>
-          </div>
-        )}
-      </div>
 
       {/* Inline Revision Bar directly below Paper Preview */}
       {draftText && (
