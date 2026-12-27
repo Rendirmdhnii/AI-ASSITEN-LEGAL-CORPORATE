@@ -2,13 +2,14 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { AlertCircle, Loader2, Mic, Send, Upload, X } from "lucide-react";
+import { sliceAudioForUpload } from "@/lib/audio-chunker";
 import type {
   InstitutionType,
   VoiceCommandMode,
   VoiceCommandResult,
 } from "@/types/legal";
 
-const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
+const MAX_QUICK_VN_BYTES = 15 * 1024 * 1024; // 15 MB with client-side chunking
 
 function pickSupportedAudioMime(): string {
   if (typeof window === "undefined" || typeof MediaRecorder === "undefined") {
@@ -72,6 +73,9 @@ export function VoiceNoteTrigger({
   const [isRecording, setIsRecording] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [processingLabel, setProcessingLabel] = useState(
+    "Mentranskripsi perintah suara..."
+  );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [errorRetryable, setErrorRetryable] = useState(false);
   const [lastAudioFile, setLastAudioFile] = useState<File | null>(null);
@@ -96,59 +100,117 @@ export function VoiceNoteTrigger({
   }, []);
 
   const submitAudioFile = async (audioFile: File) => {
-    if (audioFile.size > MAX_AUDIO_BYTES) {
-      const sizeMb = (audioFile.size / (1024 * 1024)).toFixed(2);
-      setErrorMessage(
-        `Ukuran audio (${sizeMb} MB) melebihi batas maksimal 4 MB. Mohon kirim rekaman yang lebih singkat.`
-      );
-      setErrorRetryable(false);
-      return;
-    }
-
     setLastAudioFile(audioFile);
     setErrorMessage(null);
     setErrorRetryable(false);
     setIsProcessing(true);
+    setProcessingLabel("Menyiapkan audio...");
 
     try {
-      const fd = new FormData();
-      fd.append("audio", audioFile);
-      fd.append("institution", institution);
-      fd.append("mode", mode);
+      const sliced = await sliceAudioForUpload(audioFile, MAX_QUICK_VN_BYTES);
 
-      const res = await fetch("/api/voice-command", {
-        method: "POST",
-        body: fd,
-      });
+      // Fast path (single file <= 3.5 MB): direct /api/voice-command
+      if (sliced.blobs.length === 1) {
+        setProcessingLabel("Mentranskripsi perintah suara...");
+        const singleFile =
+          sliced.blobs[0] instanceof File
+            ? (sliced.blobs[0] as File)
+            : new File([sliced.blobs[0]], sliced.fileNames[0], {
+                type: sliced.blobs[0].type || "audio/wav",
+              });
 
-      const rawText = await res.text();
-      let parsed: Record<string, unknown> | null = null;
-      if (rawText.trim()) {
-        try {
-          parsed = JSON.parse(rawText) as Record<string, unknown>;
-        } catch {
-          parsed = null;
+        const fd = new FormData();
+        fd.append("audio", singleFile);
+        fd.append("institution", institution);
+        fd.append("mode", mode);
+
+        const res = await fetch("/api/voice-command", {
+          method: "POST",
+          body: fd,
+        });
+
+        const rawText = await res.text();
+        let parsed: Record<string, unknown> | null = null;
+        if (rawText.trim()) {
+          try {
+            parsed = JSON.parse(rawText) as Record<string, unknown>;
+          } catch {
+            parsed = null;
+          }
         }
-      }
 
-      if (!res.ok || !parsed?.result) {
-        const msg =
-          parsed && typeof parsed.error === "string"
-            ? parsed.error
-            : "Gagal mentranskripsi perintah suara. Silakan coba kembali.";
-        setErrorMessage(msg);
-        setErrorRetryable(
-          parsed && typeof parsed.retryable === "boolean"
-            ? parsed.retryable
-            : res.status >= 500 || res.status === 429
-        );
+        if (!res.ok || !parsed?.result) {
+          const msg =
+            parsed && typeof parsed.error === "string"
+              ? parsed.error
+              : "Gagal mentranskripsi perintah suara. Silakan coba kembali.";
+          setErrorMessage(msg);
+          setErrorRetryable(
+            parsed && typeof parsed.retryable === "boolean"
+              ? parsed.retryable
+              : res.status >= 500 || res.status === 429
+          );
+          return;
+        }
+
+        onResult(parsed.result as VoiceCommandResult);
         return;
       }
 
-      onResult(parsed.result as VoiceCommandResult);
-    } catch {
+      // Multi-chunk path (long forwarded VN up to 15 MB): transcribe segments sequentially
+      const parts: string[] = [];
+      for (let i = 0; i < sliced.blobs.length; i++) {
+        setProcessingLabel(
+          `Mentranskripsi bagian ${i + 1} dari ${sliced.blobs.length} (${sliced.labels[i]})...`
+        );
+        const chunkFile = new File([sliced.blobs[i]], sliced.fileNames[i], {
+          type: sliced.blobs[i].type || "audio/wav",
+        });
+        const fd = new FormData();
+        fd.append("audio", chunkFile);
+        fd.append("segmentIndex", String(i));
+        fd.append("institution", institution);
+
+        const res = await fetch("/api/transcribe-segment", {
+          method: "POST",
+          body: fd,
+        });
+        const text = await res.text();
+        let parsed: { transkrip?: string; error?: string; retryable?: boolean } =
+          {};
+        try {
+          parsed = JSON.parse(text);
+        } catch {
+          parsed = { error: "Respon server tidak valid.", retryable: true };
+        }
+        if (!res.ok || !parsed.transkrip) {
+          setErrorMessage(
+            parsed.error ||
+              `Gagal mentranskripsi bagian ${i + 1}. Silakan coba kembali.`
+          );
+          setErrorRetryable(parsed.retryable !== false);
+          return;
+        }
+        parts.push(`[${sliced.labels[i]}] ${parsed.transkrip}`);
+      }
+
+      const combined = parts.join("\n\n");
+      const resolvedIntent: VoiceCommandResult["intent"] =
+        mode === "revise" || mode === "memo" || mode === "lbh" || mode === "chat"
+          ? mode
+          : "draft";
+      onResult({
+        transkrip_asli: combined,
+        instruksi_rapi: combined,
+        intent: resolvedIntent,
+        jenis_dokumen_terdeteksi: null,
+        rekomendasi_instansi: institution,
+      });
+    } catch (err) {
       setErrorMessage(
-        "Terjadi gangguan jaringan saat mengirim rekaman suara. Silakan coba kembali."
+        err instanceof Error
+          ? err.message
+          : "Terjadi gangguan jaringan saat mengirim rekaman suara. Silakan coba kembali."
       );
       setErrorRetryable(true);
     } finally {
@@ -260,7 +322,7 @@ export function VoiceNoteTrigger({
       <input
         ref={fileInputRef}
         type="file"
-        accept="audio/*,.ogg,.opus,.m4a,.mp3,.wav,.webm"
+        accept="audio/*,.mp3,.m4a,.wav,.ogg,.opus,.webm,.aac,.mp4,.flac,.3gp"
         className="hidden"
         onChange={handleUploadChange}
       />
@@ -268,7 +330,7 @@ export function VoiceNoteTrigger({
       {isProcessing ? (
         <div className="inline-flex items-center gap-2 rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-3 py-1.5 text-xs font-medium text-[#18181B]">
           <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
-          <span>Mentranskripsi perintah suara...</span>
+          <span>{processingLabel}</span>
         </div>
       ) : isRecording ? (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-1.5 text-xs">

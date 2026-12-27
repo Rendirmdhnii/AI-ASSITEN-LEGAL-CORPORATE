@@ -46,6 +46,21 @@ function normalizeAudioMimeType(fileName: string, rawMime: string): string {
   ) {
     return "audio/wav";
   }
+  if (
+    lowerName.endsWith(".flac") ||
+    baseMime === "audio/flac" ||
+    baseMime === "audio/x-flac"
+  ) {
+    return "audio/flac";
+  }
+  if (
+    lowerName.endsWith(".3gp") ||
+    lowerName.endsWith(".3gpp") ||
+    baseMime === "audio/3gpp" ||
+    baseMime === "video/3gpp"
+  ) {
+    return "audio/3gpp";
+  }
   if (lowerName.endsWith(".aac") || baseMime === "audio/aac") {
     return "audio/aac";
   }

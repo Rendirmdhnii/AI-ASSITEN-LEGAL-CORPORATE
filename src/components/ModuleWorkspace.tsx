@@ -585,15 +585,29 @@ export function ModuleWorkspace({
 
       {/* 2. PERUSAHAAN ONLY: Corporate Division Hierarchy Banner (Chief Legal Counsel ABOVE 3 peer divisions) */}
       {institution === "perusahaan" && (
-        <DivisionSelector
-          institution="perusahaan"
-          subContextId={subContextId}
-          chiefCounselReview={chiefCounselReview}
-          litigationSubMode={litigationSubMode}
-          onChangeSubContext={onChangeSubContext}
-          onToggleChiefCounsel={onToggleChiefCounsel}
-          onChangeLitigationSubMode={onChangeLitigationSubMode}
-        />
+        <div className="space-y-2">
+          <DivisionSelector
+            institution="perusahaan"
+            subContextId={subContextId}
+            chiefCounselReview={chiefCounselReview}
+            litigationSubMode={litigationSubMode}
+            onChangeSubContext={onChangeSubContext}
+            onToggleChiefCounsel={onToggleChiefCounsel}
+            onChangeLitigationSubMode={onChangeLitigationSubMode}
+          />
+          {subContextId === "legal_litigasi" &&
+            (activeModule.id === "corp-legalitas" ||
+              activeModule.id === "corp-tatakelola") && (
+              <p className="rounded-lg border border-[#E5E5E3] bg-white px-3.5 py-2 text-xs leading-relaxed text-[#52525B]">
+                <strong className="font-medium text-[#18181B]">
+                  Mode Legal Litigasi:
+                </strong>{" "}
+                dokumen legalitas diperiksa untuk validasi legal standing,
+                kewenangan tanda tangan Direksi/RUPS, dan celah eksepsi cacat
+                formil.
+              </p>
+            )}
+        </div>
       )}
 
       {/* 3. Universal 3-Pillar Workspace Switch (Available in EVERY module across ALL 5 institutions) */}
@@ -810,9 +824,13 @@ export function ModuleWorkspace({
                       </p>
 
                       {isManageOnly && (
-                        <p className="text-[11px] text-[#71717A]">
-                          Diterbitkan instansi resmi; dikelola dan diperiksa,
-                          tidak dibuat oleh AI.
+                        <p className="text-[11px] leading-relaxed text-[#71717A]">
+                          <strong className="font-medium text-[#52525B]">
+                            Output pemeriksaan:
+                          </strong>{" "}
+                          Checklist kelengkapan, validasi kewenangan/masa
+                          berlaku, dan catatan risiko (tidak dibuat ulang oleh
+                          AI).
                         </p>
                       )}
 

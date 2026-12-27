@@ -35,9 +35,19 @@ export function DivisionSelector({
 
   return (
     <div className="space-y-2.5">
-      <p className="text-xs font-medium text-[#52525B]">
-        {config.sectionLabel}
-      </p>
+      <div>
+        <p className="text-xs font-semibold text-[#18181B]">
+          {isPerusahaan
+            ? "Lensa Analisis AI (Berlaku saat Memeriksa / Menyusun Draf)"
+            : config.sectionLabel}
+        </p>
+        {isPerusahaan && (
+          <p className="mt-0.5 text-[11px] leading-relaxed text-[#71717A]">
+            Daftar berkas di bawah mengikuti modul yang dibuka. Pilihan divisi
+            ini mengatur sudut pandang pemeriksaan &amp; output AI.
+          </p>
+        )}
+      </div>
 
       {/* Perusahaan: Chief Legal Counsel Leadership / Supervisory Layer ABOVE 3 Divisions */}
       {isPerusahaan && config.hasChiefCounselLayer && (

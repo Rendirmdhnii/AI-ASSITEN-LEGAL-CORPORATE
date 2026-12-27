@@ -22,6 +22,10 @@ import { PiiAnonymizerBar } from "@/components/PiiAnonymizerBar";
 import { VoiceNoteTrigger } from "@/components/VoiceNoteTrigger";
 import { anonymizeIndonesianPii } from "@/lib/anonymizer";
 import {
+  DEFAULT_MAX_UPLOAD_BYTES,
+  sliceAudioForUpload,
+} from "@/lib/audio-chunker";
+import {
   documentASTToPlainText,
   meetingResultToDocumentAST,
 } from "@/lib/document-normalizer";
@@ -272,6 +276,12 @@ export function MeetingVoiceStudio({
   const [elapsedSec, setElapsedSec] = useState(0);
   const [segmentCounter, setSegmentCounter] = useState(1);
   const [transcribingCount, setTranscribingCount] = useState(0);
+  const [uploadProgressText, setUploadProgressText] = useState<string | null>(
+    null
+  );
+  const [failedChunks, setFailedChunks] = useState<
+    { file: File; label: string; segIndex: number }[]
+  >([]);
   const [audioError, setAudioError] = useState<string | null>(null);
 
   // Generation & Result state
@@ -320,12 +330,16 @@ export function MeetingVoiceStudio({
   }, [stopTracks]);
 
   const transcribeAudioFile = useCallback(
-    async (file: File, segIndex: number) => {
+    async (
+      file: File,
+      segIndex: number,
+      timestampLabel?: string
+    ): Promise<boolean> => {
       if (file.size > MAX_AUDIO_BYTES) {
         setAudioError(
-          "Ukuran berkas audio melebihi batas maksimal 4 MB. Untuk rekaman panjang, kompres/potong audio atau gunakan Rekam Rapat Langsung (auto-segmen 5 menit)."
+          "Ukuran segmen audio melebihi batas maksimal 4 MB. Mohon coba kembali."
         );
-        return;
+        return false;
       }
       setAudioError(null);
       setTranscribingCount((c) => c + 1);
@@ -355,7 +369,7 @@ export function MeetingVoiceStudio({
           setAudioError(
             data.error || "Gagal mentranskripsi segmen audio. Silakan coba lagi."
           );
-          return;
+          return false;
         }
 
         const seg: MeetingSegmentTranscript = {
@@ -364,22 +378,120 @@ export function MeetingVoiceStudio({
           ringkasan_segmen: data.ringkasan_segmen ?? "",
         };
 
+        const headerTag = timestampLabel
+          ? `[${timestampLabel}]`
+          : `[Segmen ${segIndex + 1}]`;
+
         setSegments((prev) => [...prev, seg]);
         setTranscript((prev) =>
           prev.trim()
-            ? `${prev.trim()}\n\n[Segmen ${segIndex + 1}]\n${seg.transkrip}`
-            : seg.transkrip
+            ? `${prev.trim()}\n\n${headerTag}\n${seg.transkrip}`
+            : timestampLabel
+              ? `${headerTag}\n${seg.transkrip}`
+              : seg.transkrip
         );
+        return true;
       } catch {
         setAudioError(
           "Terjadi gangguan jaringan saat mengirim segmen audio ke server."
         );
+        return false;
       } finally {
         setTranscribingCount((c) => Math.max(0, c - 1));
       }
     },
     [institution]
   );
+
+  const handleUploadedAudio = useCallback(
+    async (file: File) => {
+      setAudioError(null);
+      setFailedChunks([]);
+      setUploadProgressText("Menyiapkan & memotong audio...");
+      try {
+        const sliced = await sliceAudioForUpload(
+          file,
+          DEFAULT_MAX_UPLOAD_BYTES
+        );
+        const total = sliced.blobs.length;
+        const baseSegIdx = segments.length;
+        const nextFailed: { file: File; label: string; segIndex: number }[] =
+          [];
+
+        for (let i = 0; i < total; i++) {
+          const chunkFile =
+            sliced.blobs[i] instanceof File
+              ? (sliced.blobs[i] as File)
+              : new File([sliced.blobs[i]], sliced.fileNames[i], {
+                  type: sliced.blobs[i].type || "audio/wav",
+                });
+          const label = sliced.labels[i];
+          setUploadProgressText(
+            total > 1
+              ? `Mentranskripsi bagian ${i + 1} dari ${total} (${label})...`
+              : "Mentranskripsi rekaman audio..."
+          );
+          const ok = await transcribeAudioFile(
+            chunkFile,
+            baseSegIdx + i,
+            total > 1 ? label : undefined
+          );
+          if (!ok) {
+            nextFailed.push({
+              file: chunkFile,
+              label,
+              segIndex: baseSegIdx + i,
+            });
+          }
+        }
+
+        if (nextFailed.length > 0) {
+          setFailedChunks(nextFailed);
+          setAudioError(
+            `${nextFailed.length} dari ${total} bagian gagal ditranskripsi. Bagian yang sudah berhasil tetap tersimpan.`
+          );
+        }
+      } catch (err) {
+        setAudioError(
+          err instanceof Error
+            ? err.message
+            : "Gagal memproses berkas audio. Pastikan format didukung (MP3, M4A, WAV, OGG/Opus, WebM, AAC)."
+        );
+      } finally {
+        setUploadProgressText(null);
+      }
+    },
+    [segments.length, transcribeAudioFile]
+  );
+
+  const handleRetryFailedChunks = async () => {
+    if (failedChunks.length === 0) return;
+    const toRetry = [...failedChunks];
+    setFailedChunks([]);
+    setAudioError(null);
+    const stillFailed: { file: File; label: string; segIndex: number }[] = [];
+
+    for (let i = 0; i < toRetry.length; i++) {
+      const item = toRetry[i];
+      setUploadProgressText(
+        `Mengulang bagian ${i + 1} dari ${toRetry.length} (${item.label})...`
+      );
+      const ok = await transcribeAudioFile(
+        item.file,
+        item.segIndex,
+        item.label !== "Audio penuh" ? item.label : undefined
+      );
+      if (!ok) stillFailed.push(item);
+    }
+
+    setUploadProgressText(null);
+    if (stillFailed.length > 0) {
+      setFailedChunks(stillFailed);
+      setAudioError(
+        `${stillFailed.length} bagian masih gagal ditranskripsi. Silakan coba kembali sebentar lagi.`
+      );
+    }
+  };
 
   const startRecorderOnStream = useCallback(
     (stream: MediaStream) => {
@@ -707,8 +819,9 @@ export function MeetingVoiceStudio({
                 Rekam Rapat &amp; Voice Note (VN)
               </h2>
               <p className="mt-0.5 text-xs text-[#52525B]">
-                Auto-segmen tiap 5 menit untuk rapat panjang agar aman di bawah
-                batas 4 MB, atau unggah audio VN WhatsApp.
+                Mendukung MP3, M4A, WAV, OGG/Opus, WebM, AAC — hingga 50 MB
+                (file di atas 3,5 MB otomatis dipotong per ~75 detik agar lolos
+                batas server dan ditranskripsi berurutan).
               </p>
             </div>
             <button
@@ -725,11 +838,11 @@ export function MeetingVoiceStudio({
             <input
               ref={uploadInputRef}
               type="file"
-              accept="audio/*,.ogg,.opus,.m4a,.mp3,.wav,.webm"
+              accept="audio/*,.mp3,.m4a,.wav,.ogg,.opus,.webm,.aac,.mp4,.flac,.3gp"
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0];
-                if (file) void transcribeAudioFile(file, segments.length);
+                if (file) void handleUploadedAudio(file);
                 e.target.value = "";
               }}
             />
@@ -811,23 +924,35 @@ export function MeetingVoiceStudio({
               </div>
             )}
 
-            {transcribingCount > 0 && (
+            {(uploadProgressText || transcribingCount > 0) && (
               <div className="flex items-center gap-2 text-xs text-[#52525B]">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
                 <span>
-                  Mentranskripsi {transcribingCount} segmen audio (diproses di
-                  memori, tanpa penyimpanan eksternal)...
+                  {uploadProgressText ??
+                    `Mentranskripsi ${transcribingCount} segmen audio (diproses di memori, tanpa penyimpanan eksternal)...`}
                 </span>
               </div>
             )}
 
             {audioError && (
-              <div className="flex items-start gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#991B1B]">
-                <AlertCircle
-                  className="mt-0.5 h-3.5 w-3.5 shrink-0"
-                  strokeWidth={1.75}
-                />
-                <span>{audioError}</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#991B1B]">
+                <div className="flex items-start gap-2">
+                  <AlertCircle
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                    strokeWidth={1.75}
+                  />
+                  <span>{audioError}</span>
+                </div>
+                {failedChunks.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleRetryFailedChunks}
+                    className="inline-flex items-center gap-1 rounded-md border border-[#991B1B] bg-white px-2.5 py-1 text-[11px] font-medium text-[#991B1B] hover:bg-[#FEF2F2]"
+                  >
+                    <RefreshCw className="h-3 w-3" strokeWidth={1.75} />
+                    Coba Ulang Bagian yang Gagal
+                  </button>
+                )}
               </div>
             )}
           </div>

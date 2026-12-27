@@ -90,6 +90,16 @@ function getDefaultToolViewForModule(
   return "directory";
 }
 
+function getSmartCorporateDivisionForModule(moduleId: string): string {
+  if (moduleId === "corp-kontrak" || moduleId === "corp-ketenagakerjaan") {
+    return "legal_operation";
+  }
+  if (moduleId === "corp-kepatuhan") {
+    return "legal_litigasi";
+  }
+  return "legal_corporate";
+}
+
 export function LexaNusaApp() {
   const [hydrated, setHydrated] = useState(false);
   const [showPortal, setShowPortal] = useState(true);
@@ -289,6 +299,9 @@ export function LexaNusaApp() {
     setActiveModuleId(mod.id);
     setActiveNav("module");
     setModuleToolView(getDefaultToolViewForModule(mod));
+    if (mod.institution === "perusahaan") {
+      setSubContextId(getSmartCorporateDivisionForModule(mod.id));
+    }
     setMobileMenuOpen(false);
   };
 
