@@ -44,7 +44,7 @@ export function extractBracketPlaceholders(text: string): string[] {
       (m) =>
         m.length >= 2 &&
         !/^_+$/.test(m) &&
-        !/^materai/i.test(m) &&
+        !/^m[ae]terai/i.test(m) &&
         !/^(NIK|NPWP|TELP|EMAIL|REKENING|ALAMAT|NAMA)_\d+$/i.test(m)
     );
   return Array.from(new Set(cleaned)).slice(0, 16);

@@ -32,7 +32,7 @@ export default function RootLayout({
       lang="id"
       className={`${plusJakartaSans.variable} ${newsreader.variable}`}
     >
-      <body className="min-h-screen overflow-x-clip bg-[#F7F6F3] text-[#18181B] antialiased selection:bg-[#111827]/10 selection:text-[#111827]">
+      <body className="min-h-screen overflow-x-clip bg-[#F4F7FB] text-[#0B2545] antialiased selection:bg-[#1D4ED8]/15 selection:text-[#0B2545]">
         <MotionProvider>
           <AmbientBackdrop />
           {children}

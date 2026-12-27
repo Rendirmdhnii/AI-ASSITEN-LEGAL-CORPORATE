@@ -608,7 +608,7 @@ export function DocumentPaperPreview({
                       <div className="my-5 flex h-16 items-center justify-center">
                         {sig.showMaterai && (
                           <span className="inline-block rounded border border-dashed border-[#A1A1AA] px-3 py-2 text-[10px] text-[#71717A]">
-                            Materai Rp10.000
+                            Meterai Rp10.000
                           </span>
                         )}
                       </div>

@@ -830,7 +830,7 @@ export async function exportLegalDocx(
                 spacing: { before: 120, after: 220 },
                 children: [
                   new TextRun({
-                    text: "[ Materai Rp10.000 ]",
+                    text: "[ Meterai Rp10.000 ]",
                     font: fontFamily,
                     size: 16,
                     color: mutedColor,

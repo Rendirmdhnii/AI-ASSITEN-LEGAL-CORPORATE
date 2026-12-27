@@ -123,25 +123,40 @@ const ROADMAP_ITEMS = [
 
 export default function ProdukPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-[#F8F8F7] text-[#0F172A]">
+    <div className="flex min-h-screen flex-col bg-[#F4F7FB] text-[#0B2545]">
       <PortalHeader />
+
+      {/* Compact Corporate Navy Page Banner */}
+      <section className="hero-navy-surface px-4 py-10 sm:px-8">
+        <div
+          aria-hidden="true"
+          className="hero-navy-grid pointer-events-none absolute inset-0"
+        />
+        <div className="relative z-10 mx-auto max-w-6xl space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[#BFDBFE]">
+            <Link href="/" className="hover:text-white">
+              Beranda
+            </Link>
+            <span>/</span>
+            <span className="text-white">Produk &amp; Ekosistem</span>
+          </div>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#93C5FD]">
+            Katalog Ekosistem LexaNusa
+          </p>
+          <h1 className="font-legal-serif text-3xl font-bold text-white">
+            Seluruh Produk &amp; Peta Pengembangan
+          </h1>
+          <p className="max-w-3xl text-sm leading-relaxed text-[#DBEAFE]">
+            Semua fitur inti di bawah berstatus <strong className="text-white">Aktif</strong> dan
+            dapat langsung dijalankan. Modul ekosistem mendatang ditandai secara
+            transparan sebagai <strong className="text-white">Segera Hadir</strong> atau{" "}
+            <strong className="text-white">Tahap Pengembangan</strong>.
+          </p>
+        </div>
+      </section>
 
       <main className="flex-1 px-4 py-10 sm:px-8">
         <div className="mx-auto max-w-6xl space-y-12">
-          <div className="max-w-3xl space-y-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
-              Katalog Ekosistem LexaNusa
-            </p>
-            <h1 className="font-legal-serif text-3xl font-bold text-[#0F172A]">
-              Seluruh Produk &amp; Peta Pengembangan
-            </h1>
-            <p className="text-sm leading-relaxed text-[#475569]">
-              Semua fitur inti di bawah berstatus <strong>Aktif</strong> dan
-              dapat langsung dijalankan. Modul ekosistem mendatang ditandai
-              secara transparan sebagai <strong>Segera Hadir</strong> atau{" "}
-              <strong>Tahap Pengembangan</strong>.
-            </p>
-          </div>
 
           {LIVE_PRODUCTS.map((section) => (
             <section key={section.group} className="space-y-4">
@@ -166,17 +181,17 @@ export default function ProdukPage() {
                           className="group flex h-full flex-col justify-between p-5"
                         >
                           <div>
-                            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E5E5E3] bg-[#F7F6F3] text-[#0F172A] transition group-hover:bg-[#111827] group-hover:text-white">
+                            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#1D4ED8] ring-1 ring-[#BFDBFE] transition group-hover:bg-[#1D4ED8] group-hover:text-white">
                               <Icon className="h-4 w-4" strokeWidth={1.75} />
                             </div>
-                            <h3 className="mt-4 text-sm font-semibold text-[#0F172A]">
+                            <h3 className="mt-4 text-sm font-semibold text-[#0B2545] group-hover:text-[#1D4ED8]">
                               {item.title}
                             </h3>
                             <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
                               {item.desc}
                             </p>
                           </div>
-                          <div className="mt-4 flex items-center gap-1 text-xs font-medium text-[#0F172A]">
+                          <div className="mt-4 flex items-center gap-1 text-xs font-semibold text-[#1D4ED8]">
                             <span>Buka Fitur</span>
                             <ArrowRight
                               className="h-3.5 w-3.5 transition group-hover:translate-x-1"

@@ -111,13 +111,13 @@ function detectSmartRouteFromText(text: string): string {
     lower.includes("periksa") ||
     lower.includes("review") ||
     lower.includes("cek kontrak") ||
-    lower.includes("cek surat")
+    lower.includes("cek surat") ||
+    lower.includes("risiko")
   ) {
     return `/workspace?inst=perusahaan&mod=corp-kontrak&tool=review`;
   }
   if (
     lower.includes("buat") ||
-    lower.includes("bikinkan") ||
     lower.includes("susun") ||
     lower.includes("draf") ||
     lower.includes("draft") ||
@@ -130,7 +130,6 @@ function detectSmartRouteFromText(text: string): string {
   ) {
     return `/workspace?inst=perusahaan&mod=corp-kontrak&tool=draft&q=${encoded}`;
   }
-  // Default: everyday question -> Klinik Tanya Hukum Bahasa Awam
   return `/klinik?q=${encoded}`;
 }
 
@@ -139,7 +138,7 @@ export function PortalHomePage() {
   const [commandInput, setCommandInput] = useState("");
   const [showVnBar, setShowVnBar] = useState(false);
 
-  // Guided 2-step modal ("Pandu Saya")
+  // Guided 2-step modal ("Panduan Cepat")
   const [guideOpen, setGuideOpen] = useState(false);
   const [guideStep, setGuideStep] = useState<1 | 2>(1);
   const [guideRole, setGuideRole] = useState<{
@@ -179,23 +178,29 @@ export function PortalHomePage() {
     router.push(detectSmartRouteFromText(safe));
   };
 
-  const handleVoiceCommand = (vn: VoiceCommandResult) => {
-    const safe = anonymizeIndonesianPii(vn.instruksi_rapi).maskedText;
+  const handleVoiceCommand = (voiceRes: VoiceCommandResult) => {
+    const safe = anonymizeIndonesianPii(voiceRes.instruksi_rapi).maskedText;
     const encoded = encodeURIComponent(safe);
-    if (vn.intent === "lbh") {
-      router.push(`/workspace?inst=lbh&mod=lbh-penerimaan&tool=lbh_intake&q=${encoded}&mode=simpel`);
+    if (voiceRes.intent === "lbh") {
+      router.push(
+        `/workspace?inst=lbh&mod=lbh-penerimaan&tool=lbh_intake&q=${encoded}&mode=simpel`
+      );
       return;
     }
-    if (vn.intent === "memo") {
-      router.push(`/workspace?inst=perusahaan&mod=corp-kepatuhan&tool=legal_memo&q=${encoded}`);
+    if (voiceRes.intent === "memo") {
+      router.push(
+        `/workspace?inst=perusahaan&mod=corp-kepatuhan&tool=legal_memo&q=${encoded}`
+      );
       return;
     }
-    if (vn.intent === "chat") {
+    if (voiceRes.intent === "chat") {
       router.push(`/klinik?q=${encoded}`);
       return;
     }
-    const inst = vn.rekomendasi_instansi ?? "perusahaan";
-    router.push(`/workspace?inst=${inst}&mod=corp-kontrak&tool=draft&q=${encoded}`);
+    const inst = voiceRes.rekomendasi_instansi ?? "perusahaan";
+    router.push(
+      `/workspace?inst=${inst}&mod=corp-kontrak&tool=draft&q=${encoded}`
+    );
   };
 
   const openInspectorFromCorpus = (entry: StatuteCorpusEntry) => {
@@ -211,71 +216,84 @@ export function PortalHomePage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F8F8F7] text-[#0F172A]">
+    <div className="flex min-h-screen flex-col bg-[#F4F7FB] text-[#0B2545]">
       <PortalHeader />
 
       <main className="flex-1">
         {/* ================================================================ */}
-        {/* HERO SECTION — ANTI-BINGUNG + 3D FLOATING LEGAL DOSSIER          */}
+        {/* HERO SECTION — AUTHORITATIVE CORPORATE NAVY SPLIT HERO           */}
         {/* ================================================================ */}
-        <section className="border-b border-[#E5E5E3]/80 bg-white/85 px-4 py-12 backdrop-blur-xs sm:px-8 sm:py-16">
-          <div className="mx-auto max-w-6xl space-y-10">
+        <section className="hero-navy-surface overflow-hidden px-4 pb-20 pt-12 sm:px-8 sm:pb-24 sm:pt-16">
+          <div
+            aria-hidden="true"
+            className="hero-navy-grid pointer-events-none absolute inset-0"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 right-1/4 h-[380px] w-[380px] rounded-full"
+            style={{
+              background:
+                "radial-gradient(circle, rgba(59,130,246,0.22) 0%, rgba(59,130,246,0) 70%)",
+              filter: "blur(60px)",
+            }}
+          />
+
+          <div className="relative z-10 mx-auto max-w-6xl">
             <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
               <div className="space-y-6 lg:col-span-7">
                 <div className="space-y-4">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E5E3] bg-[#F7F6F3] px-3 py-1 text-[11px] font-medium text-[#475569]">
-                    <Scale
-                      className="h-3.5 w-3.5 text-[#0F172A]"
-                      strokeWidth={1.75}
-                    />
-                    Platform Kerja Hukum All-in-One Indonesia
+                  <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-[11px] font-medium text-[#EFF6FF] backdrop-blur-xs">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#F59E0B]" />
+                    Platform Kerja Hukum Terpadu Indonesia
                   </span>
 
-                  <h1 className="font-legal-serif text-3xl font-bold tracking-tight text-[#0F172A] sm:text-5xl sm:leading-[1.12]">
+                  <h1 className="font-legal-serif text-3xl font-bold tracking-tight text-white sm:text-5xl sm:leading-[1.12]">
                     Semua Urusan Hukum, Selesai di Satu Tempat.
                   </h1>
 
-                  <p className="max-w-2xl text-sm leading-relaxed text-[#475569] sm:text-base">
-                    Susun kontrak, periksa surat berisiko, ubah rekaman rapat
-                    menjadi laporan, hingga pantau izin dan tenggat waktu. Cukup
-                    pilih kebutuhan atau sampaikan melalui pesan suara.
+                  <p className="max-w-2xl text-sm leading-relaxed text-[#DBEAFE] sm:text-base">
+                    Susun kontrak, periksa risiko dokumen, ubah rekaman rapat
+                    menjadi laporan, hingga pantau izin dan batas waktu. Pilih
+                    layanan di bawah, ketik kebutuhan Anda, atau sampaikan
+                    melalui rekaman suara.
                   </p>
                 </div>
 
-                {/* Central Smart Command Box */}
+                {/* Elevated Full-Width White Command Box (Zero Truncation!) */}
                 <div className="space-y-3">
                   <form
                     onSubmit={handleCommandSubmit}
-                    className="surface-porcelain rounded-xl border border-[#D4D4D0] bg-[#F7F6F3] p-2 transition duration-200 focus-within:border-[#0F172A]/45 focus-within:bg-white focus-within:ring-4 focus-within:ring-[#0F172A]/[0.06]"
+                    className="rounded-xl border border-white/25 bg-white p-3 shadow-[0_18px_40px_-14px_rgba(7,22,43,0.45)] transition focus-within:ring-4 focus-within:ring-[#60A5FA]/35"
                   >
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                      <input
-                        type="text"
-                        value={commandInput}
-                        onChange={(e) => setCommandInput(e.target.value)}
-                        placeholder="Tuliskan kebutuhan hukum Anda... Contoh: Buatkan perjanjian bagi hasil 70% dan 30%, atau tanya ketentuan pesangon PHK"
-                        className="flex-1 bg-transparent px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-[#71717A] focus:outline-none"
-                      />
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setShowVnBar((v) => !v)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E5E3] bg-white px-3 py-2.5 text-xs font-medium text-[#0F172A] transition hover:border-[#111827]"
-                        >
-                          <Mic className="h-3.5 w-3.5" strokeWidth={1.75} />
-                          Rekam Suara
-                        </button>
-                        <button
-                          type="submit"
-                          className="btn-tactile inline-flex items-center gap-1.5 rounded-lg bg-[#111827] px-4 py-2.5 text-xs font-medium text-white hover:bg-[#1F2937]"
-                        >
-                          Kerjakan Sekarang
-                          <ArrowRight
-                            className="h-3.5 w-3.5"
-                            strokeWidth={1.75}
-                          />
-                        </button>
-                      </div>
+                    <textarea
+                      rows={2}
+                      value={commandInput}
+                      onChange={(e) => setCommandInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.shiftKey) {
+                          e.preventDefault();
+                          handleCommandSubmit(e);
+                        }
+                      }}
+                      placeholder="Contoh: Buatkan perjanjian kerja sama bagi hasil 70% dan 30%, atau ajukan pertanyaan hukum..."
+                      className="w-full resize-none bg-transparent px-2 py-1.5 text-sm leading-relaxed text-[#0B2545] placeholder:text-[#64748B] focus:outline-none"
+                    />
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setShowVnBar((v) => !v)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#99F6E4] bg-[#F0FDFA] px-3 py-2 text-xs font-semibold text-[#0F766E] transition hover:bg-[#CCFBF1]"
+                      >
+                        <Mic className="h-3.5 w-3.5" strokeWidth={1.85} />
+                        Rekam Suara
+                      </button>
+                      <button
+                        type="submit"
+                        className="btn-tactile inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+                      >
+                        Kerjakan Sekarang
+                        <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.85} />
+                      </button>
                     </div>
                   </form>
 
@@ -286,11 +304,12 @@ export function PortalHomePage() {
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -6 }}
                         transition={{ duration: 0.2 }}
-                        className="rounded-xl border border-[#E5E5E3] bg-white p-4 shadow-xs"
+                        className="rounded-xl border border-[#DCE4EF] bg-white p-4 text-[#0B2545] shadow-lg"
                       >
                         <p className="mb-2 text-xs text-[#475569]">
-                          Rekam instruksi secara langsung atau unggah rekaman
-                          suara (data pribadi otomatis disamarkan):
+                          Rekam instruksi secara langsung atau unggah berkas
+                          rekaman suara (data pribadi disamarkan secara
+                          otomatis):
                         </p>
                         <VoiceNoteTrigger
                           institution="perusahaan"
@@ -310,10 +329,10 @@ export function PortalHomePage() {
                         setGuideRole(null);
                         setGuideOpen(true);
                       }}
-                      className="inline-flex items-center gap-2 rounded-lg border border-[#E5E5E3] bg-[#F7F6F3] px-3.5 py-2 text-xs font-medium text-[#0F172A] transition hover:border-[#111827] hover:bg-white"
+                      className="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-medium text-[#EFF6FF] transition hover:bg-white/20"
                     >
-                      <Compass className="h-4 w-4" strokeWidth={1.75} />
-                      Bingung mulai dari mana? Pandu Saya (2 Pertanyaan)
+                      <Compass className="h-4 w-4 text-[#93C5FD]" strokeWidth={1.75} />
+                      Belum yakin mulai dari mana? Gunakan Panduan Cepat
                     </button>
                   </div>
                 </div>
@@ -324,60 +343,80 @@ export function PortalHomePage() {
                 <HeroDossier3D />
               </div>
             </div>
+          </div>
+        </section>
 
-            {/* 6 Big Everyday Action Cards with 3D Tilt */}
+        {/* ================================================================ */}
+        {/* 6 COLOR-CODED EVERYDAY SERVICE CARDS (OVERLAPPING HERO)          */}
+        {/* ================================================================ */}
+        <section className="relative z-20 -mt-10 px-4 sm:px-8">
+          <div className="mx-auto max-w-6xl">
             <StaggerGroup className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
               {[
                 {
-                  title: "Buat Surat & Kontrak",
-                  desc: "Ketik atau bicara, langsung jadi Word & PDF rapi.",
+                  title: "Buat Kontrak & Dokumen",
+                  desc: "Tulis instruksi atau rekam suara untuk menyusun draf Word dan PDF yang rapi.",
                   href: "/workspace?inst=perusahaan&mod=corp-kontrak&tool=draft",
                   icon: PenLine,
+                  tile: "bg-[#EFF6FF] text-[#1D4ED8] ring-1 ring-[#BFDBFE]",
+                  topAccent: "border-t-[3px] border-t-[#1D4ED8]",
                 },
                 {
-                  title: "Cek Surat Berbahaya",
-                  desc: "Unggah PDF/foto, data pribadi disamarkan otomatis.",
+                  title: "Periksa Risiko Dokumen",
+                  desc: "Unggah PDF, Word, atau foto untuk melihat potensi risiko dan saran perbaikan.",
                   href: "/workspace?inst=perusahaan&mod=corp-kontrak&tool=review",
                   icon: FileSearch,
+                  tile: "bg-[#FFFBEB] text-[#B45309] ring-1 ring-[#FDE68A]",
+                  topAccent: "border-t-[3px] border-t-[#D97706]",
                 },
                 {
-                  title: "Bandingkan 2 Berkas",
-                  desc: "Cari perbedaan tersembunyi antara dua versi surat.",
+                  title: "Bandingkan 2 Dokumen",
+                  desc: "Temukan perbedaan pasal, perubahan isi, dan celah risiko antarversi.",
                   href: "/workspace?inst=perusahaan&mod=corp-kontrak&tool=compare",
                   icon: GitCompareArrows,
+                  tile: "bg-[#EEF2FF] text-[#4338CA] ring-1 ring-[#C7D2FE]",
+                  topAccent: "border-t-[3px] border-t-[#4338CA]",
                 },
                 {
-                  title: "Rekam Rapat Jadi Laporan",
-                  desc: "Unggah rekaman (hingga 50 MB) atau rekam secara langsung.",
+                  title: "Ubah Rekaman Jadi Laporan",
+                  desc: "Rekam rapat atau unggah audio hingga 50 MB menjadi memo atau notulen.",
                   href: "/workspace?inst=perusahaan&mod=corp-kontrak&tool=meeting",
                   icon: Mic,
+                  tile: "bg-[#F0FDFA] text-[#0F766E] ring-1 ring-[#99F6E4]",
+                  topAccent: "border-t-[3px] border-t-[#0F766E]",
                 },
                 {
-                  title: "Tanya Hukum Bahasa Simpel",
-                  desc: "Jawaban jelas lengkap dengan pasal asli yang berlaku.",
+                  title: "Tanya Jawab Hukum",
+                  desc: "Dapatkan penjelasan sederhana lengkap dengan pasal asli yang berlaku.",
                   href: "/klinik",
                   icon: MessageSquare,
+                  tile: "bg-[#F0F9FF] text-[#0369A1] ring-1 ring-[#BAE6FD]",
+                  topAccent: "border-t-[3px] border-t-[#0369A1]",
                 },
                 {
-                  title: "Cek Izin & Batas Waktu",
-                  desc: "Daftar periksa kelengkapan berkas & pengingat tenggat.",
+                  title: "Kelengkapan & Tenggat Waktu",
+                  desc: "Pantau berkas yang kurang, masa izin, kontrak, dan jadwal penting.",
                   href: "/workspace?nav=calendar",
                   icon: Calendar,
+                  tile: "bg-[#FFF1F2] text-[#BE123C] ring-1 ring-[#FECDD3]",
+                  topAccent: "border-t-[3px] border-t-[#BE123C]",
                 },
               ].map((card) => {
                 const Icon = card.icon;
                 return (
                   <StaggerItem key={card.title}>
-                    <TiltCard3D maxTilt={4}>
+                    <TiltCard3D maxTilt={4} className={card.topAccent}>
                       <Link
                         href={card.href}
-                        className="group flex h-full items-start gap-3.5 p-4"
+                        className="group flex h-full items-start gap-3.5 p-5"
                       >
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E5E5E3] bg-[#F7F6F3] text-[#0F172A] shadow-[inset_0_1px_2px_rgba(15,23,42,0.06)] transition group-hover:bg-[#111827] group-hover:text-white">
-                          <Icon className="h-4 w-4" strokeWidth={1.75} />
+                        <div
+                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-transform duration-200 group-hover:scale-105 ${card.tile}`}
+                        >
+                          <Icon className="h-4.5 w-4.5" strokeWidth={1.85} />
                         </div>
                         <div className="space-y-1">
-                          <p className="text-sm font-semibold text-[#0F172A]">
+                          <p className="text-sm font-semibold text-[#0B2545] group-hover:text-[#1D4ED8]">
                             {card.title}
                           </p>
                           <p className="text-xs leading-relaxed text-[#475569]">
@@ -394,15 +433,15 @@ export function PortalHomePage() {
         </section>
 
         {/* ================================================================ */}
-        {/* SECTION: PILIH SESUAI PERAN KAMU (6 CLEAN CARDS)                  */}
+        {/* SECTION: PILIH SESUAI PERAN ANDA (6 COLORED ROLE CARDS)          */}
         {/* ================================================================ */}
         <section className="px-4 py-14 sm:px-8">
           <div className="mx-auto max-w-6xl space-y-6">
             <div className="max-w-2xl space-y-1.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#1D4ED8]">
                 Ruang Kerja Terpersonalisasi
               </p>
-              <h2 className="font-legal-serif text-2xl font-bold text-[#0F172A] sm:text-3xl">
+              <h2 className="font-legal-serif text-2xl font-bold text-[#0B2545] sm:text-3xl">
                 Pilih Sesuai Peran Anda
               </h2>
               <p className="text-sm text-[#475569]">
@@ -416,13 +455,17 @@ export function PortalHomePage() {
                 {
                   title: "Pribadi, Mahasiswa & UMKM",
                   badge: "Mode Simpel",
-                  desc: "Bahasa sehari-hari tanpa jargon rumit untuk sewa, kerja sama usaha, utang piutang, atau tanya hak pekerja.",
+                  badgeClass: "bg-[#F0F9FF] text-[#0369A1] border-[#BAE6FD]",
+                  tile: "bg-[#F0F9FF] text-[#0369A1] ring-1 ring-[#BAE6FD]",
+                  desc: "Bahasa sehari-hari tanpa jargon rumit untuk sewa, kerja sama usaha, utang piutang, atau hak pekerja.",
                   href: "/workspace?inst=perusahaan&mod=corp-kontrak&mode=simpel",
                   icon: User,
                 },
                 {
                   title: "Perusahaan (Divisi Legal)",
                   badge: "6 Modul + CLC",
+                  badgeClass: "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]",
+                  tile: "bg-[#EFF6FF] text-[#1D4ED8] ring-1 ring-[#BFDBFE]",
                   desc: "Legalitas PT, tata kelola RUPS, kontrak, ketenagakerjaan, aset/HKI, kepatuhan, serta supervisi Chief Legal Counsel.",
                   href: "/workspace?inst=perusahaan&mode=pro",
                   icon: Building2,
@@ -430,6 +473,8 @@ export function PortalHomePage() {
                 {
                   title: "Kantor Hukum (Law Firm)",
                   badge: "5 Modul",
+                  badgeClass: "bg-[#EEF2FF] text-[#4338CA] border-[#C7D2FE]",
+                  tile: "bg-[#EEF2FF] text-[#4338CA] ring-1 ring-[#C7D2FE]",
                   desc: "Administrasi klien & KYC, non-litigasi (LO/LDD), gugatan perdata, pembelaan pidana, hingga banding/kasasi/PK.",
                   href: "/workspace?inst=lawfirm&mode=pro",
                   icon: Scale,
@@ -437,6 +482,8 @@ export function PortalHomePage() {
                 {
                   title: "Lembaga Bantuan Hukum (LBH)",
                   badge: "4 Modul + Suara",
+                  badgeClass: "bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]",
+                  tile: "bg-[#ECFDF5] text-[#047857] ring-1 ring-[#A7F3D0]",
                   desc: "Penerimaan perkara bahasa sederhana & rekam suara, verifikasi KTP/SKTM, pendampingan pro bono, dan advokasi.",
                   href: "/workspace?inst=lbh&mode=simpel",
                   icon: HeartHandshake,
@@ -444,6 +491,8 @@ export function PortalHomePage() {
                 {
                   title: "Audit (termasuk Audit Hukum)",
                   badge: "4 Modul + LHA",
+                  badgeClass: "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]",
+                  tile: "bg-[#FFFBEB] text-[#B45309] ring-1 ring-[#FDE68A]",
                   desc: "Perencanaan & DRL, kertas kerja pelaksanaan, objek pemeriksaan, hingga LHA, Management Letter, dan Rencana Tindak Lanjut.",
                   href: "/workspace?inst=audit&mode=pro",
                   icon: ClipboardCheck,
@@ -451,6 +500,8 @@ export function PortalHomePage() {
                 {
                   title: "Lembaga Pemerintahan",
                   badge: "5 Modul",
+                  badgeClass: "bg-[#F0FDFA] text-[#0F766E] border-[#99F6E4]",
+                  tile: "bg-[#F0FDFA] text-[#0F766E] ring-1 ring-[#99F6E4]",
                   desc: "Pembentukan peraturan UU 12/2011, SK/SE/Nota Dinas, kerja sama/PBJ, jawaban PTUN, dan dokumentasi JDIH.",
                   href: "/workspace?inst=pemerintahan&mode=pro",
                   icon: Landmark,
@@ -466,25 +517,29 @@ export function PortalHomePage() {
                       >
                         <div>
                           <div className="flex items-center justify-between gap-2">
-                            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E5E5E3] bg-[#F7F6F3] text-[#0F172A] transition group-hover:bg-[#111827] group-hover:text-white">
-                              <Icon className="h-4 w-4" strokeWidth={1.75} />
+                            <div
+                              className={`flex h-9 w-9 items-center justify-center rounded-lg ${role.tile}`}
+                            >
+                              <Icon className="h-4 w-4" strokeWidth={1.85} />
                             </div>
-                            <span className="rounded-md border border-[#E5E5E3] bg-[#F7F6F3] px-2 py-0.5 text-[11px] font-medium text-[#475569]">
+                            <span
+                              className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${role.badgeClass}`}
+                            >
                               {role.badge}
                             </span>
                           </div>
-                          <h3 className="mt-4 text-base font-semibold text-[#0F172A]">
+                          <h3 className="mt-4 text-base font-semibold text-[#0B2545] group-hover:text-[#1D4ED8]">
                             {role.title}
                           </h3>
                           <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
                             {role.desc}
                           </p>
                         </div>
-                        <div className="mt-4 flex items-center justify-between border-t border-[#E5E5E3] pt-3 text-xs font-medium text-[#0F172A]">
+                        <div className="mt-4 flex items-center justify-between border-t border-[#DCE4EF] pt-3 text-xs font-semibold text-[#1D4ED8]">
                           <span>Masuk Ruang Kerja</span>
                           <ArrowRight
-                            className="h-4 w-4 text-[#71717A] transition group-hover:translate-x-1 group-hover:text-[#0F172A]"
-                            strokeWidth={1.75}
+                            className="h-4 w-4 transition group-hover:translate-x-1"
+                            strokeWidth={1.85}
                           />
                         </div>
                       </Link>
@@ -497,22 +552,22 @@ export function PortalHomePage() {
         </section>
 
         {/* ================================================================ */}
-        {/* SECTION: PUSAT EKOSISTEM PRODUK LEXANUSA (3 COLUMNS)              */}
+        {/* SECTION: EKOSISTEM PRODUK LEXANUSA (3 TINTED PILLARS)            */}
         {/* ================================================================ */}
-        <section className="border-y border-[#E5E5E3] bg-white px-4 py-14 sm:px-8">
+        <section className="border-y border-[#DCE4EF] bg-white px-4 py-14 sm:px-8">
           <div className="mx-auto max-w-6xl space-y-6">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div className="max-w-2xl space-y-1.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#1D4ED8]">
                   Ekosistem Produk
                 </p>
-                <h2 className="font-legal-serif text-2xl font-bold text-[#0F172A] sm:text-3xl">
-                  Pusat Ekosistem Produk LexaNusa
+                <h2 className="font-legal-serif text-2xl font-bold text-[#0B2545] sm:text-3xl">
+                  Ekosistem Produk LexaNusa
                 </h2>
               </div>
               <Link
                 href="/produk"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F172A] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] hover:underline"
               >
                 Lihat Katalog Lengkap
                 <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -520,88 +575,94 @@ export function PortalHomePage() {
             </div>
 
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-              {/* Pillar 1 */}
-              <div className="rounded-xl border border-[#E5E5E3] bg-[#F8F8F7] p-5 space-y-3">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#0F172A]">
-                  LexaNusa Riset
-                </p>
-                <ul className="space-y-2.5 text-xs text-[#475569]">
+              {/* Pillar 1: Blue */}
+              <div className="overflow-hidden rounded-xl border border-[#BFDBFE] bg-white shadow-xs">
+                <div className="border-b border-[#BFDBFE] bg-[#EFF6FF] px-5 py-3.5">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#1D4ED8]">
+                    LexaNusa Riset
+                  </p>
+                </div>
+                <ul className="space-y-3 p-5 text-xs text-[#475569]">
                   <li className="flex items-start gap-2">
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#065F46]" strokeWidth={2} />
+                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1D4ED8]" strokeWidth={2.2} />
                     <span>
-                      <strong className="text-[#0F172A]">Tanya Hukum Bersitasi:</strong>{" "}
-                      Jawaban merujuk pasal terverifikasi + verifikasi live JDIH.
+                      <strong className="text-[#0B2545]">Tanya Jawab Bersitasi:</strong>{" "}
+                      Jawaban merujuk pasal terverifikasi beserta pemeriksaan JDIH resmi.
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#065F46]" strokeWidth={2} />
+                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1D4ED8]" strokeWidth={2.2} />
                     <span>
-                      <strong className="text-[#0F172A]">Pusat Data Peraturan RI:</strong>{" "}
-                      Status berlaku pasal ditampilkan eksplisit.
+                      <strong className="text-[#0B2545]">Pusat Data Peraturan RI:</strong>{" "}
+                      Status keberlakuan pasal ditampilkan secara eksplisit.
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#065F46]" strokeWidth={2} />
+                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1D4ED8]" strokeWidth={2.2} />
                     <span>
-                      <strong className="text-[#0F172A]">Pustaka Internal &amp; SOP:</strong>{" "}
-                      Unggah PDF buku, jurnal, dan SOP perusahaan sendiri.
+                      <strong className="text-[#0B2545]">Pustaka Internal &amp; SOP:</strong>{" "}
+                      Unggah PDF buku, jurnal, dan standar perusahaan Anda sendiri.
                     </span>
                   </li>
                 </ul>
               </div>
 
-              {/* Pillar 2 */}
-              <div className="rounded-xl border border-[#E5E5E3] bg-[#F8F8F7] p-5 space-y-3">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#0F172A]">
-                  LexaNusa Kerja
-                </p>
-                <ul className="space-y-2.5 text-xs text-[#475569]">
+              {/* Pillar 2: Navy */}
+              <div className="overflow-hidden rounded-xl border border-[#CBD5E1] bg-white shadow-xs">
+                <div className="border-b border-[#163B6B] bg-[#0B2545] px-5 py-3.5">
+                  <p className="text-xs font-bold uppercase tracking-wider text-white">
+                    LexaNusa Kerja
+                  </p>
+                </div>
+                <ul className="space-y-3 p-5 text-xs text-[#475569]">
                   <li className="flex items-start gap-2">
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#065F46]" strokeWidth={2} />
+                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0B2545]" strokeWidth={2.2} />
                     <span>
-                      <strong className="text-[#0F172A]">Studio Draf 3 Template:</strong>{" "}
+                      <strong className="text-[#0B2545]">Studio Draf 3 Template:</strong>{" "}
                       Klasik Hukum, Korporat Modern, &amp; Naskah Dinas siap Word/PDF.
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#065F46]" strokeWidth={2} />
+                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0B2545]" strokeWidth={2.2} />
                     <span>
-                      <strong className="text-[#0F172A]">Periksa, Bandingkan &amp; Rekam Rapat:</strong>{" "}
-                      Pemeriksaan risiko, perbandingan Dokumen 1 vs 2, &amp; rekaman hingga 50 MB.
+                      <strong className="text-[#0B2545]">Periksa, Bandingkan &amp; Rekam Rapat:</strong>{" "}
+                      Pemeriksaan risiko, perbandingan 2 dokumen, &amp; rekaman hingga 50 MB.
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#065F46]" strokeWidth={2} />
+                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0B2545]" strokeWidth={2.2} />
                     <span>
-                      <strong className="text-[#0F172A]">Mode Audit &amp; Kalender Tenggat:</strong>{" "}
+                      <strong className="text-[#0B2545]">Mode Audit &amp; Kalender Tenggat:</strong>{" "}
                       LHA, Management Letter, Rencana Tindak Lanjut, &amp; ekspor kalender .ics.
                     </span>
                   </li>
                 </ul>
               </div>
 
-              {/* Pillar 3 */}
-              <div className="rounded-xl border border-[#E5E5E3] bg-[#F8F8F7] p-5 space-y-3">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#0F172A]">
-                  LexaNusa Publik &amp; Kepatuhan
-                </p>
-                <ul className="space-y-2.5 text-xs text-[#475569]">
+              {/* Pillar 3: Emerald */}
+              <div className="overflow-hidden rounded-xl border border-[#A7F3D0] bg-white shadow-xs">
+                <div className="border-b border-[#A7F3D0] bg-[#ECFDF5] px-5 py-3.5">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#047857]">
+                    Kepatuhan &amp; Publik
+                  </p>
+                </div>
+                <ul className="space-y-3 p-5 text-xs text-[#475569]">
                   <li className="flex items-start gap-2">
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#065F46]" strokeWidth={2} />
+                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#047857]" strokeWidth={2.2} />
                     <span>
-                      <strong className="text-[#0F172A]">Klinik Bahasa Awam &amp; LBH:</strong>{" "}
+                      <strong className="text-[#0B2545]">Klinik Bahasa Awam &amp; LBH:</strong>{" "}
                       Akses bantuan hukum bahasa sederhana dan dukungan pro bono.
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#065F46]" strokeWidth={2} />
+                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#047857]" strokeWidth={2.2} />
                     <span>
-                      <strong className="text-[#0F172A]">Kepatuhan UU PDP &amp; PP 33/2026:</strong>{" "}
-                      Penyamaran data pribadi otomatis sebelum analisis dilakukan.
+                      <strong className="text-[#0B2545]">Kepatuhan UU PDP &amp; PP 33/2026:</strong>{" "}
+                      Penyamaran data pribadi otomatis sebelum dokumen diproses.
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <span className="mt-0.5 rounded bg-[#FFFBEB] px-1.5 py-0.5 text-[10px] font-medium text-[#92400E]">
+                    <span className="mt-0.5 shrink-0 rounded bg-[#FFFBEB] px-1.5 py-0.5 text-[10px] font-semibold text-[#B45309]">
                       Segera Hadir
                     </span>
                     <span>
@@ -616,22 +677,22 @@ export function PortalHomePage() {
         </section>
 
         {/* ================================================================ */}
-        {/* SECTION: PUSAT DATA PERATURAN RI & KEPATUHAN TERKINI              */}
+        {/* SECTION: PUSAT DATA PERATURAN RI & PERLINDUNGAN DATA PRIBADI     */}
         {/* ================================================================ */}
-        <section className="px-4 py-14 sm:px-8">
+        <section className="bg-[#EFF6FF] px-4 py-14 sm:px-8">
           <div className="mx-auto max-w-6xl space-y-6">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div className="max-w-2xl space-y-1.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#1D4ED8]">
                   Pustaka Terverifikasi ({VERIFIED_STATUTE_CORPUS.length} Pasal Inti)
                 </p>
-                <h2 className="font-legal-serif text-2xl font-bold text-[#0F172A] sm:text-3xl">
-                  Pusat Data Peraturan RI &amp; Kepatuhan Terkini
+                <h2 className="font-legal-serif text-2xl font-bold text-[#0B2545] sm:text-3xl">
+                  Pusat Data Peraturan RI &amp; Perlindungan Data Pribadi
                 </h2>
               </div>
               <Link
                 href="/pusat-data"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F172A] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] hover:underline"
               >
                 Buka Seluruh Pusat Data
                 <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -639,18 +700,17 @@ export function PortalHomePage() {
             </div>
 
             {/* Highlight Box: UU PDP & PP 33/2026 */}
-            <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-5">
+            <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-5 shadow-xs">
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div className="flex items-start gap-3">
-                  <ShieldCheck
-                    className="mt-0.5 h-5 w-5 shrink-0 text-[#065F46]"
-                    strokeWidth={1.75}
-                  />
+                  <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#047857] text-white">
+                    <ShieldCheck className="h-4.5 w-4.5" strokeWidth={1.85} />
+                  </div>
                   <div>
-                    <p className="text-sm font-semibold text-[#065F46]">
+                    <p className="text-sm font-semibold text-[#047857]">
                       Kepatuhan Data Pribadi — UU No. 27/2022 &amp; PP No. 33/2026
                     </p>
-                    <p className="mt-1 text-xs leading-relaxed text-[#065F46]/90">
+                    <p className="mt-1 text-xs leading-relaxed text-[#065F46]">
                       Menuju pemberlakuan penuh <strong>16 Januari 2027</strong>,
                       LexaNusa menyamarkan NIK, NPWP, nomor telepon, email,
                       rekening, alamat, dan nama pihak tertentu secara otomatis
@@ -660,7 +720,7 @@ export function PortalHomePage() {
                 </div>
                 <Link
                   href="/pusat-data#pdp-hub"
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#065F46] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#064E3B]"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#047857] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#065F46]"
                 >
                   Pelajari Kepatuhan PDP
                   <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -672,7 +732,7 @@ export function PortalHomePage() {
             <div className="space-y-3">
               <div className="relative max-w-xl">
                 <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#71717A]"
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]"
                   strokeWidth={1.75}
                 />
                 <input
@@ -680,7 +740,7 @@ export function PortalHomePage() {
                   value={corpusQuery}
                   onChange={(e) => setCorpusQuery(e.target.value)}
                   placeholder="Cari UU, pasal, atau topik... (mis: PDP, PT, Cipta Kerja, PTUN, Bantuan Hukum)"
-                  className="w-full rounded-lg border border-[#E5E5E3] bg-white py-2.5 pl-9 pr-3 text-xs text-[#0F172A] focus:border-[#111827] focus:outline-none"
+                  className="w-full rounded-lg border border-[#BFDBFE] bg-white py-2.5 pl-9 pr-3 text-xs text-[#0B2545] focus:border-[#1D4ED8] focus:outline-none"
                 />
               </div>
 
@@ -692,8 +752,8 @@ export function PortalHomePage() {
                     onClick={() => setCorpusTopic(t)}
                     className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
                       corpusTopic === t
-                        ? "border-[#111827] bg-[#111827] text-white"
-                        : "border-[#E5E5E3] bg-white text-[#475569] hover:border-[#111827]"
+                        ? "border-[#1D4ED8] bg-[#1D4ED8] text-white shadow-xs"
+                        : "border-[#BFDBFE] bg-white text-[#475569] hover:border-[#1D4ED8] hover:text-[#1D4ED8]"
                     }`}
                   >
                     {t}
@@ -707,24 +767,28 @@ export function PortalHomePage() {
               {filteredCorpus.map((entry) => (
                 <div
                   key={entry.source_id}
-                  className="flex flex-col justify-between rounded-xl border border-[#E5E5E3] bg-white p-4"
+                  className="flex flex-col justify-between rounded-xl border border-[#DCE4EF] bg-white p-4 shadow-xs transition hover:border-[#1D4ED8]/40"
                 >
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <span className="rounded bg-[#F8F8F7] px-2 py-0.5 text-[10px] font-semibold text-[#475569]">
+                      <span className="rounded bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-semibold text-[#1D4ED8]">
                         {entry.pasal}
                       </span>
                       <span
-                        className={`rounded px-2 py-0.5 text-[10px] font-medium ${
+                        className={`rounded px-2 py-0.5 text-[10px] font-semibold ${
                           entry.status_berlaku === "Berlaku"
-                            ? "bg-[#ECFDF5] text-[#065F46]"
-                            : "bg-[#FFFBEB] text-[#92400E]"
+                            ? "bg-[#ECFDF5] text-[#047857]"
+                            : entry.status_berlaku === "Dicabut / Digantikan"
+                              ? "bg-[#FFF1F2] text-[#BE123C]"
+                              : entry.status_berlaku === "Perlu Verifikasi Transisi"
+                                ? "bg-[#F1F5F9] text-[#475569]"
+                                : "bg-[#FFFBEB] text-[#B45309]"
                         }`}
                       >
                         {entry.status_berlaku}
                       </span>
                     </div>
-                    <h3 className="text-xs font-semibold leading-snug text-[#0F172A]">
+                    <h3 className="text-xs font-semibold leading-snug text-[#0B2545]">
                       {entry.judul}
                     </h3>
                     <p className="text-[11px] font-medium text-[#475569]">
@@ -735,11 +799,11 @@ export function PortalHomePage() {
                     </p>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between border-t border-[#E5E5E3] pt-3">
+                  <div className="mt-4 flex items-center justify-between border-t border-[#DCE4EF] pt-3">
                     <button
                       type="button"
                       onClick={() => openInspectorFromCorpus(entry)}
-                      className="text-xs font-semibold text-[#0F172A] hover:underline"
+                      className="text-xs font-semibold text-[#1D4ED8] hover:underline"
                     >
                       Lihat Bunyi Asli &amp; Cek JDIH
                     </button>
@@ -747,7 +811,7 @@ export function PortalHomePage() {
                       href={entry.url_resmi}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] text-[#475569] hover:text-[#0F172A]"
+                      className="inline-flex items-center gap-1 text-[11px] text-[#475569] hover:text-[#0B2545]"
                     >
                       Portal
                       <ExternalLink className="h-3 w-3" strokeWidth={1.75} />
@@ -764,20 +828,20 @@ export function PortalHomePage() {
         {/* ================================================================ */}
         <section
           id="paket"
-          className="scroll-mt-16 border-t border-[#E5E5E3] bg-white/90 px-4 py-14 sm:px-8"
+          className="scroll-mt-16 border-t border-[#DCE4EF] bg-white px-4 py-14 sm:px-8"
         >
           <RevealSection className="mx-auto max-w-6xl space-y-6">
             <div className="max-w-2xl space-y-1.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#1D4ED8]">
                 Skema Layanan
               </p>
-              <h2 className="font-legal-serif text-2xl font-bold text-[#0F172A] sm:text-3xl">
+              <h2 className="font-legal-serif text-2xl font-bold text-[#0B2545] sm:text-3xl">
                 Pilihan Paket &amp; Akses
               </h2>
               <p className="text-xs leading-relaxed text-[#475569]">
                 Saat ini masih dalam tahap uji coba. Seluruh fitur inti dapat
-                langsung dicoba di Ruang Kerja — skema harga akan diumumkan
-                kemudian.
+                langsung dicoba di Ruang Kerja — skema layanan resmi akan
+                diumumkan kemudian.
               </p>
             </div>
 
@@ -787,9 +851,9 @@ export function PortalHomePage() {
                   name: "Dasar",
                   audience: "Mahasiswa, UMKM, Advokat Mandiri",
                   tierLabel: "Tahap Uji Coba",
-                  unit: "Biaya diumumkan kemudian",
+                  unit: "Informasi biaya menyusul",
                   features: [
-                    "Klinik Tanya Hukum + Sitasi",
+                    "Klinik Tanya Jawab Hukum + Sitasi",
                     "Studio Draf Word & PDF (3 Template)",
                     "Penyamaran data pribadi otomatis",
                   ],
@@ -813,10 +877,10 @@ export function PortalHomePage() {
                   name: "Enterprise & Instansi",
                   audience: "Korporasi Besar, Lembaga Pemerintahan",
                   tierLabel: "Penawaran Khusus",
-                  unit: "Lisensi & server khusus",
+                  unit: "Lisensi & pengaturan khusus",
                   features: [
                     "Standar Playbook & Pustaka SOP internal khusus",
-                    "Supervisi Chief Legal Counsel & Audit Trail penuh",
+                    "Supervisi Chief Legal Counsel & Jejak Audit penuh",
                     "Integrasi JDIH & penyesuaian keamanan instansi",
                   ],
                   href: "/workspace?inst=pemerintahan&mode=pro",
@@ -841,28 +905,35 @@ export function PortalHomePage() {
                     maxTilt={3.5}
                     className={
                       tier.highlight
-                        ? "border-[#111827] bg-[#F7F6F3] shadow-[0_12px_30px_-14px_rgba(15,23,42,0.16)]"
+                        ? "border-[#1D4ED8] border-t-4 border-t-[#1D4ED8] bg-[#EFF6FF]/45 shadow-[0_12px_30px_-14px_rgba(29,78,216,0.2)]"
                         : ""
                     }
                   >
                     <div className="flex h-full flex-col justify-between p-5">
                       <div>
-                        <p className="text-sm font-semibold text-[#0F172A]">
-                          {tier.name}
-                        </p>
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-sm font-semibold text-[#0B2545]">
+                            {tier.name}
+                          </p>
+                          {tier.highlight && (
+                            <span className="rounded-full bg-[#1D4ED8] px-2 py-0.5 text-[10px] font-semibold text-white">
+                              Populer
+                            </span>
+                          )}
+                        </div>
                         <p className="mt-0.5 text-[11px] text-[#475569]">
                           {tier.audience}
                         </p>
-                        <p className="mt-4 text-lg font-bold text-[#0F172A]">
+                        <p className="mt-4 text-lg font-bold text-[#0B2545]">
                           {tier.tierLabel}
                         </p>
-                        <p className="text-[11px] text-[#71717A]">{tier.unit}</p>
-                        <ul className="mt-4 space-y-2 border-t border-[#E5E5E3] pt-4 text-xs text-[#475569]">
+                        <p className="text-[11px] text-[#64748B]">{tier.unit}</p>
+                        <ul className="mt-4 space-y-2 border-t border-[#DCE4EF] pt-4 text-xs text-[#475569]">
                           {tier.features.map((f) => (
                             <li key={f} className="flex items-start gap-2">
                               <Check
-                                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#065F46]"
-                                strokeWidth={2}
+                                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#047857]"
+                                strokeWidth={2.2}
                               />
                               <span>{f}</span>
                             </li>
@@ -872,10 +943,10 @@ export function PortalHomePage() {
 
                       <Link
                         href={tier.href}
-                        className={`mt-5 block rounded-lg px-3.5 py-2 text-center text-xs font-medium transition ${
+                        className={`mt-5 block rounded-lg px-3.5 py-2 text-center text-xs font-semibold transition ${
                           tier.highlight
-                            ? "btn-tactile bg-[#111827] text-white hover:bg-[#1F2937]"
-                            : "border border-[#E5E5E3] bg-white text-[#0F172A] hover:border-[#111827]"
+                            ? "btn-tactile bg-[#1D4ED8] text-white hover:bg-[#1E40AF]"
+                            : "border border-[#DCE4EF] bg-white text-[#0B2545] hover:border-[#1D4ED8] hover:text-[#1D4ED8]"
                         }`}
                       >
                         Coba Ruang Kerja
@@ -892,21 +963,21 @@ export function PortalHomePage() {
       <PortalFooter />
 
       {/* ================================================================ */}
-      {/* 2-STEP GUIDED HELPER MODAL ("PANDU SAYA")                         */}
+      {/* 2-STEP GUIDED HELPER MODAL ("PANDUAN CEPAT")                     */}
       {/* ================================================================ */}
       {guideOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-[#0F172A]/35"
+            className="fixed inset-0 bg-[#0B2545]/45"
             onClick={() => setGuideOpen(false)}
           />
-          <div className="relative z-10 w-full max-w-lg rounded-xl border border-[#E5E5E3] bg-white p-6 shadow-xl">
+          <div className="relative z-10 w-full max-w-lg rounded-xl border border-[#DCE4EF] bg-white p-6 shadow-xl">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#1D4ED8]">
                   Panduan Cepat — Langkah {guideStep} dari 2
                 </p>
-                <h2 className="mt-1 text-base font-semibold text-[#0F172A]">
+                <h2 className="mt-1 text-base font-semibold text-[#0B2545]">
                   {guideStep === 1
                     ? "1. Anda menggunakan LexaNusa sebagai siapa?"
                     : `2. Apa yang ingin Anda kerjakan saat ini? (${guideRole?.label})`}
@@ -915,7 +986,7 @@ export function PortalHomePage() {
               <button
                 type="button"
                 onClick={() => setGuideOpen(false)}
-                className="rounded p-1 text-[#71717A] hover:bg-[#F8F8F7]"
+                className="rounded p-1 text-[#64748B] hover:bg-[#F4F7FB]"
                 aria-label="Tutup panduan"
               >
                 <X className="h-4 w-4" strokeWidth={1.75} />
@@ -941,7 +1012,7 @@ export function PortalHomePage() {
                       writeUxMode(opt.ux);
                       setGuideStep(2);
                     }}
-                    className="rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-3.5 py-2.5 text-left text-xs font-medium text-[#0F172A] transition hover:border-[#111827] hover:bg-white"
+                    className="rounded-lg border border-[#DCE4EF] bg-[#F4F7FB] px-3.5 py-2.5 text-left text-xs font-medium text-[#0B2545] transition hover:border-[#1D4ED8] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
                   >
                     {opt.label}
                   </button>
@@ -951,39 +1022,39 @@ export function PortalHomePage() {
               <div className="mt-4 space-y-2">
                 {[
                   {
-                    label: "Buat surat, kontrak, atau perjanjian baru",
+                    label: "Buat kontrak, surat, atau perjanjian baru",
                     go: () =>
                       router.push(
                         `/workspace?inst=${guideRole?.inst ?? "perusahaan"}&tool=draft&mode=${guideRole?.ux ?? "simpel"}`
                       ),
                   },
                   {
-                    label: "Periksa surat atau kontrak yang berisiko",
+                    label: "Periksa risiko dokumen atau kontrak",
                     go: () =>
                       router.push(
                         `/workspace?inst=${guideRole?.inst ?? "perusahaan"}&tool=review&mode=${guideRole?.ux ?? "simpel"}`
                       ),
                   },
                   {
-                    label: "Bandingkan 2 versi dokumen / surat",
+                    label: "Bandingkan 2 versi dokumen",
                     go: () =>
                       router.push(
                         `/workspace?inst=${guideRole?.inst ?? "perusahaan"}&tool=compare&mode=${guideRole?.ux ?? "simpel"}`
                       ),
                   },
                   {
-                    label: "Rekam rapat atau unggah rekaman menjadi notulen dan memo",
+                    label: "Ubah rekaman rapat atau suara menjadi notulen atau memo",
                     go: () =>
                       router.push(
                         `/workspace?inst=${guideRole?.inst ?? "perusahaan"}&tool=meeting&mode=${guideRole?.ux ?? "simpel"}`
                       ),
                   },
                   {
-                    label: "Tanya masalah hukum dengan bahasa sederhana",
+                    label: "Ajukan pertanyaan hukum dengan bahasa sederhana",
                     go: () => router.push("/klinik"),
                   },
                   {
-                    label: "Cek kelengkapan berkas izin & kalender tenggat",
+                    label: "Pantau kelengkapan berkas izin & kalender tenggat",
                     go: () =>
                       router.push(
                         `/workspace?inst=${guideRole?.inst ?? "perusahaan"}&mode=${guideRole?.ux ?? "simpel"}`
@@ -997,16 +1068,16 @@ export function PortalHomePage() {
                       setGuideOpen(false);
                       action.go();
                     }}
-                    className="flex w-full items-center justify-between rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-3.5 py-2.5 text-left text-xs font-medium text-[#0F172A] transition hover:border-[#111827] hover:bg-white"
+                    className="flex w-full items-center justify-between rounded-lg border border-[#DCE4EF] bg-[#F4F7FB] px-3.5 py-2.5 text-left text-xs font-medium text-[#0B2545] transition hover:border-[#1D4ED8] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
                   >
                     <span>{action.label}</span>
-                    <ArrowRight className="h-3.5 w-3.5 text-[#475569]" strokeWidth={1.75} />
+                    <ArrowRight className="h-3.5 w-3.5 text-[#1D4ED8]" strokeWidth={1.75} />
                   </button>
                 ))}
                 <button
                   type="button"
                   onClick={() => setGuideStep(1)}
-                  className="pt-2 text-xs font-medium text-[#475569] hover:text-[#0F172A]"
+                  className="pt-2 text-xs font-medium text-[#475569] hover:text-[#1D4ED8]"
                 >
                   Kembali ke Langkah 1
                 </button>

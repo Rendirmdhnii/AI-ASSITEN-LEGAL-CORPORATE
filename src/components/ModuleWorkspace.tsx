@@ -791,7 +791,7 @@ export function ModuleWorkspace({
                             Dokumen Resmi — Kelola &amp; Periksa
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded-md border border-[#E5E5E3] bg-[#F8F8F7] px-2 py-0.5 text-[11px] font-medium text-[#52525B]">
+                          <span className="inline-flex items-center gap-1 rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-medium text-[#1D4ED8]">
                             <PenLine className="h-3 w-3" strokeWidth={1.75} />
                             Draf &amp; Periksa
                           </span>
@@ -865,7 +865,7 @@ export function ModuleWorkspace({
                                 ? setEditingDocId(null)
                                 : openManageDrawer(doc)
                             }
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#111827] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[#1F2937]"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[#1E40AF]"
                           >
                             <Upload className="h-3.5 w-3.5" strokeWidth={1.75} />
                             Unggah / Tandai Tersedia
@@ -887,7 +887,7 @@ export function ModuleWorkspace({
                           <button
                             type="button"
                             onClick={() => handleOpenDraftForDoc(doc.id)}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#111827] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[#1F2937]"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[#1E40AF]"
                           >
                             <PenLine
                               className="h-3.5 w-3.5"

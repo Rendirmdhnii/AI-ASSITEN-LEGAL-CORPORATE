@@ -10,6 +10,7 @@ import {
   Mic,
   Scale,
 } from "lucide-react";
+import { LexaNusaLogo } from "@/components/LexaNusaLogo";
 import { VoiceNoteTrigger } from "@/components/VoiceNoteTrigger";
 import { StaggerGroup, StaggerItem } from "@/components/motion/RevealSection";
 import { TiltCard3D } from "@/components/motion/TiltCard3D";
@@ -45,29 +46,17 @@ export function InstitutionPortal({
   onCancelSwitch,
 }: InstitutionPortalProps) {
   return (
-    <div className="flex min-h-screen flex-col bg-[#F8F8F7] text-[#18181B]">
+    <div className="flex min-h-screen flex-col bg-[#F4F7FB] text-[#0B2545]">
       {/* Minimal Header */}
-      <header className="border-b border-[#E5E5E3] bg-white px-4 py-4 sm:px-8">
+      <header className="border-b border-[#DCE4EF] bg-white px-4 py-4 sm:px-8">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[#111827] text-white">
-              <Scale className="h-4 w-4" strokeWidth={1.75} />
-            </div>
-            <div>
-              <p className="text-sm font-semibold tracking-tight text-[#18181B]">
-                LexaNusa
-              </p>
-              <p className="text-[11px] text-[#71717A]">
-                Alur Kerja Hukum Indonesia
-              </p>
-            </div>
-          </div>
+          <LexaNusaLogo variant="light" subtitle="Alur Kerja Hukum Indonesia" />
 
           {onCancelSwitch && currentInstitution && (
             <button
               type="button"
               onClick={onCancelSwitch}
-              className="rounded-lg border border-[#E5E5E3] bg-white px-3 py-1.5 text-xs font-medium text-[#52525B] transition hover:border-[#111827] hover:text-[#18181B]"
+              className="rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] transition hover:border-[#1D4ED8]"
             >
               Kembali ke Ruang Kerja
             </button>
@@ -75,20 +64,26 @@ export function InstitutionPortal({
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="flex-1 px-4 py-10 sm:px-8 sm:py-14">
-        <div className="mx-auto max-w-5xl space-y-8">
-          {/* Hero Heading */}
-          <div className="max-w-2xl space-y-2">
-            <h1 className="text-2xl font-semibold tracking-tight text-[#18181B] sm:text-3xl">
-              LexaNusa — Pilih Ruang Kerja Instansi Anda
-            </h1>
-            <p className="text-sm leading-relaxed text-[#52525B]">
-              Alur kerja hukum dari berkas masuk sampai laporan selesai. Pilih
-              instansi agar menu dan berkas otomatis menyesuaikan.
-            </p>
-          </div>
+      {/* Compact Navy Banner */}
+      <section className="hero-navy-surface px-4 py-9 sm:px-8">
+        <div
+          aria-hidden="true"
+          className="hero-navy-grid pointer-events-none absolute inset-0"
+        />
+        <div className="relative z-10 mx-auto max-w-5xl space-y-2">
+          <h1 className="font-legal-serif text-2xl font-bold tracking-tight text-white sm:text-3xl">
+            LexaNusa — Pilih Ruang Kerja Instansi Anda
+          </h1>
+          <p className="max-w-2xl text-sm leading-relaxed text-[#DBEAFE]">
+            Alur kerja hukum dari berkas masuk sampai laporan selesai. Pilih
+            instansi agar menu dan berkas otomatis menyesuaikan.
+          </p>
+        </div>
+      </section>
 
+      {/* Main Content */}
+      <main className="flex-1 px-4 py-8 sm:px-8 sm:py-10">
+        <div className="mx-auto max-w-5xl space-y-8">
           {/* 5 Crisp Institution Cards with 3D Tilt */}
           <StaggerGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {INSTITUTION_PROFILES.map((profile) => {
@@ -101,7 +96,7 @@ export function InstitutionPortal({
                   <TiltCard3D
                     maxTilt={4.5}
                     className={
-                      isCurrent ? "border-[#111827] ring-1 ring-[#111827]" : ""
+                      isCurrent ? "border-[#1D4ED8] ring-1 ring-[#1D4ED8]" : ""
                     }
                   >
                     <button
@@ -111,28 +106,28 @@ export function InstitutionPortal({
                     >
                       <div>
                         <div className="flex items-start justify-between gap-3">
-                          <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E5E5E3] bg-[#F7F6F3] text-[#111827] transition group-hover:bg-[#111827] group-hover:text-white">
+                          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#1D4ED8] ring-1 ring-[#BFDBFE] transition group-hover:bg-[#1D4ED8] group-hover:text-white">
                             <Icon className="h-4 w-4" strokeWidth={1.75} />
                           </div>
-                          <span className="rounded-md border border-[#E5E5E3] bg-[#F7F6F3] px-2 py-0.5 text-[11px] font-medium text-[#52525B]">
+                          <span className="rounded-md border border-[#DCE4EF] bg-[#F4F7FB] px-2 py-0.5 text-[11px] font-medium text-[#475569]">
                             {modules.length} Modul
                           </span>
                         </div>
 
-                        <h2 className="mt-4 text-base font-semibold text-[#18181B]">
+                        <h2 className="mt-4 text-base font-semibold text-[#0B2545] group-hover:text-[#1D4ED8]">
                           {profile.label}
                         </h2>
-                        <p className="mt-1.5 text-xs leading-relaxed text-[#52525B]">
+                        <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
                           {profile.description}
                         </p>
                       </div>
 
-                      <div className="mt-5 flex items-center justify-between border-t border-[#E5E5E3] pt-3">
-                        <span className="text-xs font-medium text-[#111827]">
+                      <div className="mt-5 flex items-center justify-between border-t border-[#DCE4EF] pt-3">
+                        <span className="text-xs font-semibold text-[#1D4ED8]">
                           {isCurrent ? "Ruang Kerja Aktif" : "Masuk Ruang Kerja"}
                         </span>
                         <ArrowRight
-                          className="h-4 w-4 text-[#71717A] transition group-hover:translate-x-1 group-hover:text-[#111827]"
+                          className="h-4 w-4 text-[#1D4ED8] transition group-hover:translate-x-1"
                           strokeWidth={1.75}
                         />
                       </div>

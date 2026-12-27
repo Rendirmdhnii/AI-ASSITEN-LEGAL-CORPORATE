@@ -119,29 +119,43 @@ function KlinikInner() {
   }, []);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F8F8F7] text-[#0F172A]">
+    <div className="flex min-h-screen flex-col bg-[#F4F7FB] text-[#0B2545]">
       <PortalHeader />
 
-      <main className="flex-1 px-4 py-10 sm:px-8">
-        <div className="mx-auto max-w-4xl space-y-6">
-          <div className="space-y-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E5E3] bg-white px-3 py-1 text-[11px] font-medium text-[#475569]">
-              <MessageSquare className="h-3.5 w-3.5" strokeWidth={1.75} />
-              Klinik Tanya Hukum —{" "}
-              {uxMode === "simpel" ? "Mode Bahasa Awam" : "Mode Profesional"}
-            </span>
-            <h1 className="font-legal-serif text-3xl font-bold text-[#0F172A]">
-              Tanya Masalah Hukum dengan Bahasa Sehari-hari
-            </h1>
-            <p className="text-sm leading-relaxed text-[#475569]">
-              Sampaikan pertanyaan Anda melalui tulisan atau rekaman suara.
-              Jawaban dilengkapi langkah praktis, penjelasan istilah sederhana,
-              dan rujukan pasal resmi yang berlaku.
-            </p>
+      {/* Compact Corporate Navy Page Banner */}
+      <section className="hero-navy-surface px-4 py-10 sm:px-8">
+        <div
+          aria-hidden="true"
+          className="hero-navy-grid pointer-events-none absolute inset-0"
+        />
+        <div className="relative z-10 mx-auto max-w-4xl space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[#BFDBFE]">
+            <Link href="/" className="hover:text-white">
+              Beranda
+            </Link>
+            <span>/</span>
+            <span className="text-white">Klinik Tanya Jawab Hukum</span>
           </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-medium text-[#EFF6FF]">
+            <MessageSquare className="h-3.5 w-3.5 text-[#93C5FD]" strokeWidth={1.75} />
+            Klinik Tanya Jawab Hukum —{" "}
+            {uxMode === "simpel" ? "Mode Bahasa Awam" : "Mode Profesional"}
+          </span>
+          <h1 className="font-legal-serif text-3xl font-bold text-white">
+            Tanya Masalah Hukum dengan Bahasa Sehari-hari
+          </h1>
+          <p className="max-w-2xl text-sm leading-relaxed text-[#DBEAFE]">
+            Sampaikan pertanyaan Anda melalui tulisan atau rekaman suara.
+            Jawaban dilengkapi langkah praktis, penjelasan istilah sederhana,
+            dan rujukan pasal resmi yang berlaku.
+          </p>
+        </div>
+      </section>
 
+      <main className="flex-1 px-4 py-8 sm:px-8">
+        <div className="mx-auto max-w-4xl space-y-6">
           {/* Input Box */}
-          <div className="rounded-xl border border-[#E5E5E3] bg-white p-5 space-y-4">
+          <div className="space-y-4 rounded-xl border border-[#DCE4EF] bg-white p-5 shadow-xs">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -174,7 +188,7 @@ function KlinikInner() {
                 <button
                   type="submit"
                   disabled={isLoading || !question.trim()}
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#111827] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#1F2937] disabled:opacity-50"
+                  className="btn-tactile inline-flex items-center gap-2 rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#1E40AF] disabled:opacity-50"
                 >
                   {isLoading ? (
                     <>
@@ -206,7 +220,7 @@ function KlinikInner() {
                       setQuestion(sq);
                       void askQuestion(sq);
                     }}
-                    className="rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-3 py-1.5 text-left text-xs text-[#475569] transition hover:border-[#111827] hover:bg-white hover:text-[#0F172A]"
+                    className="rounded-lg border border-[#DCE4EF] bg-[#F4F7FB] px-3 py-1.5 text-left text-xs text-[#475569] transition hover:border-[#1D4ED8] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
                   >
                     {sq}
                   </button>
@@ -325,9 +339,9 @@ function KlinikInner() {
               </div>
 
               {/* 1-Click Next Action into Workspace */}
-              <div className="flex flex-col gap-3 rounded-xl border border-[#111827] bg-[#F8F8F7] p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-3 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <p className="text-xs font-semibold text-[#0F172A]">
+                  <p className="text-xs font-semibold text-[#0B2545]">
                     {result.saran_fitur_lanjutan.label}
                   </p>
                   <p className="mt-0.5 text-xs text-[#475569]">
@@ -336,7 +350,7 @@ function KlinikInner() {
                 </div>
                 <Link
                   href={result.saran_fitur_lanjutan.href}
-                  className="btn-tactile inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#111827] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#1F2937]"
+                  className="btn-tactile inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF]"
                 >
                   Buka di Ruang Kerja
                   <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />

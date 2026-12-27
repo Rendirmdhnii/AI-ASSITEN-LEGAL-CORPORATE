@@ -11,23 +11,23 @@ export function AmbientBackdrop() {
       {/* Subtle architectural micro dot-grid */}
       <div className="ambient-dot-grid absolute inset-0" />
 
-      {/* Warm champagne pearl wash */}
+      {/* Soft sky-blue atmospheric wash */}
       <div
-        className="ambient-drift-slow absolute -top-32 -left-24 h-[520px] w-[520px] rounded-full opacity-60"
+        className="ambient-drift-slow absolute -top-32 -left-24 h-[540px] w-[540px] rounded-full opacity-55"
         style={{
           background:
-            "radial-gradient(circle, rgba(237,233,223,0.95) 0%, rgba(237,233,223,0) 70%)",
-          filter: "blur(80px)",
+            "radial-gradient(circle, rgba(219,234,254,0.85) 0%, rgba(219,234,254,0) 70%)",
+          filter: "blur(84px)",
         }}
       />
 
-      {/* Cool mist slate wash */}
+      {/* Calm cool indigo-teal wash */}
       <div
-        className="ambient-drift-slower absolute top-1/3 -right-28 h-[560px] w-[560px] rounded-full opacity-55"
+        className="ambient-drift-slower absolute top-1/3 -right-28 h-[560px] w-[560px] rounded-full opacity-45"
         style={{
           background:
-            "radial-gradient(circle, rgba(226,232,240,0.9) 0%, rgba(226,232,240,0) 70%)",
-          filter: "blur(84px)",
+            "radial-gradient(circle, rgba(224,231,255,0.8) 0%, rgba(224,231,255,0) 70%)",
+          filter: "blur(88px)",
         }}
       />
     </div>

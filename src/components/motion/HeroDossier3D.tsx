@@ -5,7 +5,7 @@ import { motion, useMotionValue, useSpring } from "framer-motion";
 import { Check, Mic, Scale, ShieldCheck } from "lucide-react";
 
 /**
- * Calm, authoritative 3D layered legal dossier composition for the Hero section.
+ * Calm, authoritative 3D layered legal dossier composition for the Navy Hero section.
  * Pure CSS perspective + framer-motion spring tilt (zero WebGL bloat).
  */
 export function HeroDossier3D() {
@@ -55,28 +55,29 @@ export function HeroDossier3D() {
         }
         className="relative mx-auto w-full"
       >
-        {/* Back Plane: Frosted Parchment Statute Reference */}
+        {/* Back Plane: Soft Frosted Blue-White Statute Reference */}
         <div
           aria-hidden="true"
-          className="absolute -top-3 -right-3 left-5 bottom-4 rounded-xl border border-[#E5E5E3] bg-[#F7F6F3]/95 p-4 shadow-[0_12px_32px_-16px_rgba(15,23,42,0.14)]"
+          className="absolute -top-3 -right-3 left-5 bottom-4 rounded-xl border border-[#BFDBFE]/60 bg-[#EFF6FF]/95 p-4 shadow-[0_14px_36px_-14px_rgba(7,22,43,0.45)]"
           style={{ transform: "translateZ(-24px) rotate(1.8deg)" }}
         >
-          <p className="text-[9px] font-semibold uppercase tracking-widest text-[#71717A]">
+          <p className="text-[9px] font-semibold uppercase tracking-widest text-[#1D4ED8]">
             Pustaka Peraturan RI
           </p>
-          <div className="mt-2 space-y-1.5 opacity-60">
-            <div className="h-1.5 w-3/4 rounded bg-[#D4D4D0]" />
-            <div className="h-1.5 w-1/2 rounded bg-[#D4D4D0]" />
+          <div className="mt-2 space-y-1.5 opacity-70">
+            <div className="h-1.5 w-3/4 rounded bg-[#BFDBFE]" />
+            <div className="h-1.5 w-1/2 rounded bg-[#BFDBFE]" />
           </div>
         </div>
 
-        {/* Center Plane: Miniature Crisp A4 Perjanjian Kerja Sama Sheet */}
+        {/* Center Plane: Miniature Crisp White A4 Perjanjian Kerja Sama Sheet */}
         <div
-          className="relative rounded-xl border border-[#E5E5E3] bg-white p-5 shadow-[0_2px_6px_rgba(15,23,42,0.05),0_22px_48px_-20px_rgba(15,23,42,0.18)] sm:p-6"
+          className="relative rounded-xl border border-[#DCE4EF] bg-white p-5 shadow-[0_4px_12px_rgba(7,22,43,0.18),0_26px_52px_-20px_rgba(7,22,43,0.42)] sm:p-6"
           style={{ transform: "translateZ(0px)" }}
         >
-          <div className="border-b-2 border-double border-[#0F172A] pb-2.5 text-center">
-            <p className="font-legal-serif text-xs font-bold tracking-wide text-[#0F172A] uppercase">
+          <div className="border-b-2 border-[#0B2545] pb-2.5 text-center">
+            <div className="mx-auto mb-1.5 h-1 w-12 rounded-full bg-[#1D4ED8]" />
+            <p className="font-legal-serif text-xs font-bold tracking-wide text-[#0B2545] uppercase">
               Perjanjian Kerja Sama
             </p>
             <p className="mt-0.5 text-[9px] text-[#475569]">
@@ -86,51 +87,55 @@ export function HeroDossier3D() {
 
           <div className="mt-3.5 space-y-2.5">
             <div className="space-y-1">
-              <p className="text-center font-legal-serif text-[10px] font-bold text-[#0F172A]">
+              <p className="text-center font-legal-serif text-[10px] font-bold text-[#0B2545]">
                 PASAL 1 — RUANG LINGKUP &amp; BAGI HASIL
               </p>
               <div className="space-y-1">
-                <div className="h-1.5 w-full rounded bg-[#E5E5E3]" />
-                <div className="h-1.5 w-11/12 rounded bg-[#E5E5E3]" />
-                <div className="h-1.5 w-4/5 rounded bg-[#E5E5E3]" />
+                <div className="h-1.5 w-full rounded bg-[#E2E8F0]" />
+                <div className="h-1.5 w-11/12 rounded bg-[#E2E8F0]" />
+                <div className="h-1.5 w-4/5 rounded bg-[#E2E8F0]" />
               </div>
             </div>
 
             {/* Miniature 70:30 Table */}
-            <div className="overflow-hidden rounded border border-[#E5E5E3] text-[9px]">
-              <div className="grid grid-cols-2 border-b border-[#E5E5E3] bg-[#F7F6F3] px-2 py-1 font-semibold text-[#0F172A]">
+            <div className="overflow-hidden rounded border border-[#DCE4EF] text-[10px]">
+              <div className="grid grid-cols-2 border-b border-[#DCE4EF] bg-[#EFF6FF] px-2.5 py-1.5 font-semibold text-[#0B2545]">
                 <span>Pihak</span>
                 <span className="text-right">Proporsi</span>
               </div>
-              <div className="grid grid-cols-2 border-b border-[#E5E5E3] px-2 py-1 text-[#475569]">
+              <div className="grid grid-cols-2 border-b border-[#DCE4EF] px-2.5 py-1.5 text-[#475569]">
                 <span>Pihak Pertama</span>
-                <span className="text-right font-medium text-[#0F172A]">70%</span>
+                <span className="text-right font-semibold text-[#1D4ED8]">
+                  70%
+                </span>
               </div>
-              <div className="grid grid-cols-2 px-2 py-1 text-[#475569]">
+              <div className="grid grid-cols-2 px-2.5 py-1.5 text-[#475569]">
                 <span>Pihak Kedua</span>
-                <span className="text-right font-medium text-[#0F172A]">30%</span>
+                <span className="text-right font-semibold text-[#0B2545]">
+                  30%
+                </span>
               </div>
             </div>
 
-            {/* Miniature Signature + Materai Outline */}
+            {/* Miniature Signature + Meterai Outline */}
             <div className="grid grid-cols-2 gap-4 pt-2 text-center">
               <div className="space-y-1.5">
                 <p className="text-[8px] font-semibold text-[#475569]">
                   PIHAK PERTAMA
                 </p>
-                <div className="mx-auto w-16 rounded border border-dashed border-[#A1A1AA] py-1 text-[7px] text-[#71717A]">
-                  Materai
+                <div className="mx-auto w-16 rounded border border-dashed border-[#94A3B8] bg-[#F8FAFC] py-1 text-[7px] font-medium text-[#64748B]">
+                  Meterai
                 </div>
-                <div className="mx-auto h-px w-16 bg-[#0F172A]" />
+                <div className="mx-auto h-px w-16 bg-[#0B2545]" />
               </div>
               <div className="space-y-1.5">
                 <p className="text-[8px] font-semibold text-[#475569]">
                   PIHAK KEDUA
                 </p>
-                <div className="mx-auto w-16 rounded border border-dashed border-[#A1A1AA] py-1 text-[7px] text-[#71717A]">
-                  Materai
+                <div className="mx-auto w-16 rounded border border-dashed border-[#94A3B8] bg-[#F8FAFC] py-1 text-[7px] font-medium text-[#64748B]">
+                  Meterai
                 </div>
-                <div className="mx-auto h-px w-16 bg-[#0F172A]" />
+                <div className="mx-auto h-px w-16 bg-[#0B2545]" />
               </div>
             </div>
           </div>
@@ -138,28 +143,28 @@ export function HeroDossier3D() {
 
         {/* Front Floating Depth Chips (translateZ) */}
         <div
-          className="absolute -top-3 -left-2 flex items-center gap-1.5 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5]/95 px-2.5 py-1.5 text-[10px] font-semibold text-[#065F46] shadow-[0_8px_20px_-8px_rgba(6,95,70,0.25)] backdrop-blur-xs"
+          className="absolute -top-3 -left-2 flex items-center gap-1.5 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-1.5 text-[10px] font-semibold text-[#047857] shadow-[0_10px_24px_-8px_rgba(4,120,87,0.35)]"
           style={{ transform: "translateZ(36px)" }}
         >
           <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2} />
-          Perlindungan Data Aktif
+          Data Pribadi Terlindungi
         </div>
 
         <div
-          className="absolute -right-2 top-1/2 flex items-center gap-1.5 rounded-lg border border-[#E5E5E3] bg-white/95 px-2.5 py-1.5 text-[10px] font-semibold text-[#0F172A] shadow-[0_10px_24px_-10px_rgba(15,23,42,0.22)] backdrop-blur-xs"
+          className="absolute -right-2 top-1/2 flex items-center gap-1.5 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-1.5 text-[10px] font-semibold text-[#1D4ED8] shadow-[0_10px_24px_-10px_rgba(29,78,216,0.3)]"
           style={{ transform: "translateZ(42px)" }}
         >
-          <Check className="h-3.5 w-3.5 text-[#065F46]" strokeWidth={2.2} />
+          <Check className="h-3.5 w-3.5 text-[#047857]" strokeWidth={2.2} />
           Sitasi Terverifikasi
         </div>
 
         <div
-          className="absolute -bottom-3 left-6 flex items-center gap-1.5 rounded-lg border border-[#111827] bg-[#111827] px-2.5 py-1.5 text-[10px] font-medium text-white shadow-[0_10px_24px_-10px_rgba(15,23,42,0.38)]"
+          className="absolute -bottom-3 left-6 flex items-center gap-1.5 rounded-lg border border-[#5EEAD4]/40 bg-[#0F766E] px-3 py-1.5 text-[10px] font-semibold text-white shadow-[0_12px_26px_-8px_rgba(15,118,110,0.5)]"
           style={{ transform: "translateZ(32px)" }}
         >
-          <Mic className="h-3 w-3" strokeWidth={1.75} />
-          Suara → Memo &amp; Word/PDF
-          <Scale className="ml-0.5 h-3 w-3 text-zinc-400" strokeWidth={1.75} />
+          <Mic className="h-3 w-3" strokeWidth={1.85} />
+          Suara → Memo &amp; Dokumen
+          <Scale className="ml-0.5 h-3 w-3 text-[#99F6E4]" strokeWidth={1.75} />
         </div>
       </motion.div>
     </div>

@@ -545,7 +545,7 @@ export async function exportLegalPdf(
         doc.setFont(fontFamily, "normal");
         doc.setFontSize(7.5);
         doc.setTextColor(113, 113, 122);
-        doc.text("Materai Rp10.000", centerX, sy + 10.5, { align: "center" });
+        doc.text("Meterai Rp10.000", centerX, sy + 10.5, { align: "center" });
         sy += 24;
       } else {
         sy += 22;

@@ -55,27 +55,27 @@ export function DivisionSelector({
           <div
             className={`flex flex-col gap-3 rounded-xl border p-3.5 transition sm:flex-row sm:items-center sm:justify-between ${
               chiefCounselReview
-                ? "border-[#111827] bg-[#111827]/[0.03]"
-                : "border-[#E5E5E3] bg-white"
+                ? "border-[#1D4ED8] bg-[#EFF6FF] shadow-xs"
+                : "border-[#DCE4EF] bg-[#0B2545]/[0.03]"
             }`}
           >
             <div className="flex items-start gap-2.5">
               <ShieldCheck
                 className={`mt-0.5 h-4 w-4 shrink-0 ${
-                  chiefCounselReview ? "text-[#111827]" : "text-[#71717A]"
+                  chiefCounselReview ? "text-[#1D4ED8]" : "text-[#0B2545]"
                 }`}
-                strokeWidth={1.75}
+                strokeWidth={1.85}
               />
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-xs font-semibold text-[#18181B]">
+                  <p className="text-xs font-semibold text-[#0B2545]">
                     Chief Legal Counsel
                   </p>
-                  <span className="rounded border border-[#E5E5E3] bg-[#F8F8F7] px-1.5 py-0.5 text-[10px] font-medium text-[#52525B]">
+                  <span className="rounded border border-[#BFDBFE] bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#1D4ED8]">
                     Lapisan Pimpinan
                   </span>
                 </div>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-[#52525B]">
+                <p className="mt-0.5 text-[11px] leading-relaxed text-[#475569]">
                   Pimpinan &amp; Supervisi 3 Divisi (Perspektif Direksi, Dampak
                   Finansial &amp; Rekomendasi Go / No-Go)
                 </p>
@@ -83,7 +83,7 @@ export function DivisionSelector({
             </div>
 
             <div className="flex shrink-0 items-center gap-2.5">
-              <span className="text-[11px] font-medium text-[#18181B]">
+              <span className="text-[11px] font-medium text-[#0B2545]">
                 Aktifkan Tinjauan Pimpinan (CLC)
               </span>
               <button
@@ -93,7 +93,7 @@ export function DivisionSelector({
                 aria-label="Aktifkan Tinjauan Pimpinan Chief Legal Counsel"
                 onClick={() => onToggleChiefCounsel(!chiefCounselReview)}
                 className={`relative inline-flex h-5 w-9 items-center rounded-full transition ${
-                  chiefCounselReview ? "bg-[#111827]" : "bg-[#D4D4D8]"
+                  chiefCounselReview ? "bg-[#1D4ED8]" : "bg-[#CBD5E1]"
                 }`}
               >
                 <span
@@ -135,14 +135,14 @@ export function DivisionSelector({
               onClick={() => onChangeSubContext(opt.id)}
               className={`rounded-lg border px-3.5 py-2.5 text-left transition ${
                 active
-                  ? "border-[#111827] bg-[#111827] text-white"
-                  : "border-[#E5E5E3] bg-white text-[#18181B] hover:border-[#D4D4D0]"
+                  ? "border-[#1D4ED8] bg-[#1D4ED8] text-white shadow-xs"
+                  : "border-[#DCE4EF] bg-white text-[#0B2545] hover:border-[#1D4ED8]/40 hover:bg-[#EFF6FF]/40"
               }`}
             >
               <p className="text-xs font-semibold leading-snug">{opt.label}</p>
               <p
                 className={`mt-0.5 text-[11px] leading-snug ${
-                  active ? "text-zinc-300" : "text-[#71717A]"
+                  active ? "text-[#DBEAFE]" : "text-[#64748B]"
                 }`}
               >
                 {opt.desc}
@@ -165,8 +165,8 @@ export function DivisionSelector({
               onClick={() => onChangeLitigationSubMode(mode)}
               className={`rounded-md border px-2.5 py-1 text-xs font-medium transition ${
                 litigationSubMode === mode
-                  ? "border-[#111827] bg-[#111827] text-white"
-                  : "border-[#E5E5E3] bg-[#F8F8F7] text-[#52525B] hover:text-[#18181B]"
+                  ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                  : "border-[#DCE4EF] bg-[#F4F7FB] text-[#475569] hover:text-[#1D4ED8]"
               }`}
             >
               {mode}

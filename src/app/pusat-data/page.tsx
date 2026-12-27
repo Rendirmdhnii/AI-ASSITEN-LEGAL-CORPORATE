@@ -64,25 +64,40 @@ export default function PusatDataPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F8F8F7] text-[#0F172A]">
+    <div className="flex min-h-screen flex-col bg-[#F4F7FB] text-[#0B2545]">
       <PortalHeader />
 
-      <main className="flex-1 px-4 py-10 sm:px-8">
-        <div className="mx-auto max-w-6xl space-y-8">
-          <div className="max-w-3xl space-y-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E5E3] bg-white px-3 py-1 text-[11px] font-medium text-[#475569]">
-              <BookOpen className="h-3.5 w-3.5" strokeWidth={1.75} />
-              Pusat Data Peraturan Terverifikasi ({VERIFIED_STATUTE_CORPUS.length} Pasal)
-            </span>
-            <h1 className="font-legal-serif text-3xl font-bold text-[#0F172A]">
-              Pusat Data Peraturan RI &amp; Kepatuhan Data Pribadi
-            </h1>
-            <p className="text-sm leading-relaxed text-[#475569]">
-              Seluruh pasal inti di bawah ini menjadi rujukan resmi anti-halusinasi
-              LexaNusa, lengkap dengan status keberlakuan dan tombol verifikasi
-              langsung ke portal JDIH resmi.
-            </p>
+      {/* Compact Corporate Navy Page Banner */}
+      <section className="hero-navy-surface px-4 py-10 sm:px-8">
+        <div
+          aria-hidden="true"
+          className="hero-navy-grid pointer-events-none absolute inset-0"
+        />
+        <div className="relative z-10 mx-auto max-w-6xl space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[#BFDBFE]">
+            <Link href="/" className="hover:text-white">
+              Beranda
+            </Link>
+            <span>/</span>
+            <span className="text-white">Pusat Data Peraturan RI</span>
           </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-medium text-[#EFF6FF]">
+            <BookOpen className="h-3.5 w-3.5 text-[#93C5FD]" strokeWidth={1.75} />
+            Pusat Data Peraturan Terverifikasi ({VERIFIED_STATUTE_CORPUS.length} Pasal)
+          </span>
+          <h1 className="font-legal-serif text-3xl font-bold text-white">
+            Pusat Data Peraturan RI &amp; Kepatuhan Data Pribadi
+          </h1>
+          <p className="max-w-3xl text-sm leading-relaxed text-[#DBEAFE]">
+            Seluruh pasal inti di bawah ini menjadi rujukan resmi LexaNusa,
+            lengkap dengan status keberlakuan dan pemeriksaan langsung ke portal
+            JDIH resmi.
+          </p>
+        </div>
+      </section>
+
+      <main className="flex-1 px-4 py-8 sm:px-8">
+        <div className="mx-auto max-w-6xl space-y-8">
 
           {/* UU PDP & PP 33/2026 Compliance Hub */}
           <section
@@ -190,7 +205,7 @@ export default function PusatDataPage() {
                       <button
                         type="button"
                         onClick={() => openInspector(entry)}
-                        className="text-xs font-semibold text-[#0F172A] hover:underline"
+                        className="text-xs font-semibold text-[#1D4ED8] hover:underline"
                       >
                         Periksa Bunyi Pasal &amp; Verifikasi JDIH
                       </button>

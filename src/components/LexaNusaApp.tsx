@@ -21,6 +21,7 @@ import { CitationInspectorDrawer } from "@/components/CitationInspectorDrawer";
 import { DeadlineCalendar } from "@/components/DeadlineCalendar";
 import { HistoryAuditView } from "@/components/HistoryAuditView";
 import { InstitutionPortal } from "@/components/InstitutionPortal";
+import { LexaNusaLogo } from "@/components/LexaNusaLogo";
 import {
   ModuleWorkspace,
   type ModuleToolView,
@@ -1091,30 +1092,20 @@ export function LexaNusaApp() {
   const renderSidebar = (isMobile = false) => (
     <div className="flex h-full flex-col bg-white">
       {/* Sidebar Header: Brand + Active Institution + Ganti button */}
-      <div className="border-b border-[#E5E5E3] px-4 py-4">
+      <div className="border-b border-[#DCE4EF] px-4 py-4">
         <div className="flex items-center justify-between gap-2">
           <Link
             href="/"
-            className="flex items-center gap-2.5 transition hover:opacity-85"
+            className="transition hover:opacity-85"
             title="Kembali ke Beranda LexaNusa"
           >
-            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#111827] text-white">
-              <Scale className="h-4 w-4" strokeWidth={1.75} />
-            </div>
-            <div>
-              <p className="text-sm font-semibold tracking-tight text-[#18181B]">
-                LexaNusa
-              </p>
-              <p className="text-[11px] text-[#71717A]">
-                Alur Kerja Hukum Indonesia
-              </p>
-            </div>
+            <LexaNusaLogo variant="light" subtitle="Alur Kerja Hukum Indonesia" />
           </Link>
           {isMobile && (
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
-              className="rounded-md p-1 text-[#71717A] hover:bg-[#F8F8F7] hover:text-[#18181B]"
+              className="rounded-md p-1 text-[#64748B] hover:bg-[#F4F7FB] hover:text-[#0B2545]"
               aria-label="Tutup menu"
             >
               <X className="h-5 w-5" strokeWidth={1.75} />
@@ -1122,12 +1113,12 @@ export function LexaNusaApp() {
           )}
         </div>
 
-        <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-3 py-2">
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-2">
           <div className="min-w-0">
-            <p className="text-[10px] font-medium uppercase tracking-wider text-[#71717A]">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-[#1D4ED8]">
               Instansi Aktif
             </p>
-            <p className="text-xs font-semibold text-[#18181B]">
+            <p className="text-xs font-semibold text-[#0B2545]">
               {institutionProfile.shortLabel}
             </p>
           </div>
@@ -1137,7 +1128,7 @@ export function LexaNusaApp() {
               setMobileMenuOpen(false);
               setShowPortal(true);
             }}
-            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#E5E5E3] bg-white px-2 py-1 text-[11px] font-medium text-[#18181B] transition hover:border-[#111827]"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#BFDBFE] bg-white px-2 py-1 text-[11px] font-medium text-[#1D4ED8] transition hover:border-[#1D4ED8]"
           >
             <ArrowLeftRight className="h-3 w-3" strokeWidth={1.75} />
             Ganti
@@ -1148,7 +1139,7 @@ export function LexaNusaApp() {
       {/* Group 1: MODUL [NAMA INSTANSI] + Group 2: ALAT BANTU */}
       <nav className="flex-1 space-y-5 overflow-y-auto p-3">
         <div>
-          <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-wider text-[#71717A]">
+          <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
             MODUL {institutionProfile.shortLabel.toUpperCase()}
           </p>
           <div className="space-y-0.5">
@@ -1162,8 +1153,8 @@ export function LexaNusaApp() {
                   onClick={() => handleSelectModule(mod)}
                   className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium transition ${
                     active
-                      ? "bg-[#111827] text-white"
-                      : "text-[#52525B] hover:bg-[#F8F8F7] hover:text-[#18181B]"
+                      ? "bg-[#EFF6FF] text-[#1D4ED8] ring-1 ring-[#BFDBFE]"
+                      : "text-[#475569] hover:bg-[#F4F7FB] hover:text-[#0B2545]"
                   }`}
                 >
                   <FileText className="h-4 w-4 shrink-0" strokeWidth={1.75} />
@@ -1175,7 +1166,7 @@ export function LexaNusaApp() {
         </div>
 
         <div>
-          <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-wider text-[#71717A]">
+          <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
             ALAT BANTU
           </p>
           <div className="space-y-0.5">
@@ -1192,8 +1183,8 @@ export function LexaNusaApp() {
                   }}
                   className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium transition ${
                     active
-                      ? "bg-[#111827] text-white"
-                      : "text-[#52525B] hover:bg-[#F8F8F7] hover:text-[#18181B]"
+                      ? "bg-[#EFF6FF] text-[#1D4ED8] ring-1 ring-[#BFDBFE]"
+                      : "text-[#475569] hover:bg-[#F4F7FB] hover:text-[#0B2545]"
                   }`}
                 >
                   <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
@@ -1203,14 +1194,14 @@ export function LexaNusaApp() {
             })}
             <Link
               href="/klinik"
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-[#52525B] transition hover:bg-[#F8F8F7] hover:text-[#18181B]"
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-[#475569] transition hover:bg-[#F4F7FB] hover:text-[#0B2545]"
             >
               <MessageSquare className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-              <span>Klinik Tanya Hukum</span>
+              <span>Klinik Tanya Jawab Hukum</span>
             </Link>
             <Link
               href="/"
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-[#52525B] transition hover:bg-[#F8F8F7] hover:text-[#18181B]"
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-[#475569] transition hover:bg-[#F4F7FB] hover:text-[#0B2545]"
             >
               <Home className="h-4 w-4 shrink-0" strokeWidth={1.75} />
               <span>Beranda Portal</span>
@@ -1219,10 +1210,10 @@ export function LexaNusaApp() {
         </div>
       </nav>
 
-      <div className="border-t border-[#E5E5E3] px-4 py-3 text-[11px] text-[#71717A]">
-        <p className="font-medium text-[#52525B]">Dari Berkas ke Laporan</p>
-        <p className="mt-0.5 leading-relaxed">
-          Perlindungan Data Pribadi Aktif (UU No. 27/2022 &amp; PP No. 33/2026)
+      <div className="border-t border-[#DCE4EF] bg-[#ECFDF5]/60 px-4 py-3 text-[11px] text-[#047857]">
+        <p className="font-semibold">Data Pribadi Terlindungi</p>
+        <p className="mt-0.5 leading-relaxed text-[#065F46]">
+          Penyamaran Otomatis Aktif (UU No. 27/2022 &amp; PP No. 33/2026)
         </p>
       </div>
     </div>
@@ -1234,9 +1225,9 @@ export function LexaNusaApp() {
       : UTILITY_NAV.find((u) => u.id === activeNav)?.label ?? "LexaNusa";
 
   return (
-    <div className="flex min-h-screen bg-[#F8F8F7] text-[#18181B]">
+    <div className="flex min-h-screen bg-[#F4F7FB] text-[#0B2545]">
       {/* Desktop Sidebar (248px) */}
-      <aside className="hidden w-[248px] shrink-0 border-r border-[#E5E5E3] bg-white lg:block">
+      <aside className="hidden w-[248px] shrink-0 border-r border-[#DCE4EF] bg-white lg:block">
         <div className="sticky top-0 h-screen">{renderSidebar(false)}</div>
       </aside>
 
@@ -1244,10 +1235,10 @@ export function LexaNusaApp() {
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-[#18181B]/30"
+            className="fixed inset-0 bg-[#0B2545]/40"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative z-10 w-[248px] border-r border-[#E5E5E3] bg-white">
+          <aside className="relative z-10 w-[248px] border-r border-[#DCE4EF] bg-white">
             {renderSidebar(true)}
           </aside>
         </div>
@@ -1256,7 +1247,7 @@ export function LexaNusaApp() {
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Sticky Top Header (Desktop) */}
-        <header className="sticky top-0 z-30 hidden items-center justify-between border-b border-[#E5E5E3] bg-white px-8 py-2.5 lg:flex">
+        <header className="sticky top-0 z-30 hidden items-center justify-between border-b border-[#DCE4EF] bg-white/90 px-8 py-2.5 backdrop-blur-md lg:flex">
           <div className="flex items-center gap-2 text-xs text-[#71717A]">
             <span className="font-semibold text-[#18181B]">
               {institutionProfile.label}
@@ -1283,8 +1274,8 @@ export function LexaNusaApp() {
                 onClick={() => setUxMode("simpel")}
                 className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
                   uxMode === "simpel"
-                    ? "bg-[#111827] text-white"
-                    : "text-[#52525B] hover:text-[#18181B]"
+                    ? "bg-[#1D4ED8] text-white"
+                    : "text-[#475569] hover:text-[#0B2545]"
                 }`}
               >
                 Simpel
@@ -1294,8 +1285,8 @@ export function LexaNusaApp() {
                 onClick={() => setUxMode("pro")}
                 className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
                   uxMode === "pro"
-                    ? "bg-[#111827] text-white"
-                    : "text-[#52525B] hover:text-[#18181B]"
+                    ? "bg-[#1D4ED8] text-white"
+                    : "text-[#475569] hover:text-[#0B2545]"
                 }`}
               >
                 Pro
@@ -1304,7 +1295,7 @@ export function LexaNusaApp() {
             <button
               type="button"
               onClick={() => setVnModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#111827] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[#1F2937]"
+              className="btn-tactile inline-flex items-center gap-1.5 rounded-lg bg-[#0F766E] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#115E59]"
             >
               <Mic className="h-3.5 w-3.5" strokeWidth={1.75} />
               Pesan Suara

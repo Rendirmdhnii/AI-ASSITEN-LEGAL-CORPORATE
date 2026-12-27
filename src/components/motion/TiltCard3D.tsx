@@ -78,7 +78,7 @@ export function TiltCard3D({
         }
         whileHover={finePointer ? { y: -2 } : undefined}
         transition={{ duration: 0.2 }}
-        className={`surface-porcelain relative h-full overflow-hidden rounded-xl border border-[#E5E5E3] bg-white transition-shadow duration-300 hover:border-[#111827]/35 hover:shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_32px_-12px_rgba(15,23,42,0.12)] ${className}`}
+        className={`surface-porcelain relative h-full overflow-hidden rounded-xl border border-[#DCE4EF] bg-white transition-shadow duration-300 hover:border-[#1D4ED8]/40 hover:shadow-[0_2px_6px_rgba(11,37,69,0.04),0_12px_28px_-12px_rgba(11,37,69,0.12)] ${className}`}
       >
         {finePointer && (
           <motion.div

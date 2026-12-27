@@ -21,10 +21,10 @@ export function riskLabelId(level: RiskLevel): string {
 
 export function RiskPill({ level }: { level: RiskLevel }) {
   const styles: Record<RiskLevel, string> = {
-    Critical: "bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]",
-    High: "bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]",
-    Moderate: "bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]",
-    Low: "bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]",
+    Critical: "bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3]",
+    High: "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]",
+    Moderate: "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]",
+    Low: "bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]",
   };
 
   return (
@@ -44,10 +44,10 @@ export function RiskScorePill({
   level: RiskLevel;
 }) {
   const styles: Record<RiskLevel, string> = {
-    Critical: "bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]",
-    High: "bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]",
-    Moderate: "bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]",
-    Low: "bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]",
+    Critical: "bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3]",
+    High: "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]",
+    Moderate: "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]",
+    Low: "bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]",
   };
 
   return (

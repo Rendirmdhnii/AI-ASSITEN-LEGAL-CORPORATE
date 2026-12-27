@@ -31,7 +31,7 @@ export function SlidingPillTabs<T extends string>({
   return (
     <div
       role="tablist"
-      className={`inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#E5E5E3] bg-[#F7F6F3] p-1 ${
+      className={`inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#DCE4EF] bg-[#EFF6FF]/65 p-1 ${
         fullWidth ? "grid w-full grid-cols-1 sm:grid-cols-3" : ""
       } ${className}`}
     >
@@ -49,8 +49,8 @@ export function SlidingPillTabs<T extends string>({
               active
                 ? variant === "dark"
                   ? "text-white"
-                  : "text-[#0F172A]"
-                : "text-[#475569] hover:text-[#0F172A]"
+                  : "text-[#1D4ED8]"
+                : "text-[#475569] hover:text-[#0B2545]"
             }`}
           >
             {active && (
@@ -59,8 +59,8 @@ export function SlidingPillTabs<T extends string>({
                 transition={{ type: "spring", stiffness: 380, damping: 32 }}
                 className={`absolute inset-0 rounded-lg ${
                   variant === "dark"
-                    ? "bg-[#111827] shadow-[0_1px_2px_rgba(15,23,42,0.18),inset_0_1px_0_rgba(255,255,255,0.16)]"
-                    : "border border-[#E5E5E3] bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]"
+                    ? "bg-[#1D4ED8] shadow-[0_2px_6px_rgba(29,78,216,0.28),inset_0_1px_0_rgba(255,255,255,0.2)]"
+                    : "border border-[#BFDBFE] bg-white shadow-[0_1px_3px_rgba(11,37,69,0.08)]"
                 }`}
               />
             )}

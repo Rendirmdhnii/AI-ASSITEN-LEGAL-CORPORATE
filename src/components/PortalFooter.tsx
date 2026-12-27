@@ -1,124 +1,151 @@
 import React from "react";
 import Link from "next/link";
-import { Scale } from "lucide-react";
+import { LexaNusaLogo } from "@/components/LexaNusaLogo";
 import { LEGAL_DISCLAIMER_ID } from "@/lib/legal-prompts";
 
 export function PortalFooter() {
   return (
-    <footer className="border-t border-[#E5E5E3] bg-white text-[#475569]">
+    <footer className="border-t border-[#163B6B] bg-[#0B2545] text-[#CBD5E1]">
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-8">
-        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#111827] text-white">
-                <Scale className="h-4 w-4" strokeWidth={1.75} />
-              </div>
-              <span className="text-sm font-semibold text-[#0F172A]">
-                LexaNusa
-              </span>
-            </div>
-            <p className="text-xs leading-relaxed text-[#475569]">
-              Platform kerja hukum all-in-one untuk masyarakat, UMKM, perusahaan,
-              kantor hukum, LBH, auditor, dan instansi pemerintahan Indonesia.
+        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="space-y-3 lg:col-span-2">
+            <LexaNusaLogo variant="dark" />
+            <p className="max-w-sm text-xs leading-relaxed text-[#BFDBFE]/90">
+              Platform kerja hukum terpadu untuk masyarakat, UMKM, perusahaan,
+              kantor hukum, LBH, auditor, dan instansi pemerintahan di Indonesia.
+            </p>
+            <p className="text-[11px] font-medium text-[#93C5FD]">
+              Dikelola oleh PT Digital Nusantara
             </p>
           </div>
 
-          <div className="space-y-2 text-xs">
-            <p className="font-semibold text-[#0F172A]">Produk Utama</p>
-            <ul className="space-y-1.5">
+          <div className="space-y-2.5 text-xs">
+            <p className="font-semibold text-white">Produk Utama</p>
+            <ul className="space-y-2">
               <li>
-                <Link href="/workspace?inst=perusahaan&mod=corp-kontrak&tool=draft" className="hover:text-[#0F172A]">
-                  Studio Draf (Word &amp; PDF)
+                <Link
+                  href="/workspace?inst=perusahaan&mod=corp-kontrak&tool=draft"
+                  className="transition hover:text-white"
+                >
+                  Buat Kontrak &amp; Dokumen
                 </Link>
               </li>
               <li>
-                <Link href="/workspace?inst=perusahaan&mod=corp-kontrak&tool=review" className="hover:text-[#0F172A]">
-                  Periksa Berkas &amp; Perlindungan Data
+                <Link
+                  href="/workspace?inst=perusahaan&mod=corp-kontrak&tool=review"
+                  className="transition hover:text-white"
+                >
+                  Periksa Risiko Dokumen
                 </Link>
               </li>
               <li>
-                <Link href="/workspace?inst=perusahaan&mod=corp-kontrak&tool=compare" className="hover:text-[#0F172A]">
+                <Link
+                  href="/workspace?inst=perusahaan&mod=corp-kontrak&tool=compare"
+                  className="transition hover:text-white"
+                >
                   Bandingkan 2 Dokumen
                 </Link>
               </li>
               <li>
-                <Link href="/workspace?inst=perusahaan&mod=corp-kontrak&tool=meeting" className="hover:text-[#0F172A]">
-                  Rekam Rapat &amp; Pesan Suara ke Memo
+                <Link
+                  href="/workspace?inst=perusahaan&mod=corp-kontrak&tool=meeting"
+                  className="transition hover:text-white"
+                >
+                  Ubah Rekaman Jadi Laporan
                 </Link>
               </li>
               <li>
-                <Link href="/produk" className="hover:text-[#0F172A]">
+                <Link href="/produk" className="transition hover:text-white">
                   Semua Produk &amp; Roadmap
                 </Link>
               </li>
             </ul>
           </div>
 
-          <div className="space-y-2 text-xs">
-            <p className="font-semibold text-[#0F172A]">Solusi Instansi</p>
-            <ul className="space-y-1.5">
+          <div className="space-y-2.5 text-xs">
+            <p className="font-semibold text-white">Solusi &amp; Pusat Hukum</p>
+            <ul className="space-y-2">
               <li>
-                <Link href="/workspace?inst=perusahaan&mod=corp-kontrak&mode=simpel" className="hover:text-[#0F172A]">
-                  Pribadi &amp; UMKM (Mode Simpel)
-                </Link>
-              </li>
-              <li>
-                <Link href="/workspace?inst=perusahaan&mode=pro" className="hover:text-[#0F172A]">
+                <Link
+                  href="/workspace?inst=perusahaan&mode=pro"
+                  className="transition hover:text-white"
+                >
                   Perusahaan (Divisi Legal)
                 </Link>
               </li>
               <li>
-                <Link href="/workspace?inst=lawfirm&mode=pro" className="hover:text-[#0F172A]">
+                <Link
+                  href="/workspace?inst=lawfirm&mode=pro"
+                  className="transition hover:text-white"
+                >
                   Kantor Hukum (Law Firm)
                 </Link>
               </li>
               <li>
-                <Link href="/workspace?inst=lbh&mode=simpel" className="hover:text-[#0F172A]">
+                <Link
+                  href="/workspace?inst=lbh&mode=simpel"
+                  className="transition hover:text-white"
+                >
                   Lembaga Bantuan Hukum (LBH)
                 </Link>
               </li>
               <li>
-                <Link href="/workspace?inst=audit&mode=pro" className="hover:text-[#0F172A]">
-                  Audit &amp; Audit Hukum
+                <Link href="/pusat-data" className="transition hover:text-white">
+                  Pusat Data Peraturan RI
                 </Link>
               </li>
               <li>
-                <Link href="/workspace?inst=pemerintahan&mode=pro" className="hover:text-[#0F172A]">
-                  Lembaga Pemerintahan
+                <Link href="/klinik" className="transition hover:text-white">
+                  Klinik Tanya Jawab Hukum
                 </Link>
               </li>
             </ul>
           </div>
 
-          <div className="space-y-2 text-xs">
-            <p className="font-semibold text-[#0F172A]">Pusat Hukum &amp; Kepatuhan</p>
-            <ul className="space-y-1.5">
+          <div className="space-y-2.5 text-xs">
+            <p className="font-semibold text-white">Dokumen Legal</p>
+            <ul className="space-y-2">
               <li>
-                <Link href="/pusat-data" className="hover:text-[#0F172A]">
-                  Pusat Data Peraturan RI
+                <Link href="/legal" className="transition hover:text-white">
+                  Pusat Dokumen Legal
                 </Link>
               </li>
               <li>
-                <Link href="/klinik" className="hover:text-[#0F172A]">
-                  Klinik Tanya Jawab Awam
+                <Link
+                  href="/syarat-ketentuan"
+                  className="transition hover:text-white"
+                >
+                  Syarat &amp; Ketentuan
                 </Link>
               </li>
               <li>
-                <Link href="/pusat-data#pdp-hub" className="hover:text-[#0F172A]">
-                  Kepatuhan UU 27/2022 &amp; PP 33/2026
+                <Link href="/privasi" className="transition hover:text-white">
+                  Kebijakan Privasi (UU PDP)
                 </Link>
               </li>
               <li>
-                <Link href="/#paket" className="hover:text-[#0F172A]">
-                  Pilihan Paket &amp; Akses
+                <Link href="/disclaimer" className="transition hover:text-white">
+                  Sangkalan Hukum (Disclaimer)
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/kebijakan-cookie"
+                  className="transition hover:text-white"
+                >
+                  Kebijakan Penyimpanan Lokal
                 </Link>
               </li>
             </ul>
           </div>
         </div>
 
-        <div className="mt-10 border-t border-[#E5E5E3] pt-5 text-[11px] leading-relaxed text-[#71717A]">
+        <div className="mt-10 space-y-2 border-t border-white/10 pt-5 text-[11px] leading-relaxed text-[#94A3B8]">
           <p>{LEGAL_DISCLAIMER_ID}</p>
+          <p className="text-[#CBD5E1]/80">
+            &copy; {new Date().getFullYear()} LexaNusa — PT Digital Nusantara.
+            Seluruh hak dilindungi.
+          </p>
         </div>
       </div>
     </footer>
