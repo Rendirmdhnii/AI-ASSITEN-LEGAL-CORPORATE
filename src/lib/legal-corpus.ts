@@ -1,6 +1,14 @@
-import type { StatuteCorpusEntry } from "@/types/legal";
+import type { StatuteCorpusEntry, StatuteValidityStatus } from "@/types/legal";
 
-export const VERIFIED_STATUTE_CORPUS: StatuteCorpusEntry[] = [
+type RawStatuteEntry = Omit<
+  StatuteCorpusEntry,
+  "status_berlaku" | "keterangan_status"
+> & {
+  status_berlaku?: StatuteValidityStatus;
+  keterangan_status?: string;
+};
+
+const RAW_STATUTE_CORPUS: RawStatuteEntry[] = [
   // KUHPerdata (Buku III Perikatan)
   {
     source_id: "SRC-KUHPER-1320",
@@ -764,4 +772,119 @@ export const VERIFIED_STATUTE_CORPUS: StatuteCorpusEntry[] = [
       "pp 5 2021",
     ],
   },
+
+  // PP No. 33 Tahun 2026 tentang Pelindungan Data Pribadi
+  {
+    source_id: "SRC-PP33-2026-PDP",
+    regulasi: "PP No. 33 Tahun 2026 tentang Pelindungan Data Pribadi",
+    pasal: "Ketentuan Pelaksana UU No. 27 Tahun 2022",
+    judul:
+      "Aturan Pelaksana Pelindungan Data Pribadi & Tenggat Kepatuhan Penuh 16 Januari 2027",
+    kategori: "Pelindungan Data Pribadi",
+    status_berlaku: "Berlaku",
+    keterangan_status:
+      "Aturan pelaksana UU No. 27 Tahun 2022; kepatuhan penuh wajib mulai 16 Januari 2027",
+    teks_substansi:
+      "Peraturan Pemerintah No. 33 Tahun 2026 mengatur pelaksanaan teknis kewajiban Pengendali dan Prosesor Data Pribadi berdasarkan UU No. 27 Tahun 2022, termasuk standar tata kelola keamanan pemrosesan data, anonimisasi/pseudonimisasi pra-pemrosesan pihak ketiga, penilaian dampak pelindungan data (DPIA), tata cara pemberitahuan kegagalan pelindungan data 3x24 jam, serta kewajiban kepatuhan penuh mulai 16 Januari 2027.",
+    url_resmi: "https://peraturan.bpk.go.id",
+    kata_kunci: [
+      "pp 33 2026",
+      "pelindungan data pribadi",
+      "anonimisasi",
+      "pii",
+      "16 januari 2027",
+      "dpia",
+      "uu pdp",
+    ],
+  },
+
+  // SE Menkominfo No. 9 Tahun 2023 tentang Etika Kecerdasan Artifisial
+  {
+    source_id: "SRC-SE-KOMINFO-9-2023",
+    regulasi:
+      "Surat Edaran Menkominfo No. 9 Tahun 2023 tentang Etika Kecerdasan Artifisial",
+    pasal: "Pedoman Etika Penyelenggaraan & Pemanfaatan AI",
+    judul:
+      "Prinsip Etika AI, Tinjauan Manusia (Human-in-the-Loop) & Akuntabilitas",
+    kategori: "Tata Kelola AI & Kepatuhan",
+    status_berlaku: "Berlaku",
+    keterangan_status:
+      "Berlaku sebagai pedoman etika (soft law / tidak mengikat secara sanksi pidana langsung)",
+    teks_substansi:
+      "Surat Edaran Menkominfo No. 9 Tahun 2023 menetapkan nilai dan prinsip etika pemanfaatan kecerdasan artifisial di Indonesia, meliputi inklusivitas, kemanusiaan, keamanan, aksesibilitas, transparansi, kredibilitas dan akuntabilitas, pelindungan data pribadi, pembangunan berkelanjutan, serta pengawasan manusia (human oversight) atas setiap keputusan berdampak hukum.",
+    url_resmi: "https://jdih.komdigi.go.id",
+    kata_kunci: [
+      "etika ai",
+      "kecerdasan artifisial",
+      "human in the loop",
+      "se menkominfo 9 2023",
+      "transparansi",
+      "akuntabilitas",
+    ],
+  },
 ];
+
+function resolveDefaultValidity(entry: RawStatuteEntry): {
+  status_berlaku: StatuteValidityStatus;
+  keterangan_status: string;
+} {
+  if (entry.status_berlaku && entry.keterangan_status) {
+    return {
+      status_berlaku: entry.status_berlaku,
+      keterangan_status: entry.keterangan_status,
+    };
+  }
+  const id = entry.source_id;
+  if (id.startsWith("SRC-UUPT-")) {
+    return {
+      status_berlaku: "Berlaku Sebagian / Diubah",
+      keterangan_status:
+        "Masih berlaku (diubah sebagian oleh UU No. 6 Tahun 2023 tentang Cipta Kerja)",
+    };
+  }
+  if (id.startsWith("SRC-UUCK-")) {
+    return {
+      status_berlaku: "Berlaku Sebagian / Diubah",
+      keterangan_status:
+        "Berlaku berdasarkan UU No. 6 Tahun 2023 & PP No. 35 Tahun 2021 (memperhatikan Putusan MK No. 168/PUU-XXI/2023)",
+    };
+  }
+  if (id.startsWith("SRC-UUITE-")) {
+    return {
+      status_berlaku: "Berlaku Sebagian / Diubah",
+      keterangan_status:
+        "Masih berlaku sebagaimana telah diubah terakhir dengan UU No. 1 Tahun 2024",
+    };
+  }
+  if (id.startsWith("SRC-UUPDP-")) {
+    return {
+      status_berlaku: "Berlaku",
+      keterangan_status:
+        "Berlaku; aturan pelaksana PP No. 33 Tahun 2026 berlaku penuh mulai 16 Januari 2027",
+    };
+  }
+  if (id.startsWith("SRC-UU12-")) {
+    return {
+      status_berlaku: "Berlaku Sebagian / Diubah",
+      keterangan_status:
+        "Masih berlaku sebagaimana diubah dengan UU No. 13 Tahun 2022",
+    };
+  }
+  if (id.startsWith("SRC-UUPTUN-")) {
+    return {
+      status_berlaku: "Berlaku Sebagian / Diubah",
+      keterangan_status:
+        "Masih berlaku sebagaimana diubah dengan UU No. 51 Tahun 2009 jo. UU No. 30 Tahun 2014",
+    };
+  }
+  return {
+    status_berlaku: "Berlaku",
+    keterangan_status: "Masih berlaku sebagai hukum positif Republik Indonesia",
+  };
+}
+
+export const VERIFIED_STATUTE_CORPUS: StatuteCorpusEntry[] =
+  RAW_STATUTE_CORPUS.map((entry) => ({
+    ...entry,
+    ...resolveDefaultValidity(entry),
+  }));

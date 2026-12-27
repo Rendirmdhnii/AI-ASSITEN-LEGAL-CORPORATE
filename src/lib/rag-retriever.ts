@@ -167,7 +167,7 @@ export function formatCorpusForPrompt(entries: StatuteCorpusEntry[]): string {
   return entries
     .map(
       (e) =>
-        `[${e.source_id}] ${e.regulasi} — ${e.pasal} (${e.judul})\nSubstansi: ${e.teks_substansi}\nURL Resmi: ${e.url_resmi}`
+        `[${e.source_id}] ${e.regulasi} — ${e.pasal} (${e.judul})\nStatus Berlaku: ${e.status_berlaku} (${e.keterangan_status})\nSubstansi: ${e.teks_substansi}\nURL Resmi: ${e.url_resmi}`
     )
     .join("\n\n");
 }
@@ -217,6 +217,8 @@ export function validateCitationsAgainstCorpus(
         source_id: matchedEntry.source_id,
         regulasi: `${matchedEntry.regulasi} (${matchedEntry.pasal})`,
         status_verifikasi: "Terverifikasi Pustaka",
+        status_berlaku: matchedEntry.status_berlaku,
+        keterangan_status: matchedEntry.keterangan_status,
         kutipan_relevan: kutipanRaw || matchedEntry.teks_substansi,
         url_resmi: matchedEntry.url_resmi,
       });
@@ -227,7 +229,7 @@ export function validateCitationsAgainstCorpus(
         status_verifikasi: "Perlu Verifikasi Manual",
         kutipan_relevan:
           kutipanRaw ||
-          "Ketentuan ini berada di luar pustaka terverifikasi lokal dan perlu dikonfirmasi melalui JDIH.",
+          "Sumber pasal spesifik belum ditemukan di pustaka terverifikasi — gunakan Verifikasi Live JDIH atau periksa manual di peraturan.bpk.go.id.",
       });
     }
   }

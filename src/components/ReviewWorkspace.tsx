@@ -990,7 +990,7 @@ export function ReviewWorkspace({
                         msg.role === "user" ? "text-zinc-300" : "text-[#71717A]"
                       }`}
                     >
-                      {msg.role === "user" ? "Anda" : "Lexara"}
+                      {msg.role === "user" ? "Anda" : "LexaNusa"}
                     </p>
                     <div className="whitespace-pre-wrap break-words">
                       {msg.content}

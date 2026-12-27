@@ -61,6 +61,8 @@ function chunkPlainText(
       pasal: `Bagian ${idx + 1}`,
       judul: `${title} — Bagian ${idx + 1}`,
       kategori: category,
+      status_berlaku: "Berlaku",
+      keterangan_status: "Referensi pustaka unggahan pengguna",
       teks_substansi: chunk,
       url_resmi: "",
       kata_kunci: keywords,
@@ -208,6 +210,8 @@ Kembalikan HANYA JSON valid:
           pasal: c.pasal?.trim() || `Bagian ${idx + 1}`,
           judul: c.judul?.trim() || `${title} — Bagian ${idx + 1}`,
           kategori: category,
+          status_berlaku: "Berlaku",
+          keterangan_status: "Referensi pustaka unggahan pengguna",
           teks_substansi: c.teks_substansi!.trim(),
           url_resmi: "",
           kata_kunci: Array.isArray(c.kata_kunci)

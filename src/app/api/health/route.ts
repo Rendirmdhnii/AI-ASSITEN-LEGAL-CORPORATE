@@ -5,7 +5,7 @@ export async function GET() {
   const hasApiKey = Boolean(process.env.GEMINI_API_KEY?.trim());
   return NextResponse.json({
     status: "ok",
-    service: "Lexara — Asisten Legal Korporat",
+    service: "LexaNusa — Asisten Kerja Hukum Indonesia",
     hasApiKey,
     model: getGeminiModel(),
     timestamp: new Date().toISOString(),

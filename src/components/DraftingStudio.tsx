@@ -35,6 +35,9 @@ interface DraftingStudioProps {
   institution: InstitutionType;
   playbookRules: PlaybookRule[];
   customCorpus: StatuteCorpusEntry[];
+  preselectedDocId?: string | null;
+  onClearPreselected?: () => void;
+  onGoToCompleteness?: () => void;
   onDraftGenerated: (documentName: string, category: string) => void;
   onDraftRevised: (documentName: string, instruction: string) => void;
   onExportLogged: (format: "DOCX" | "PDF", title: string) => void;
@@ -312,6 +315,9 @@ export function DraftingStudio({
   institution,
   playbookRules,
   customCorpus,
+  preselectedDocId,
+  onClearPreselected,
+  onGoToCompleteness,
   onDraftGenerated,
   onDraftRevised,
   onExportLogged,
@@ -355,6 +361,18 @@ export function DraftingStudio({
     setSelectedCategory("ALL");
   }, [institution, showAllInstitutions]);
 
+  useEffect(() => {
+    if (!preselectedDocId) return;
+    const found = DOCUMENT_CATALOG.find(
+      (d) => d.id === preselectedDocId && d.mode === "draft_and_check"
+    );
+    if (found) {
+      setStudioMode("structured");
+      handleSelectDocument(found);
+      onClearPreselected?.();
+    }
+  }, [preselectedDocId, onClearPreselected]);
+
   const categories = useMemo(
     () =>
       getCategoriesForInstitution(showAllInstitutions ? "all" : institution),
@@ -364,6 +382,7 @@ export function DraftingStudio({
   const filteredCatalog = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return DOCUMENT_CATALOG.filter((item) => {
+      if (item.mode !== "draft_and_check") return false;
       if (!showAllInstitutions && item.institution !== institution) {
         return false;
       }
@@ -378,6 +397,18 @@ export function DraftingStudio({
       );
     });
   }, [institution, showAllInstitutions, selectedCategory, searchQuery]);
+
+  const matchedAgencyOnlyDocs = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (q.length < 2) return [];
+    return DOCUMENT_CATALOG.filter(
+      (item) =>
+        item.mode === "manage_and_check_only" &&
+        (item.name.toLowerCase().includes(q) ||
+          item.shortDesc.toLowerCase().includes(q) ||
+          item.category.toLowerCase().includes(q))
+    );
+  }, [searchQuery]);
 
   const handleSelectDocument = (doc: CatalogDocumentItem) => {
     setSelectedDoc(doc);
@@ -962,6 +993,35 @@ export function DraftingStudio({
             </button>
           </div>
         </div>
+
+        {/* Agency-Issued Document Guardrail Notice */}
+        {matchedAgencyOnlyDocs.length > 0 && (
+          <div className="flex flex-col gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="text-xs text-[#92400E]">
+              <p className="font-semibold">
+                Dokumen Terbitan Instansi Tidak Dapat Dibuat oleh AI
+              </p>
+              <p className="mt-0.5 leading-relaxed">
+                Pencarian Anda cocok dengan berkas resmi terbitan instansi/notaris (
+                {matchedAgencyOnlyDocs
+                  .slice(0, 3)
+                  .map((d) => d.name)
+                  .join(", ")}
+                ). Berkas resmi dikelola dan diperiksa melalui menu Kelengkapan
+                Berkas.
+              </p>
+            </div>
+            {onGoToCompleteness && (
+              <button
+                type="button"
+                onClick={onGoToCompleteness}
+                className="shrink-0 rounded-lg border border-[#FDE68A] bg-white px-3 py-1.5 text-xs font-medium text-[#92400E] hover:bg-[#FEF3C7]"
+              >
+                Buka Kelengkapan Berkas
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Document Cards Grid */}
         {filteredCatalog.length === 0 ? (

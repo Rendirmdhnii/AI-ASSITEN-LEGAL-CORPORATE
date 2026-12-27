@@ -22,6 +22,8 @@ export type InstitutionType =
   | "audit"
   | "pemerintahan";
 
+export type DocumentHandlingMode = "manage_and_check_only" | "draft_and_check";
+
 export type DocumentFormSchemaType =
   | "contract"
   | "corporate_governance"
@@ -36,8 +38,41 @@ export interface CatalogDocumentItem {
   category: string;
   name: string;
   shortDesc: string;
+  mode: DocumentHandlingMode;
   formSchemaType: DocumentFormSchemaType;
   structureGuide: string;
+}
+
+export type CompletenessDocStatus = "Lengkap" | "Belum Ada" | "Perlu Pembaruan";
+
+export interface CaseBundlePreset {
+  id: string;
+  institution: InstitutionType;
+  title: string;
+  description: string;
+  requiredDocIds: string[];
+}
+
+export interface CompletenessItemState {
+  docId: string;
+  name: string;
+  category: string;
+  mode: DocumentHandlingMode;
+  status: CompletenessDocStatus;
+  note: string;
+}
+
+export interface CompletenessAnalysisResult {
+  ringkasan_kesiapan: string;
+  skor_kesiapan: number;
+  risiko_kekurangan: {
+    dokumen: string;
+    tingkat_risiko: RiskLevel;
+    dampak: string;
+    tindakan_disarankan: string;
+  }[];
+  langkah_berikutnya: string[];
+  daftar_sitasi: VerifiedCitation[];
 }
 
 export type LegalDivision =
@@ -55,10 +90,17 @@ export type CitationVerificationStatus =
   | "Terverifikasi Pustaka"
   | "Perlu Verifikasi Manual";
 
+export type StatuteValidityStatus =
+  | "Berlaku"
+  | "Berlaku Sebagian / Diubah"
+  | "Dicabut / Digantikan";
+
 export interface VerifiedCitation {
   source_id: string | null;
   regulasi: string;
   status_verifikasi: CitationVerificationStatus;
+  status_berlaku?: StatuteValidityStatus;
+  keterangan_status?: string;
   kutipan_relevan: string;
   url_resmi?: string;
 }
@@ -69,6 +111,8 @@ export interface StatuteCorpusEntry {
   pasal: string;
   judul: string;
   kategori: string;
+  status_berlaku: StatuteValidityStatus;
+  keterangan_status: string;
   teks_substansi: string;
   url_resmi: string;
   kata_kunci: string[];
@@ -155,6 +199,118 @@ export interface RedlineDecision {
   note?: string;
 }
 
+// Contract Comparator (V1 vs V2)
+export interface ContractDiffItem {
+  id: string;
+  pasal: string;
+  tipe_perubahan: "Diubah" | "Ditambah" | "Dihapus";
+  teks_v1: string;
+  teks_v2: string;
+  tingkat_risiko: RiskLevel;
+  dampak_hukum: string;
+  dasar_hukum: string;
+  rekomendasi_tindakan: "Terima" | "Tolak" | "Negosiasi Ulang";
+  usulan_klausul_balik?: string;
+  sitasi?: VerifiedCitation[];
+}
+
+export interface ContractCompareResult {
+  ringkasan_perubahan: string;
+  pergeseran_risiko: "Lebih Aman" | "Netral" | "Lebih Berisiko bagi Kita";
+  perubahan_antarversi: ContractDiffItem[];
+  daftar_sitasi: VerifiedCitation[];
+}
+
+// Legal Audit Studio
+export type ActionPlanStatus = "Belum Dimulai" | "Proses" | "Selesai";
+
+export interface AuditFindingItem {
+  id: string;
+  objek_pemeriksaan: string;
+  judul_temuan: string;
+  tingkat_risiko: RiskLevel;
+  kondisi: string;
+  kriteria_hukum: string;
+  dampak: string;
+  sitasi?: VerifiedCitation[];
+}
+
+export interface AuditActionPlanRow {
+  id: string;
+  temuan: string;
+  langkah_perbaikan: string;
+  penanggung_jawab: string;
+  target_tenggat: string;
+  status: ActionPlanStatus;
+}
+
+export interface LegalAuditResult {
+  nama_entitas: string;
+  periode_audit: string;
+  ringkasan_eksekutif: string;
+  skor_kepatuhan: number;
+  daftar_temuan: AuditFindingItem[];
+  rencana_tindak_lanjut: AuditActionPlanRow[];
+  draf_management_letter: string;
+  daftar_sitasi: VerifiedCitation[];
+}
+
+export interface LegalAuditSession {
+  id: string;
+  createdAt: string;
+  audit: LegalAuditResult;
+}
+
+// LBH Mode
+export interface LbhIntakeInput {
+  siapaMengalami: string;
+  ceritaKejadian: string;
+  pihakBermasalah: string;
+  buktiDimiliki: string;
+  harapanBantuan: string;
+}
+
+export interface LbhIntakeResult {
+  judul_kasus: string;
+  klasifikasi_perkara: string;
+  ringkasan_kronologi: {
+    urutan: string;
+    waktu: string;
+    peristiwa: string;
+  }[];
+  hak_hukum_warga: string[];
+  penjelasan_sederhana: string;
+  checklist_berkas_lbh: {
+    dokumen: string;
+    wajib: boolean;
+    catatan: string;
+  }[];
+  langkah_awal_pendampingan: {
+    jalur_non_litigasi: string[];
+    jalur_litigasi: string[];
+  };
+  daftar_sitasi: VerifiedCitation[];
+}
+
+// Deadline Calendar
+export type DeadlineCategory =
+  | "Perizinan & OSS"
+  | "Masa Kontrak"
+  | "Batas Upaya Hukum"
+  | "Kepatuhan Regulasi";
+
+export interface LegalDeadlineItem {
+  id: string;
+  title: string;
+  category: DeadlineCategory;
+  institution: InstitutionType;
+  dueDate: string; // YYYY-MM-DD
+  reminderDaysBefore: number;
+  notes: string;
+  completed: boolean;
+  createdAt: string;
+}
+
 export interface PlaybookRule {
   id: string;
   title: string;
@@ -168,11 +324,16 @@ export interface PlaybookRule {
 
 export type AuditActionType =
   | "DOCUMENT_ANALYZED"
+  | "DOCUMENT_COMPARED"
+  | "COMPLETENESS_CHECKED"
   | "REDLINE_APPROVED"
   | "REDLINE_REJECTED"
   | "REDLINE_EDITED"
   | "CONTRACT_DRAFTED"
   | "MEMO_GENERATED"
+  | "LEGAL_AUDIT_GENERATED"
+  | "LBH_CASE_PROCESSED"
+  | "DEADLINE_UPDATED"
   | "CITATION_VERIFIED"
   | "PLAYBOOK_UPDATED"
   | "CORPUS_UPDATED"
@@ -295,8 +456,10 @@ export interface LegalMemoSession {
 }
 
 export type ActiveNavView =
+  | "completeness"
   | "review"
-  | "memo"
   | "drafting"
-  | "playbook"
-  | "history";
+  | "memo_audit"
+  | "lbh"
+  | "calendar"
+  | "library_history";

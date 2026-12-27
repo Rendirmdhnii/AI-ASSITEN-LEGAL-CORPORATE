@@ -128,6 +128,8 @@ export function PlaybookManager({
       pasal: sopPasal.trim() || "Ketentuan Internal",
       judul: sopJudul.trim(),
       kategori: "SOP / Regulasi Internal",
+      status_berlaku: "Berlaku",
+      keterangan_status: "Berlaku sebagai pedoman internal perusahaan/instansi",
       teks_substansi: sopSubstansi.trim(),
       url_resmi: "",
       kata_kunci: [
@@ -558,6 +560,9 @@ export function PlaybookManager({
                         {entry.source_id}
                       </span>
                       <span className="rounded bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-medium text-[#065F46]">
+                        {entry.status_berlaku}
+                      </span>
+                      <span className="rounded bg-[#F4F4F5] px-2 py-0.5 text-[11px] font-medium text-[#52525B]">
                         {entry.kategori}
                       </span>
                       {entry.isCustom && (
@@ -569,6 +574,9 @@ export function PlaybookManager({
                     <h3 className="text-sm font-semibold text-[#18181B]">
                       {entry.regulasi} — {entry.pasal}: {entry.judul}
                     </h3>
+                    <p className="text-[11px] text-[#71717A]">
+                      {entry.keterangan_status}
+                    </p>
                     <p className="font-legal-serif text-sm leading-relaxed text-[#52525B]">
                       {entry.teks_substansi}
                     </p>

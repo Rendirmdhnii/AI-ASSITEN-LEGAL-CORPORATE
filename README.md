@@ -1,6 +1,6 @@
-# Lexara — Asisten Legal Korporat
+# LexaNusa — Asisten Kerja Hukum Indonesia
 
-Aplikasi web LegalTech korporasi berbasis Next.js 15 (App Router) dan Google Gemini API untuk peninjauan kontrak otomatis, perbandingan revisi (*redlining* dengan kendali manusia), pemeriksaan kepatuhan terhadap hukum positif Indonesia & Standar Perusahaan, penyusunan draf kontrak, serta tanya jawab isi dokumen.
+Asisten kerja hukum berbasis AI, dari berkas masuk sampai laporan selesai — mencakup 5 sektor instansi hukum Indonesia (Perusahaan, Kantor Hukum, LBH, Audit Hukum, dan Lembaga Pemerintahan) dengan arsitektur Next.js 15 (App Router) + Google Gemini API (`gemini-3.5-flash-lite`).
 
 ## Fitur Utama
 

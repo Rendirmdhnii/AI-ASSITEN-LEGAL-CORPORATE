@@ -6,19 +6,28 @@ import {
   BookOpen,
   Briefcase,
   Building2,
-  Clock,
-  FileText,
+  Calendar,
+  ClipboardCheck,
+  FileSearch,
+  HeartHandshake,
   Menu,
   PenLine,
   Scale,
   X,
 } from "lucide-react";
 import { CitationInspectorDrawer } from "@/components/CitationInspectorDrawer";
+import { CompletenessWorkspace } from "@/components/CompletenessWorkspace";
+import { ContractComparator } from "@/components/ContractComparator";
+import { DeadlineCalendar } from "@/components/DeadlineCalendar";
 import { DraftingStudio } from "@/components/DraftingStudio";
 import { HistoryAuditView } from "@/components/HistoryAuditView";
+import { LbhIntakeStudio } from "@/components/LbhIntakeStudio";
+import { LegalAuditStudio } from "@/components/LegalAuditStudio";
 import { LegalMemoStudio } from "@/components/LegalMemoStudio";
+import { PiiAnonymizerBar } from "@/components/PiiAnonymizerBar";
 import { PlaybookManager } from "@/components/PlaybookManager";
 import { ReviewWorkspace } from "@/components/ReviewWorkspace";
+import { anonymizeIndonesianPii } from "@/lib/anonymizer";
 import {
   INSTITUTION_PROFILES,
   getInstitutionProfile,
@@ -32,8 +41,9 @@ import {
   DEFAULT_PLAYBOOK_RULES,
   type SampleContract,
 } from "@/lib/sample-contracts";
-import { LegalStorageService } from "@/lib/storage";
+import { LegalStorageService, getDefaultDeadlines } from "@/lib/storage";
 import type {
+  ActionPlanStatus,
   ActiveNavView,
   ActiveWorkspaceSession,
   AuditActionType,
@@ -41,6 +51,8 @@ import type {
   ChatMessage,
   ContractAnalysisResult,
   InstitutionType,
+  LegalAuditSession,
+  LegalDeadlineItem,
   LegalDivision,
   LegalMemoSession,
   LitigationSubMode,
@@ -50,31 +62,58 @@ import type {
   VerifiedCitation,
 } from "@/types/legal";
 
-const NAV_ITEMS: {
+const WORKFLOW_NAV: {
   id: ActiveNavView;
   label: string;
   icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
 }[] = [
-  { id: "review", label: "Periksa Berkas", icon: FileText },
-  { id: "drafting", label: "Studio Berkas", icon: PenLine },
-  { id: "memo", label: "Legal Memo & Mitigasi", icon: Briefcase },
-  { id: "playbook", label: "Pustaka & Standar", icon: BookOpen },
-  { id: "history", label: "Riwayat & Audit", icon: Clock },
+  { id: "completeness", label: "Kelengkapan Berkas", icon: ClipboardCheck },
+  { id: "review", label: "Periksa & Bandingkan", icon: FileSearch },
+  { id: "drafting", label: "Studio Draf", icon: PenLine },
+  { id: "memo_audit", label: "Memo & Audit", icon: Briefcase },
+  { id: "lbh", label: "Mode LBH", icon: HeartHandshake },
+  { id: "calendar", label: "Kalender Tenggat", icon: Calendar },
 ];
+
+const REFERENCE_NAV: {
+  id: ActiveNavView;
+  label: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+}[] = [{ id: "library_history", label: "Pustaka & Riwayat", icon: BookOpen }];
 
 function createId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-export function LexaraApp() {
+export function LexaNusaApp() {
   const [activeView, setActiveView] = useState<ActiveNavView>("review");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  // Sub-tabs for combined workspaces
+  const [reviewSubMode, setReviewSubMode] = useState<"single" | "compare">(
+    "single"
+  );
+  const [memoAuditTab, setMemoAuditTab] = useState<"memo" | "audit">("memo");
+  const [libraryHistoryTab, setLibraryHistoryTab] = useState<
+    "library" | "history"
+  >("library");
+
+  // Institution & Division Context
   const [institution, setInstitution] = useState<InstitutionType>("perusahaan");
   const [division, setDivision] = useState<LegalDivision>("Legal Corporate");
   const [litigationSubMode, setLitigationSubMode] =
     useState<LitigationSubMode>("Perdata");
 
+  // PII Anonymizer state for Single Document Review
+  const [reviewPiiEnabled, setReviewPiiEnabled] = useState(true);
+  const [reviewCustomPii, setReviewCustomPii] = useState("");
+
+  // Deep-link preselected doc from Completeness -> Studio Draf
+  const [preselectedDraftDocId, setPreselectedDraftDocId] = useState<
+    string | null
+  >(null);
+
+  // Persisted Data
   const [playbookRules, setPlaybookRules] = useState<PlaybookRule[]>(
     DEFAULT_PLAYBOOK_RULES
   );
@@ -83,6 +122,11 @@ export function LexaraApp() {
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [memoSessions, setMemoSessions] = useState<LegalMemoSession[]>([]);
   const [activeMemoId, setActiveMemoId] = useState<string | null>(null);
+  const [auditSessions, setAuditSessions] = useState<LegalAuditSession[]>([]);
+  const [activeAuditId, setActiveAuditId] = useState<string | null>(null);
+  const [deadlines, setDeadlines] = useState<LegalDeadlineItem[]>(
+    getDefaultDeadlines()
+  );
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
 
   const [inspectedCitation, setInspectedCitation] =
@@ -92,7 +136,6 @@ export function LexaraApp() {
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [isSendingChat, setIsSendingChat] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
-
   const [hasApiKey, setHasApiKey] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -101,6 +144,8 @@ export function LexaraApp() {
     const savedCorpus = LegalStorageService.getCustomCorpus();
     const savedSessions = LegalStorageService.getWorkspaceSessions();
     const savedMemos = LegalStorageService.getMemoSessions();
+    const savedAudits = LegalStorageService.getLegalAuditSessions();
+    const savedDeadlines = LegalStorageService.getDeadlines();
     const savedLogs = LegalStorageService.getAuditLogs();
     const savedActiveId = LegalStorageService.getActiveSessionId();
     const savedActiveMemoId = LegalStorageService.getActiveMemoId();
@@ -111,6 +156,8 @@ export function LexaraApp() {
     setCustomCorpus(savedCorpus);
     setSessions(savedSessions);
     setMemoSessions(savedMemos);
+    setAuditSessions(savedAudits);
+    setDeadlines(savedDeadlines);
     setAuditLogs(savedLogs);
 
     if (
@@ -126,6 +173,9 @@ export function LexaraApp() {
       setActiveMemoId(savedActiveMemoId);
     } else if (savedMemos.length > 0) {
       setActiveMemoId(savedMemos[0].id);
+    }
+    if (savedAudits.length > 0) {
+      setActiveAuditId(savedAudits[0].id);
     }
 
     fetch("/api/health")
@@ -148,6 +198,11 @@ export function LexaraApp() {
   const activeMemo = useMemo(
     () => memoSessions.find((m) => m.id === activeMemoId) ?? null,
     [memoSessions, activeMemoId]
+  );
+
+  const activeAudit = useMemo(
+    () => auditSessions.find((a) => a.id === activeAuditId) ?? null,
+    [auditSessions, activeAuditId]
   );
 
   const appendAuditLog = useCallback(
@@ -216,20 +271,43 @@ export function LexaraApp() {
     setAnalyzeError(null);
     setIsAnalyzing(true);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("institution", institution);
-      formData.append("division", division);
-      if (division === "Legal Litigasi") {
-        formData.append("litigationSubMode", litigationSubMode);
-      }
-      formData.append("playbookRules", JSON.stringify(playbookRules));
-      formData.append("customCorpus", JSON.stringify(customCorpus));
+      const isTxt = file.name.toLowerCase().endsWith(".txt");
+      let res: Response;
 
-      const res = await fetch("/api/analyze", {
-        method: "POST",
-        body: formData,
-      });
+      if (isTxt && reviewPiiEnabled) {
+        const raw = await file.text();
+        const terms = reviewCustomPii
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const masked = anonymizeIndonesianPii(raw, terms).maskedText;
+        res = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            documentName: file.name,
+            textContent: masked,
+            institution,
+            division,
+            litigationSubMode:
+              division === "Legal Litigasi" ? litigationSubMode : undefined,
+            playbookRules,
+            customCorpus,
+          }),
+        });
+      } else {
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("institution", institution);
+        formData.append("division", division);
+        if (division === "Legal Litigasi") {
+          formData.append("litigationSubMode", litigationSubMode);
+        }
+        formData.append("playbookRules", JSON.stringify(playbookRules));
+        formData.append("customCorpus", JSON.stringify(customCorpus));
+        res = await fetch("/api/analyze", { method: "POST", body: formData });
+      }
+
       const data = await res.json();
       if (!res.ok) {
         setAnalyzeError(
@@ -262,12 +340,20 @@ export function LexaraApp() {
     setAnalyzeError(null);
     setIsAnalyzing(true);
     try {
+      const terms = reviewCustomPii
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const safeContent = reviewPiiEnabled
+        ? anonymizeIndonesianPii(sample.content, terms).maskedText
+        : sample.content;
+
       const res = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           documentName: sample.fileName,
-          textContent: sample.content,
+          textContent: safeContent,
           institution,
           division,
           litigationSubMode:
@@ -288,7 +374,7 @@ export function LexaraApp() {
         sample.fileName,
         "sample",
         data.analysis,
-        sample.content,
+        safeContent,
         data.analyzedAt || new Date().toISOString(),
         institution,
         division,
@@ -361,6 +447,14 @@ export function LexaraApp() {
     setChatError(null);
     setIsSendingChat(true);
 
+    const terms = reviewCustomPii
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const safeQuestion = reviewPiiEnabled
+      ? anonymizeIndonesianPii(question, terms).maskedText
+      : question;
+
     const userMsg: ChatMessage = {
       id: createId("MSG"),
       role: "user",
@@ -390,7 +484,7 @@ export function LexaraApp() {
           playbookRules,
           customCorpus,
           history,
-          question,
+          question: safeQuestion,
         }),
       });
       const data = await res.json();
@@ -448,6 +542,7 @@ export function LexaraApp() {
     );
   };
 
+  // Memo & Legal Audit Handlers
   const handleMemoCreated = (session: LegalMemoSession) => {
     setMemoSessions((prev) => {
       const next = [session, ...prev].slice(0, 15);
@@ -463,20 +558,110 @@ export function LexaraApp() {
     );
   };
 
+  const handleAuditCreated = (session: LegalAuditSession) => {
+    setAuditSessions((prev) => {
+      const next = [session, ...prev].slice(0, 10);
+      LegalStorageService.saveLegalAuditSessions(next);
+      return next;
+    });
+    setActiveAuditId(session.id);
+    appendAuditLog(
+      "LEGAL_AUDIT_GENERATED",
+      session.audit.nama_entitas,
+      `LHA selesai — Skor kepatuhan ${session.audit.skor_kepatuhan}/100, ${session.audit.daftar_temuan.length} temuan.`
+    );
+  };
+
+  const handleUpdateAuditActionStatus = (
+    auditId: string,
+    actionId: string,
+    status: ActionPlanStatus
+  ) => {
+    setAuditSessions((prev) => {
+      const next = prev.map((session) =>
+        session.id !== auditId
+          ? session
+          : {
+              ...session,
+              audit: {
+                ...session.audit,
+                rencana_tindak_lanjut: session.audit.rencana_tindak_lanjut.map(
+                  (row) => (row.id === actionId ? { ...row, status } : row)
+                ),
+              },
+            }
+      );
+      LegalStorageService.saveLegalAuditSessions(next);
+      return next;
+    });
+  };
+
+  // Deadline Calendar Handlers
+  const handleAddDeadline = (
+    item: Omit<LegalDeadlineItem, "id" | "createdAt">
+  ) => {
+    const created: LegalDeadlineItem = {
+      ...item,
+      id: createId("DL"),
+      createdAt: new Date().toISOString(),
+    };
+    setDeadlines((prev) => {
+      const next = [created, ...prev];
+      LegalStorageService.saveDeadlines(next);
+      return next;
+    });
+    appendAuditLog(
+      "DEADLINE_UPDATED",
+      created.title,
+      `Tenggat baru ditambahkan (${created.dueDate}).`
+    );
+  };
+
+  const handlePushDeadlinesFromAudit = (
+    items: Omit<LegalDeadlineItem, "id" | "createdAt">[]
+  ) => {
+    const created = items.map((item) => ({
+      ...item,
+      id: createId("DL"),
+      createdAt: new Date().toISOString(),
+    }));
+    setDeadlines((prev) => {
+      const next = [...created, ...prev];
+      LegalStorageService.saveDeadlines(next);
+      return next;
+    });
+    appendAuditLog(
+      "DEADLINE_UPDATED",
+      "Kalender Tenggat",
+      `${created.length} tenggat Action Plan Audit dikirim ke Kalender.`
+    );
+  };
+
+  const handleToggleDeadline = (id: string) => {
+    setDeadlines((prev) => {
+      const next = prev.map((d) =>
+        d.id === id ? { ...d, completed: !d.completed } : d
+      );
+      LegalStorageService.saveDeadlines(next);
+      return next;
+    });
+  };
+
+  const handleDeleteDeadline = (id: string) => {
+    setDeadlines((prev) => {
+      const next = prev.filter((d) => d.id !== id);
+      LegalStorageService.saveDeadlines(next);
+      return next;
+    });
+  };
+
+  // Playbook & Corpus Handlers
   const handleToggleRule = (ruleId: string) => {
     setPlaybookRules((prev) => {
       const next = prev.map((r) =>
         r.id === ruleId ? { ...r, enabled: !r.enabled } : r
       );
       LegalStorageService.savePlaybookRules(next);
-      const target = next.find((r) => r.id === ruleId);
-      if (target) {
-        appendAuditLog(
-          "PLAYBOOK_UPDATED",
-          "Standar Legal",
-          `"${target.title}" ${target.enabled ? "diaktifkan" : "dinonaktifkan"}.`
-        );
-      }
       return next;
     });
   };
@@ -492,25 +677,13 @@ export function LexaraApp() {
       LegalStorageService.savePlaybookRules(next);
       return next;
     });
-    appendAuditLog(
-      "PLAYBOOK_UPDATED",
-      "Standar Legal",
-      `Menambahkan aturan "${created.title}".`
-    );
+    appendAuditLog("PLAYBOOK_UPDATED", "Standar Legal", `Menambah "${created.title}".`);
   };
 
   const handleDeleteRule = (ruleId: string) => {
     setPlaybookRules((prev) => {
-      const target = prev.find((r) => r.id === ruleId);
       const next = prev.filter((r) => r.id !== ruleId);
       LegalStorageService.savePlaybookRules(next);
-      if (target) {
-        appendAuditLog(
-          "PLAYBOOK_UPDATED",
-          "Standar Legal",
-          `Menghapus aturan "${target.title}".`
-        );
-      }
       return next;
     });
   };
@@ -518,11 +691,6 @@ export function LexaraApp() {
   const handleResetPlaybook = () => {
     setPlaybookRules(DEFAULT_PLAYBOOK_RULES);
     LegalStorageService.savePlaybookRules(DEFAULT_PLAYBOOK_RULES);
-    appendAuditLog(
-      "PLAYBOOK_UPDATED",
-      "Standar Legal",
-      "Standar perusahaan dikembalikan ke pengaturan awal."
-    );
   };
 
   const handleAddCustomCorpus = (entry: StatuteCorpusEntry) => {
@@ -531,11 +699,7 @@ export function LexaraApp() {
       LegalStorageService.saveCustomCorpus(next);
       return next;
     });
-    appendAuditLog(
-      "CORPUS_UPDATED",
-      entry.regulasi,
-      `Menambahkan rujukan internal ${entry.source_id} (${entry.judul}).`
-    );
+    appendAuditLog("CORPUS_UPDATED", entry.regulasi, `Menambah ${entry.source_id}.`);
   };
 
   const handleAddBulkCustomCorpus = (entries: StatuteCorpusEntry[]) => {
@@ -547,36 +711,16 @@ export function LexaraApp() {
     appendAuditLog(
       "CORPUS_UPDATED",
       entries[0]?.regulasi || "Pustaka Referensi",
-      `Mengindeks ${entries.length} bagian dari berkas unggahan ke Pustaka RAG.`
+      `Mengindeks ${entries.length} bagian ke Pustaka RAG.`
     );
   };
 
   const handleDeleteCustomCorpus = (sourceId: string) => {
     setCustomCorpus((prev) => {
-      const target = prev.find((e) => e.source_id === sourceId);
       const next = prev.filter((e) => e.source_id !== sourceId);
       LegalStorageService.saveCustomCorpus(next);
-      if (target) {
-        appendAuditLog(
-          "CORPUS_UPDATED",
-          target.regulasi,
-          `Menghapus rujukan internal ${target.source_id}.`
-        );
-      }
       return next;
     });
-  };
-
-  const handleReopenSession = (sessionId: string) => {
-    setActiveSessionId(sessionId);
-    LegalStorageService.setActiveSessionId(sessionId);
-    setActiveView("review");
-  };
-
-  const handleReopenMemo = (memoId: string) => {
-    setActiveMemoId(memoId);
-    LegalStorageService.setActiveMemoId(memoId);
-    setActiveView("memo");
   };
 
   const handleClearHistory = () => {
@@ -585,8 +729,12 @@ export function LexaraApp() {
     setActiveSessionId(null);
     setMemoSessions([]);
     setActiveMemoId(null);
+    setAuditSessions([]);
+    setActiveAuditId(null);
     setAuditLogs([]);
   };
+
+  const allNavItems = [...WORKFLOW_NAV, ...REFERENCE_NAV];
 
   const renderSidebar = (isMobile = false) => (
     <div className="flex h-full flex-col bg-white">
@@ -597,9 +745,11 @@ export function LexaraApp() {
           </div>
           <div>
             <p className="text-sm font-semibold tracking-tight text-[#18181B]">
-              Lexara
+              LexaNusa
             </p>
-            <p className="text-[11px] text-[#71717A]">Ruang Kerja Hukum RI</p>
+            <p className="text-[11px] text-[#71717A]">
+              Alur Kerja Hukum Indonesia
+            </p>
           </div>
         </div>
         {isMobile && (
@@ -614,7 +764,7 @@ export function LexaraApp() {
         )}
       </div>
 
-      {/* Compact Profil Instansi Switcher */}
+      {/* Profil Instansi Switcher */}
       <div className="border-b border-[#E5E5E3] px-3 py-3">
         <label
           htmlFor={isMobile ? "inst-select-mobile" : "inst-select-desktop"}
@@ -639,35 +789,73 @@ export function LexaraApp() {
         </select>
       </div>
 
-      <nav className="flex-1 space-y-1 p-3">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active = activeView === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                setActiveView(item.id);
-                if (isMobile) setMobileMenuOpen(false);
-              }}
-              className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition ${
-                active
-                  ? "bg-[#111827] text-white"
-                  : "text-[#52525B] hover:bg-[#F8F8F7] hover:text-[#18181B]"
-              }`}
-            >
-              <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
+      {/* 2 Clean Sidebar Groups */}
+      <nav className="flex-1 space-y-5 overflow-y-auto p-3">
+        <div>
+          <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-wider text-[#71717A]">
+            Alur Kerja
+          </p>
+          <div className="space-y-0.5">
+            {WORKFLOW_NAV.map((item) => {
+              const Icon = item.icon;
+              const active = activeView === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveView(item.id);
+                    if (isMobile) setMobileMenuOpen(false);
+                  }}
+                  className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium transition ${
+                    active
+                      ? "bg-[#111827] text-white"
+                      : "text-[#52525B] hover:bg-[#F8F8F7] hover:text-[#18181B]"
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div>
+          <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-wider text-[#71717A]">
+            Referensi &amp; Log
+          </p>
+          <div className="space-y-0.5">
+            {REFERENCE_NAV.map((item) => {
+              const Icon = item.icon;
+              const active = activeView === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveView(item.id);
+                    if (isMobile) setMobileMenuOpen(false);
+                  }}
+                  className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium transition ${
+                    active
+                      ? "bg-[#111827] text-white"
+                      : "text-[#52525B] hover:bg-[#F8F8F7] hover:text-[#18181B]"
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </nav>
 
       <div className="border-t border-[#E5E5E3] px-5 py-3.5 text-[11px] text-[#71717A]">
-        <p className="font-medium text-[#52525B]">5 Sektor Hukum RI</p>
+        <p className="font-medium text-[#52525B]">Dari Berkas ke Laporan</p>
         <p className="mt-0.5 leading-relaxed">
-          Perusahaan, Law Firm, LBH, Audit Hukum &amp; Pemerintahan
+          UU 27/2022 &amp; PP 33/2026 PII Anonymizer Aktif
         </p>
       </div>
     </div>
@@ -675,19 +863,19 @@ export function LexaraApp() {
 
   return (
     <div className="flex min-h-screen bg-[#F8F8F7] text-[#18181B]">
-      {/* Desktop Slim Sidebar (232px) */}
-      <aside className="hidden w-[232px] shrink-0 border-r border-[#E5E5E3] bg-white lg:block">
+      {/* Desktop Slim Sidebar (236px) */}
+      <aside className="hidden w-[236px] shrink-0 border-r border-[#E5E5E3] bg-white lg:block">
         <div className="sticky top-0 h-screen">{renderSidebar(false)}</div>
       </aside>
 
-      {/* Mobile Slide-Over Drawer */}
+      {/* Mobile Drawer */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
             className="fixed inset-0 bg-[#18181B]/30"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative z-10 w-[232px] border-r border-[#E5E5E3] bg-white">
+          <aside className="relative z-10 w-[236px] border-r border-[#E5E5E3] bg-white">
             {renderSidebar(true)}
           </aside>
         </div>
@@ -705,7 +893,12 @@ export function LexaraApp() {
             >
               <Menu className="h-5 w-5" strokeWidth={1.75} />
             </button>
-            <span className="text-sm font-semibold text-[#18181B]">Lexara</span>
+            <div>
+              <p className="text-sm font-semibold text-[#18181B]">LexaNusa</p>
+              <p className="text-[10px] text-[#71717A]">
+                {allNavItems.find((n) => n.id === activeView)?.label}
+              </p>
+            </div>
           </div>
 
           <select
@@ -733,46 +926,129 @@ export function LexaraApp() {
               />
               <p>
                 <strong>Konfigurasi diperlukan:</strong> Tambahkan{" "}
-                <code className="font-mono">GEMINI_API_KEY</code> pada berkas{" "}
+                <code className="font-mono">GEMINI_API_KEY</code> pada{" "}
                 <code className="font-mono">.env.local</code> atau Environment
-                Variables Vercel agar pemeriksaan dan penyusunan dokumen dapat
-                dijalankan.
+                Variables Vercel agar seluruh fitur AI dapat berjalan.
               </p>
             </div>
           </div>
         )}
 
         <main className="flex-1 px-4 py-6 sm:px-8 sm:py-8">
-          {activeView === "review" && (
-            <ReviewWorkspace
+          {/* 1. KELENGKAPAN BERKAS */}
+          {activeView === "completeness" && (
+            <CompletenessWorkspace
               institution={institution}
-              activeSession={activeSession}
-              playbookRules={playbookRules}
-              division={division}
-              litigationSubMode={litigationSubMode}
-              onChangeDivision={setDivision}
-              onChangeLitigationSubMode={setLitigationSubMode}
-              isAnalyzing={isAnalyzing}
-              errorMessage={analyzeError}
-              isSendingChat={isSendingChat}
-              chatError={chatError}
-              onClearError={() => setAnalyzeError(null)}
-              onAnalyzeFile={handleAnalyzeFile}
-              onAnalyzeSample={handleAnalyzeSample}
-              onResetWorkspace={handleResetWorkspace}
-              onUpdateDecision={handleUpdateDecision}
+              customCorpus={customCorpus}
+              onDraftDocument={(docId) => {
+                setPreselectedDraftDocId(docId);
+                setActiveView("drafting");
+              }}
+              onGoToReview={() => {
+                setReviewSubMode("single");
+                setActiveView("review");
+              }}
               onInspectCitation={setInspectedCitation}
-              onSendChat={handleSendChat}
-              onExportPdf={handleExportPdf}
-              onExportDocx={handleExportDocx}
+              onCompletenessChecked={(matter, score) =>
+                appendAuditLog(
+                  "COMPLETENESS_CHECKED",
+                  matter,
+                  `Skor kesiapan berkas: ${score}/100.`
+                )
+              }
             />
           )}
 
+          {/* 2. PERIKSA & BANDINGKAN */}
+          {activeView === "review" && (
+            <div className="mx-auto max-w-5xl space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="inline-flex rounded-lg border border-[#E5E5E3] bg-white p-1">
+                  <button
+                    type="button"
+                    onClick={() => setReviewSubMode("single")}
+                    className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition ${
+                      reviewSubMode === "single"
+                        ? "bg-[#111827] text-white"
+                        : "text-[#52525B] hover:text-[#18181B]"
+                    }`}
+                  >
+                    Periksa Satu Berkas
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReviewSubMode("compare")}
+                    className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition ${
+                      reviewSubMode === "compare"
+                        ? "bg-[#111827] text-white"
+                        : "text-[#52525B] hover:text-[#18181B]"
+                    }`}
+                  >
+                    Bandingkan 2 Versi Kontrak
+                  </button>
+                </div>
+              </div>
+
+              {reviewSubMode === "single" ? (
+                <div className="space-y-4">
+                  {!activeSession && (
+                    <PiiAnonymizerBar
+                      enabled={reviewPiiEnabled}
+                      onToggle={setReviewPiiEnabled}
+                      customTermsRaw={reviewCustomPii}
+                      onChangeCustomTerms={setReviewCustomPii}
+                      sampleTextForPreview=""
+                    />
+                  )}
+                  <ReviewWorkspace
+                    institution={institution}
+                    activeSession={activeSession}
+                    playbookRules={playbookRules}
+                    division={division}
+                    litigationSubMode={litigationSubMode}
+                    onChangeDivision={setDivision}
+                    onChangeLitigationSubMode={setLitigationSubMode}
+                    isAnalyzing={isAnalyzing}
+                    errorMessage={analyzeError}
+                    isSendingChat={isSendingChat}
+                    chatError={chatError}
+                    onClearError={() => setAnalyzeError(null)}
+                    onAnalyzeFile={handleAnalyzeFile}
+                    onAnalyzeSample={handleAnalyzeSample}
+                    onResetWorkspace={handleResetWorkspace}
+                    onUpdateDecision={handleUpdateDecision}
+                    onInspectCitation={setInspectedCitation}
+                    onSendChat={handleSendChat}
+                    onExportPdf={handleExportPdf}
+                    onExportDocx={handleExportDocx}
+                  />
+                </div>
+              ) : (
+                <ContractComparator
+                  playbookRules={playbookRules}
+                  customCorpus={customCorpus}
+                  onInspectCitation={setInspectedCitation}
+                  onCompareCompleted={(shift, count) =>
+                    appendAuditLog(
+                      "DOCUMENT_COMPARED",
+                      "Perbandingan V1 vs V2",
+                      `${count} perubahan terdeteksi — Pergeseran risiko: ${shift}.`
+                    )
+                  }
+                />
+              )}
+            </div>
+          )}
+
+          {/* 3. STUDIO DRAF */}
           {activeView === "drafting" && (
             <DraftingStudio
               institution={institution}
               playbookRules={playbookRules}
               customCorpus={customCorpus}
+              preselectedDocId={preselectedDraftDocId}
+              onClearPreselected={() => setPreselectedDraftDocId(null)}
+              onGoToCompleteness={() => setActiveView("completeness")}
               onDraftGenerated={(docName, category) =>
                 appendAuditLog(
                   "CONTRACT_DRAFTED",
@@ -797,51 +1073,155 @@ export function LexaraApp() {
             />
           )}
 
-          {activeView === "memo" && (
-            <LegalMemoStudio
-              institution={institution}
-              activeMemo={activeMemo}
-              playbookRules={playbookRules}
+          {/* 4. MEMO & AUDIT */}
+          {activeView === "memo_audit" && (
+            <div className="mx-auto max-w-6xl space-y-5">
+              <div className="inline-flex rounded-lg border border-[#E5E5E3] bg-white p-1">
+                <button
+                  type="button"
+                  onClick={() => setMemoAuditTab("memo")}
+                  className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition ${
+                    memoAuditTab === "memo"
+                      ? "bg-[#111827] text-white"
+                      : "text-[#52525B] hover:text-[#18181B]"
+                  }`}
+                >
+                  Legal Memo &amp; 4 Perspektif
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMemoAuditTab("audit")}
+                  className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition ${
+                    memoAuditTab === "audit"
+                      ? "bg-[#111827] text-white"
+                      : "text-[#52525B] hover:text-[#18181B]"
+                  }`}
+                >
+                  Mode Audit Hukum (LHA)
+                </button>
+              </div>
+
+              {memoAuditTab === "memo" ? (
+                <LegalMemoStudio
+                  institution={institution}
+                  activeMemo={activeMemo}
+                  playbookRules={playbookRules}
+                  customCorpus={customCorpus}
+                  onMemoCreated={handleMemoCreated}
+                  onInspectCitation={setInspectedCitation}
+                  onExportLogged={(format, perihal) =>
+                    appendAuditLog(
+                      format === "DOCX" ? "DOCX_EXPORTED" : "REPORT_EXPORTED",
+                      perihal,
+                      `Legal Memorandum diunduh (.${format.toLowerCase()}).`
+                    )
+                  }
+                />
+              ) : (
+                <LegalAuditStudio
+                  activeAudit={activeAudit}
+                  customCorpus={customCorpus}
+                  onAuditCreated={handleAuditCreated}
+                  onUpdateActionStatus={handleUpdateAuditActionStatus}
+                  onPushDeadlinesToCalendar={handlePushDeadlinesFromAudit}
+                  onInspectCitation={setInspectedCitation}
+                />
+              )}
+            </div>
+          )}
+
+          {/* 5. MODE LBH */}
+          {activeView === "lbh" && (
+            <LbhIntakeStudio
               customCorpus={customCorpus}
-              onMemoCreated={handleMemoCreated}
               onInspectCitation={setInspectedCitation}
-              onExportLogged={(format, perihal) =>
+              onCaseProcessed={(title) =>
                 appendAuditLog(
-                  format === "DOCX" ? "DOCX_EXPORTED" : "REPORT_EXPORTED",
-                  perihal,
-                  `Legal Memorandum diunduh (.${format.toLowerCase()}).`
+                  "LBH_CASE_PROCESSED",
+                  title,
+                  "Ringkasan kronologi dan checklist berkas LBH disusun."
                 )
               }
             />
           )}
 
-          {activeView === "playbook" && (
-            <PlaybookManager
-              playbookRules={playbookRules}
-              customCorpus={customCorpus}
-              onToggleRule={handleToggleRule}
-              onAddRule={handleAddRule}
-              onDeleteRule={handleDeleteRule}
-              onResetDefaults={handleResetPlaybook}
-              onAddCustomCorpus={handleAddCustomCorpus}
-              onAddBulkCustomCorpus={handleAddBulkCustomCorpus}
-              onDeleteCustomCorpus={handleDeleteCustomCorpus}
-              onInspectCitation={setInspectedCitation}
+          {/* 6. KALENDER TENGGAT */}
+          {activeView === "calendar" && (
+            <DeadlineCalendar
+              institution={institution}
+              deadlines={deadlines}
+              onAddDeadline={handleAddDeadline}
+              onToggleComplete={handleToggleDeadline}
+              onDeleteDeadline={handleDeleteDeadline}
             />
           )}
 
-          {activeView === "history" && (
-            <HistoryAuditView
-              sessions={sessions}
-              memoSessions={memoSessions}
-              auditLogs={auditLogs}
-              onReopenSession={handleReopenSession}
-              onReopenMemo={handleReopenMemo}
-              onClearHistory={handleClearHistory}
-            />
+          {/* 7. PUSTAKA & RIWAYAT */}
+          {activeView === "library_history" && (
+            <div className="mx-auto max-w-5xl space-y-5">
+              <div className="inline-flex rounded-lg border border-[#E5E5E3] bg-white p-1">
+                <button
+                  type="button"
+                  onClick={() => setLibraryHistoryTab("library")}
+                  className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition ${
+                    libraryHistoryTab === "library"
+                      ? "bg-[#111827] text-white"
+                      : "text-[#52525B] hover:text-[#18181B]"
+                  }`}
+                >
+                  Pustaka UU &amp; Standar Perusahaan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLibraryHistoryTab("history")}
+                  className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition ${
+                    libraryHistoryTab === "history"
+                      ? "bg-[#111827] text-white"
+                      : "text-[#52525B] hover:text-[#18181B]"
+                  }`}
+                >
+                  Riwayat &amp; Log Audit ({auditLogs.length})
+                </button>
+              </div>
+
+              {libraryHistoryTab === "library" ? (
+                <PlaybookManager
+                  playbookRules={playbookRules}
+                  customCorpus={customCorpus}
+                  onToggleRule={handleToggleRule}
+                  onAddRule={handleAddRule}
+                  onDeleteRule={handleDeleteRule}
+                  onResetDefaults={handleResetPlaybook}
+                  onAddCustomCorpus={handleAddCustomCorpus}
+                  onAddBulkCustomCorpus={handleAddBulkCustomCorpus}
+                  onDeleteCustomCorpus={handleDeleteCustomCorpus}
+                  onInspectCitation={setInspectedCitation}
+                />
+              ) : (
+                <HistoryAuditView
+                  sessions={sessions}
+                  memoSessions={memoSessions}
+                  auditLogs={auditLogs}
+                  onReopenSession={(id) => {
+                    setActiveSessionId(id);
+                    LegalStorageService.setActiveSessionId(id);
+                    setReviewSubMode("single");
+                    setActiveView("review");
+                  }}
+                  onReopenMemo={(id) => {
+                    setActiveMemoId(id);
+                    LegalStorageService.setActiveMemoId(id);
+                    setMemoAuditTab("memo");
+                    setActiveView("memo_audit");
+                  }}
+                  onClearHistory={handleClearHistory}
+                />
+              )}
+            </div>
           )}
         </main>
 
+        {/* Compliance & Professional Boundary Footer */}
         <footer className="border-t border-[#E5E5E3] px-4 py-4 sm:px-8">
           <div className="mx-auto max-w-6xl text-[11px] leading-relaxed text-[#71717A]">
             {LEGAL_DISCLAIMER_ID}

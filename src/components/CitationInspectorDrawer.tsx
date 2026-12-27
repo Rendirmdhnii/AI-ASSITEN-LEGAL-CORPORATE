@@ -45,7 +45,9 @@ export function CitationPill({
       <BookOpen className="h-3 w-3 shrink-0" strokeWidth={1.75} />
       <span>{citation.regulasi}</span>
       <span className="text-[10px] opacity-80">
-        {isVerified ? "Terverifikasi" : "Verifikasi Manual"}
+        {isVerified
+          ? citation.status_berlaku || "Berlaku"
+          : "Verifikasi Manual"}
       </span>
     </button>
   );
@@ -182,6 +184,10 @@ export function CitationInspectorDrawer({
                   {corpusEntry.source_id}
                 </span>
               </div>
+              <p className="text-xs text-[#065F46]">
+                <strong>Status: {corpusEntry.status_berlaku}</strong> —{" "}
+                {corpusEntry.keterangan_status}
+              </p>
               <p className="font-legal-serif text-[15px] leading-[1.75] text-[#18181B]">
                 {corpusEntry.teks_substansi}
               </p>

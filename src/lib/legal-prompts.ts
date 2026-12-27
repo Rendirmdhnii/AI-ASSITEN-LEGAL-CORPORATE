@@ -12,7 +12,7 @@ import type {
 } from "@/types/legal";
 
 export const LEGAL_DISCLAIMER_ID =
-  "Catatan: Hasil peninjauan, memorandum hukum, dan draf kontrak ini disusun sebagai alat bantu awal berbasis pustaka regulasi terverifikasi dan wajib ditinjau ulang oleh tim legal korporasi atau advokat berlisensi sebelum keputusan atau penandatanganan final.";
+  "LexaNusa adalah alat bantu kerja hukum berbasis AI dengan tinjauan manusia (Human-in-the-Loop) sesuai batasan UU No. 18/2003 tentang Advokat, UU No. 16/2011 tentang Bantuan Hukum, serta standar pelindungan data UU No. 27/2022 & PP No. 33/2026.";
 
 export function formatPlaybookRulesForPrompt(rules: PlaybookRule[]): string {
   const active = rules.filter((r) => r.enabled);
@@ -47,7 +47,7 @@ export function getDivisionFocusPrompt(
 const ANTI_HALLUCINATION_RULES = `ATURAN ZERO-HALLUCINATION SITASI (WAJIB DIPATUHI):
 1. Gunakan HANYA [SOURCE_ID] yang benar-benar tercantum pada bagian PUSTAKA HUKUM TERVERIFIKASI di bawah ini saat mengisi field "source_id".
 2. DILARANG KERAS mengarang nomor pasal, nomor undang-undang, nomor peraturan pemerintah, atau nomor Putusan Mahkamah Agung yang tidak ada atau tidak pasti.
-3. Jika Anda perlu merujuk norma/asas di luar pustaka yang disuntikkan, isi "source_id": null dan "status_verifikasi": "Perlu Verifikasi Manual", dan sebutkan nama undang-undang/prinsipnya secara akurat tanpa mengarang nomor pasal.
+3. Jika Anda perlu merujuk norma/asas di luar pustaka yang disuntikkan, isi "source_id": null dan "status_verifikasi": "Perlu Verifikasi Manual", serta tuliskan pada kutipan_relevan: "Sumber pasal spesifik belum ditemukan di pustaka terverifikasi — gunakan Verifikasi Live JDIH atau periksa manual di peraturan.bpk.go.id". Jangan pernah mengarang nomor pasal.
 4. JANGAN gunakan emoji dekoratif atau bahasa pemasaran berlebihan. Gunakan Bahasa Indonesia hukum korporasi yang formal, objektif, tenang, dan tajam.`;
 
 export function getInstitutionRubricPrompt(
@@ -74,7 +74,7 @@ export function buildAnalyzeSystemPrompt(
   litigationSubMode?: LitigationSubMode,
   institution: InstitutionType = "perusahaan"
 ): string {
-  return `Anda adalah Principal Legal Counsel senior di Indonesia pada platform Lexara.
+  return `Anda adalah Principal Legal Counsel senior di Indonesia pada platform LexaNusa.
 
 ${getInstitutionRubricPrompt(institution)}
 ${getDivisionFocusPrompt(division, litigationSubMode)}
@@ -210,7 +210,7 @@ TUGAS PENYUSUNAN LEGAL MEMORANDUM:
 KELUARAN WAJIB (HANYA JSON VALID TANPA MARKDOWN FENCE):
 {
   "kepada": "Direksi & Manajemen Eksekutif",
-  "dari": "Divisi ${input.divisi} — Lexara Legal Counsel",
+  "dari": "Divisi ${input.divisi} — LexaNusa Legal Counsel",
   "tanggal": "string (tanggal hari ini format Indonesia)",
   "divisi": "${input.divisi}",
   "perihal": "${input.perihal}",
@@ -298,7 +298,7 @@ export function buildStudioDraftSystemPrompt(
   retrievedStatutes: StatuteCorpusEntry[],
   payload: StudioDraftPayload
 ): string {
-  return `Anda adalah Senior Indonesian Legal Drafter pada platform Lexara. Susun naskah dokumen hukum formal Indonesia yang otentik, presisi, siap digunakan, dan sesuai praktik terbaik instansi di Indonesia.
+  return `Anda adalah Senior Indonesian Legal Drafter pada platform LexaNusa. Susun naskah dokumen hukum formal Indonesia yang otentik, presisi, siap digunakan, dan sesuai praktik terbaik instansi di Indonesia.
 
 ${getInstitutionRubricPrompt(payload.institution)}
 
@@ -335,7 +335,7 @@ export function buildCustomDraftSystemPrompt(
   retrievedStatutes: StatuteCorpusEntry[],
   institution: InstitutionType = "perusahaan"
 ): string {
-  return `Anda adalah Senior Indonesian Legal Drafter pada platform Lexara. Tugas Anda adalah menyusun naskah dokumen hukum formal Indonesia yang lengkap, sahih, dan siap digunakan dari perintah bebas pengguna.
+  return `Anda adalah Senior Indonesian Legal Drafter pada platform LexaNusa. Tugas Anda adalah menyusun naskah dokumen hukum formal Indonesia yang lengkap, sahih, dan siap digunakan dari perintah bebas pengguna.
 
 ${getInstitutionRubricPrompt(institution)}
 
@@ -383,7 +383,7 @@ export function buildReviseDraftSystemPrompt(
   retrievedStatutes: StatuteCorpusEntry[],
   institution: InstitutionType = "perusahaan"
 ): string {
-  return `Anda adalah Senior Indonesian Legal Drafter pada platform Lexara. Tugas Anda adalah merevisi naskah dokumen hukum yang sudah ada sesuai instruksi revisi spesifik dari pengguna.
+  return `Anda adalah Senior Indonesian Legal Drafter pada platform LexaNusa. Tugas Anda adalah merevisi naskah dokumen hukum yang sudah ada sesuai instruksi revisi spesifik dari pengguna.
 
 ${getInstitutionRubricPrompt(institution)}
 
@@ -442,7 +442,7 @@ export function buildChatSystemPrompt(
       ? `${rawText.slice(0, 22000)}\n\n[...sebagian teks kontrak dipotong demi efisiensi konteks...]`
       : rawText;
 
-  return `Anda adalah konsultan hukum korporat Indonesia pada ruang kerja Lexara yang menjawab pertanyaan tim legal dan manajemen mengenai kontrak aktif.
+  return `Anda adalah konsultan hukum korporat Indonesia pada ruang kerja LexaNusa yang menjawab pertanyaan tim legal dan manajemen mengenai kontrak aktif.
 
 ATURAN JAWABAN:
 1. Jawab dalam Bahasa Indonesia korporasi yang tenang, jernih, terstruktur, dan langsung pada pokok persoalan.

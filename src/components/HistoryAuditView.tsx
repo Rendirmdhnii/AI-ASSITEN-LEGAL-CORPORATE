@@ -27,12 +27,17 @@ interface HistoryAuditViewProps {
 }
 
 const ACTION_LABELS: Record<AuditActionType, string> = {
-  DOCUMENT_ANALYZED: "Pemeriksaan Dokumen",
+  DOCUMENT_ANALYZED: "Pemeriksaan Berkas",
+  DOCUMENT_COMPARED: "Perbandingan V1 vs V2",
+  COMPLETENESS_CHECKED: "Cek Kelengkapan Berkas",
   REDLINE_APPROVED: "Revisi Disetujui",
   REDLINE_REJECTED: "Revisi Diabaikan",
   REDLINE_EDITED: "Revisi Disunting",
   CONTRACT_DRAFTED: "Draf Disusun",
   MEMO_GENERATED: "Legal Memo Disusun",
+  LEGAL_AUDIT_GENERATED: "Audit Hukum (LHA)",
+  LBH_CASE_PROCESSED: "Ringkasan Perkara LBH",
+  DEADLINE_UPDATED: "Kalender Tenggat",
   CITATION_VERIFIED: "Verifikasi Live JDIH",
   PLAYBOOK_UPDATED: "Standar Legal Diperbarui",
   CORPUS_UPDATED: "Pustaka Internal Diperbarui",

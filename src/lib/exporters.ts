@@ -4,6 +4,10 @@ import { LEGAL_DISCLAIMER_ID } from "@/lib/legal-prompts";
 import type {
   ActiveWorkspaceSession,
   AuditLogEntry,
+  ContractCompareResult,
+  LbhIntakeResult,
+  LegalAuditResult,
+  LegalDeadlineItem,
   LegalMemoSession,
   RedlineDecision,
 } from "@/types/legal";
@@ -221,7 +225,7 @@ export async function exportRedlineMemoDocx(
             spacing: { after: 120 },
             children: [
               new TextRun({
-                text: "MEMO REVISI & REDLINE KONTRAK — LEXARA",
+                text: "MEMO REVISI & REDLINE KONTRAK — LEXANUSA",
                 bold: true,
                 size: 30,
                 color: "111827",
@@ -444,7 +448,7 @@ export async function exportExecutiveReportPdf(
   pdf.setTextColor(203, 213, 225);
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(9.5);
-  pdf.text("LEXARA — ASISTEN LEGAL KORPORAT", margin, 12);
+  pdf.text("LEXANUSA — ASISTEN LEGAL KORPORAT", margin, 12);
   pdf.setTextColor(248, 250, 252);
   pdf.setFontSize(16);
   pdf.text("LAPORAN AUDIT RISIKO & REVISI KONTRAK", margin, 21);
@@ -852,7 +856,7 @@ export async function exportLegalMemoDocx(
             spacing: { after: 160 },
             children: [
               new TextRun({
-                text: "LEGAL MEMORANDUM & RENCANA MITIGASI RISIKO — LEXARA",
+                text: "LEGAL MEMORANDUM & RENCANA MITIGASI RISIKO — LEXANUSA",
                 bold: true,
                 size: 28,
                 color: "111827",
@@ -1050,7 +1054,7 @@ export async function exportLegalMemoPdf(
   pdf.setTextColor(203, 213, 225);
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(9.5);
-  pdf.text("LEXARA — LEGAL MEMORANDUM & MITIGASI RISIKO", margin, 12);
+  pdf.text("LEXANUSA — LEGAL MEMORANDUM & MITIGASI RISIKO", margin, 12);
   pdf.setTextColor(255, 255, 255);
   pdf.setFontSize(14);
   pdf.text(pdf.splitTextToSize(memo.perihal, contentWidth)[0] || "Legal Memo", margin, 21);
@@ -1142,4 +1146,486 @@ export async function exportLegalMemoPdf(
   addText(LEGAL_DISCLAIMER_ID, 8, { color: [113, 113, 122] });
 
   pdf.save(`Legal_Memo_${sanitizeFileName(memo.perihal)}.pdf`);
+}
+
+export async function exportCompareReportDocx(
+  result: ContractCompareResult
+): Promise<void> {
+  const [{ Document, HeadingLevel, Packer, Paragraph, TextRun }, { saveAs }] =
+    await Promise.all([import("docx"), import("file-saver")]);
+
+  const sections: InstanceType<typeof Paragraph>[] = [
+    new Paragraph({
+      spacing: { after: 120 },
+      children: [
+        new TextRun({
+          text: "LAPORAN PERBANDINGAN KONTRAK ANTARVERSI (V1 vs V2) — LEXANUSA",
+          bold: true,
+          size: 28,
+        }),
+      ],
+    }),
+    new Paragraph({
+      spacing: { after: 160 },
+      children: [
+        new TextRun({
+          text: `Pergeseran Risiko: ${result.pergeseran_risiko} — ${result.ringkasan_perubahan}`,
+          size: 21,
+        }),
+      ],
+    }),
+  ];
+
+  result.perubahan_antarversi.forEach((item, idx) => {
+    sections.push(
+      new Paragraph({
+        heading: HeadingLevel.HEADING_2,
+        spacing: { before: 220, after: 80 },
+        children: [
+          new TextRun({
+            text: `${idx + 1}. [${item.tipe_perubahan} | ${item.tingkat_risiko}] ${item.pasal} — Rekomendasi: ${item.rekomendasi_tindakan}`,
+            bold: true,
+            size: 22,
+          }),
+        ],
+      }),
+      new Paragraph({
+        spacing: { after: 60 },
+        children: [
+          new TextRun({ text: "Teks V1 (Awal): ", bold: true, size: 20 }),
+          new TextRun({ text: item.teks_v1 || "-", size: 20 }),
+        ],
+      }),
+      new Paragraph({
+        spacing: { after: 60 },
+        children: [
+          new TextRun({ text: "Teks V2 (Revisi): ", bold: true, size: 20 }),
+          new TextRun({ text: item.teks_v2 || "-", size: 20 }),
+        ],
+      }),
+      new Paragraph({
+        spacing: { after: 60 },
+        children: [
+          new TextRun({ text: "Dampak Hukum: ", bold: true, size: 20 }),
+          new TextRun({ text: item.dampak_hukum, size: 20 }),
+        ],
+      }),
+      new Paragraph({
+        spacing: { after: 120 },
+        children: [
+          new TextRun({ text: "Usulan Klausul Balik: ", bold: true, size: 20 }),
+          new TextRun({ text: item.usulan_klausul_balik || "-", size: 20 }),
+        ],
+      })
+    );
+  });
+
+  sections.push(
+    new Paragraph({
+      spacing: { before: 260 },
+      children: [
+        new TextRun({
+          text: LEGAL_DISCLAIMER_ID,
+          italics: true,
+          size: 18,
+          color: "71717A",
+        }),
+      ],
+    })
+  );
+
+  const blob = await Packer.toBlob(new Document({ sections: [{ children: sections }] }));
+  saveAs(blob, "Laporan_Perbandingan_V1_vs_V2_LexaNusa.docx");
+}
+
+export async function exportCompareReportPdf(
+  result: ContractCompareResult
+): Promise<void> {
+  const { jsPDF } = await import("jspdf");
+  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const w = pdf.internal.pageSize.getWidth();
+  const h = pdf.internal.pageSize.getHeight();
+  const m = 16;
+  let y = 20;
+
+  const writeLine = (txt: string, size = 9.5, bold = false) => {
+    pdf.setFont("helvetica", bold ? "bold" : "normal");
+    pdf.setFontSize(size);
+    const lines = pdf.splitTextToSize(txt || "-", w - m * 2);
+    for (const line of lines) {
+      if (y > h - 18) {
+        pdf.addPage();
+        y = 20;
+      }
+      pdf.text(String(line), m, y);
+      y += 4.8;
+    }
+  };
+
+  writeLine("LAPORAN PERBANDINGAN KONTRAK V1 vs V2 — LEXANUSA", 13, true);
+  y += 2;
+  writeLine(`Pergeseran Risiko: ${result.pergeseran_risiko}`, 10, true);
+  writeLine(result.ringkasan_perubahan, 9.5);
+  y += 4;
+
+  result.perubahan_antarversi.forEach((item, idx) => {
+    writeLine(
+      `${idx + 1}. [${item.tipe_perubahan} | ${item.tingkat_risiko}] ${item.pasal} (${item.rekomendasi_tindakan})`,
+      10,
+      true
+    );
+    writeLine(`V1: ${item.teks_v1}`, 9);
+    writeLine(`V2: ${item.teks_v2}`, 9);
+    writeLine(`Dampak: ${item.dampak_hukum}`, 9);
+    if (item.usulan_klausul_balik) {
+      writeLine(`Klausul Balik: ${item.usulan_klausul_balik}`, 9);
+    }
+    y += 3;
+  });
+
+  y += 4;
+  writeLine(LEGAL_DISCLAIMER_ID, 8);
+  pdf.save("Laporan_Perbandingan_V1_vs_V2_LexaNusa.pdf");
+}
+
+export async function exportLegalAuditDocx(
+  audit: LegalAuditResult
+): Promise<void> {
+  const [{ Document, HeadingLevel, Packer, Paragraph, TextRun }, { saveAs }] =
+    await Promise.all([import("docx"), import("file-saver")]);
+
+  const children: InstanceType<typeof Paragraph>[] = [
+    new Paragraph({
+      spacing: { after: 120 },
+      children: [
+        new TextRun({
+          text: `LAPORAN HASIL AUDIT HUKUM (LHA) — ${audit.nama_entitas.toUpperCase()}`,
+          bold: true,
+          size: 28,
+        }),
+      ],
+    }),
+    new Paragraph({
+      spacing: { after: 160 },
+      children: [
+        new TextRun({
+          text: `Periode: ${audit.periode_audit} | Skor Kepatuhan: ${audit.skor_kepatuhan}/100`,
+          size: 21,
+        }),
+      ],
+    }),
+    new Paragraph({
+      heading: HeadingLevel.HEADING_1,
+      spacing: { before: 180, after: 80 },
+      children: [new TextRun({ text: "1. RINGKASAN EKSEKUTIF", bold: true, size: 24 })],
+    }),
+    new Paragraph({
+      spacing: { after: 140 },
+      children: [new TextRun({ text: audit.ringkasan_eksekutif, size: 20 })],
+    }),
+    new Paragraph({
+      heading: HeadingLevel.HEADING_1,
+      spacing: { before: 180, after: 80 },
+      children: [new TextRun({ text: "2. DAFTAR TEMUAN AUDIT", bold: true, size: 24 })],
+    }),
+    ...audit.daftar_temuan.flatMap((t, idx) => [
+      new Paragraph({
+        spacing: { before: 120, after: 50 },
+        children: [
+          new TextRun({
+            text: `${idx + 1}. [${t.tingkat_risiko}] ${t.judul_temuan} (${t.objek_pemeriksaan})`,
+            bold: true,
+            size: 21,
+          }),
+        ],
+      }),
+      new Paragraph({
+        spacing: { after: 40 },
+        children: [new TextRun({ text: `Kondisi: ${t.kondisi}`, size: 20 })],
+      }),
+      new Paragraph({
+        spacing: { after: 40 },
+        children: [new TextRun({ text: `Kriteria Hukum: ${t.kriteria_hukum}`, size: 20 })],
+      }),
+      new Paragraph({
+        spacing: { after: 80 },
+        children: [new TextRun({ text: `Dampak: ${t.dampak}`, size: 20 })],
+      }),
+    ]),
+    new Paragraph({
+      heading: HeadingLevel.HEADING_1,
+      spacing: { before: 180, after: 80 },
+      children: [
+        new TextRun({
+          text: "3. RENCANA TINDAK LANJUT (ACTION PLAN)",
+          bold: true,
+          size: 24,
+        }),
+      ],
+    }),
+    ...audit.rencana_tindak_lanjut.map(
+      (r, idx) =>
+        new Paragraph({
+          spacing: { after: 80 },
+          children: [
+            new TextRun({
+              text: `${idx + 1}. ${r.temuan} — ${r.langkah_perbaikan} (PIC: ${r.penanggung_jawab} | Target: ${r.target_tenggat} | Status: ${r.status})`,
+              size: 20,
+            }),
+          ],
+        })
+    ),
+    new Paragraph({
+      heading: HeadingLevel.HEADING_1,
+      spacing: { before: 200, after: 80 },
+      children: [
+        new TextRun({ text: "4. DRAF MANAGEMENT LETTER", bold: true, size: 24 }),
+      ],
+    }),
+    new Paragraph({
+      spacing: { after: 180 },
+      children: [new TextRun({ text: audit.draf_management_letter, size: 20 })],
+    }),
+    new Paragraph({
+      spacing: { before: 220 },
+      children: [
+        new TextRun({ text: LEGAL_DISCLAIMER_ID, italics: true, size: 18, color: "71717A" }),
+      ],
+    }),
+  ];
+
+  const blob = await Packer.toBlob(new Document({ sections: [{ children }] }));
+  saveAs(blob, `LHA_${sanitizeFileName(audit.nama_entitas)}.docx`);
+}
+
+export async function exportLegalAuditPdf(
+  audit: LegalAuditResult
+): Promise<void> {
+  const { jsPDF } = await import("jspdf");
+  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const w = pdf.internal.pageSize.getWidth();
+  const h = pdf.internal.pageSize.getHeight();
+  const m = 16;
+  let y = 20;
+
+  const writeLine = (txt: string, size = 9.5, bold = false) => {
+    pdf.setFont("helvetica", bold ? "bold" : "normal");
+    pdf.setFontSize(size);
+    const lines = pdf.splitTextToSize(txt || "-", w - m * 2);
+    for (const line of lines) {
+      if (y > h - 18) {
+        pdf.addPage();
+        y = 20;
+      }
+      pdf.text(String(line), m, y);
+      y += 4.8;
+    }
+  };
+
+  writeLine(`LAPORAN HASIL AUDIT HUKUM (LHA) — LEXANUSA`, 13, true);
+  writeLine(
+    `Entitas: ${audit.nama_entitas} | Periode: ${audit.periode_audit} | Skor Kepatuhan: ${audit.skor_kepatuhan}/100`,
+    9.5,
+    true
+  );
+  y += 3;
+  writeLine("1. RINGKASAN EKSEKUTIF", 11, true);
+  writeLine(audit.ringkasan_eksekutif);
+  y += 3;
+  writeLine("2. DAFTAR TEMUAN AUDIT", 11, true);
+  audit.daftar_temuan.forEach((t, i) => {
+    writeLine(
+      `${i + 1}. [${t.tingkat_risiko}] ${t.judul_temuan} (${t.objek_pemeriksaan})`,
+      9.5,
+      true
+    );
+    writeLine(`Kondisi: ${t.kondisi}`, 9);
+    writeLine(`Kriteria: ${t.kriteria_hukum}`, 9);
+    writeLine(`Dampak: ${t.dampak}`, 9);
+    y += 2;
+  });
+  writeLine("3. RENCANA TINDAK LANJUT (ACTION PLAN)", 11, true);
+  audit.rencana_tindak_lanjut.forEach((r, i) => {
+    writeLine(
+      `${i + 1}. ${r.temuan} -> ${r.langkah_perbaikan} [PIC: ${r.penanggung_jawab}, Target: ${r.target_tenggat}, Status: ${r.status}]`,
+      9
+    );
+  });
+  y += 3;
+  writeLine("4. DRAF MANAGEMENT LETTER", 11, true);
+  writeLine(audit.draf_management_letter, 9);
+  y += 4;
+  writeLine(LEGAL_DISCLAIMER_ID, 8);
+  pdf.save(`LHA_${sanitizeFileName(audit.nama_entitas)}.pdf`);
+}
+
+export async function exportLbhSummaryDocx(
+  result: LbhIntakeResult
+): Promise<void> {
+  const [{ Document, HeadingLevel, Packer, Paragraph, TextRun }, { saveAs }] =
+    await Promise.all([import("docx"), import("file-saver")]);
+
+  const children: InstanceType<typeof Paragraph>[] = [
+    new Paragraph({
+      spacing: { after: 100 },
+      children: [
+        new TextRun({
+          text: `RINGKASAN PERKARA & KRONOLOGI LBH — LEXANUSA`,
+          bold: true,
+          size: 28,
+        }),
+      ],
+    }),
+    new Paragraph({
+      spacing: { after: 160 },
+      children: [
+        new TextRun({
+          text: `${result.judul_kasus} (${result.klasifikasi_perkara})`,
+          bold: true,
+          size: 22,
+        }),
+      ],
+    }),
+    new Paragraph({
+      heading: HeadingLevel.HEADING_1,
+      spacing: { before: 160, after: 80 },
+      children: [new TextRun({ text: "1. KRONOLOGI TERSTRUKTUR", bold: true, size: 23 })],
+    }),
+    ...result.ringkasan_kronologi.map(
+      (k) =>
+        new Paragraph({
+          spacing: { after: 70 },
+          children: [
+            new TextRun({ text: `[${k.waktu}] `, bold: true, size: 20 }),
+            new TextRun({ text: k.peristiwa, size: 20 }),
+          ],
+        })
+    ),
+    new Paragraph({
+      heading: HeadingLevel.HEADING_1,
+      spacing: { before: 160, after: 80 },
+      children: [new TextRun({ text: "2. HAK HUKUM WARGA", bold: true, size: 23 })],
+    }),
+    new Paragraph({
+      spacing: { after: 80 },
+      children: [new TextRun({ text: result.penjelasan_sederhana, size: 20 })],
+    }),
+    ...result.hak_hukum_warga.map(
+      (h, i) =>
+        new Paragraph({
+          spacing: { after: 50 },
+          children: [new TextRun({ text: `${i + 1}. ${h}`, size: 20 })],
+        })
+    ),
+    new Paragraph({
+      heading: HeadingLevel.HEADING_1,
+      spacing: { before: 160, after: 80 },
+      children: [
+        new TextRun({ text: "3. CHECKLIST BERKAS PENERIMAAN LBH", bold: true, size: 23 }),
+      ],
+    }),
+    ...result.checklist_berkas_lbh.map(
+      (c) =>
+        new Paragraph({
+          spacing: { after: 50 },
+          children: [
+            new TextRun({
+              text: `[ ] ${c.dokumen} (${c.wajib ? "Wajib" : "Pendukung"}) — ${c.catatan}`,
+              size: 20,
+            }),
+          ],
+        })
+    ),
+    new Paragraph({
+      spacing: { before: 240 },
+      children: [
+        new TextRun({ text: LEGAL_DISCLAIMER_ID, italics: true, size: 18, color: "71717A" }),
+      ],
+    }),
+  ];
+
+  const blob = await Packer.toBlob(new Document({ sections: [{ children }] }));
+  saveAs(blob, `Ringkasan_LBH_${sanitizeFileName(result.judul_kasus)}.docx`);
+}
+
+export async function exportLbhSummaryPdf(
+  result: LbhIntakeResult
+): Promise<void> {
+  const { jsPDF } = await import("jspdf");
+  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const w = pdf.internal.pageSize.getWidth();
+  const h = pdf.internal.pageSize.getHeight();
+  const m = 16;
+  let y = 20;
+
+  const writeLine = (txt: string, size = 9.5, bold = false) => {
+    pdf.setFont("helvetica", bold ? "bold" : "normal");
+    pdf.setFontSize(size);
+    const lines = pdf.splitTextToSize(txt || "-", w - m * 2);
+    for (const line of lines) {
+      if (y > h - 18) {
+        pdf.addPage();
+        y = 20;
+      }
+      pdf.text(String(line), m, y);
+      y += 4.8;
+    }
+  };
+
+  writeLine("RINGKASAN PERKARA & KRONOLOGI LBH — LEXANUSA", 13, true);
+  writeLine(`${result.judul_kasus} (${result.klasifikasi_perkara})`, 10, true);
+  y += 3;
+  writeLine("1. KRONOLOGI TERSTRUKTUR", 11, true);
+  result.ringkasan_kronologi.forEach((k) => {
+    writeLine(`[${k.waktu}] ${k.peristiwa}`, 9.2);
+  });
+  y += 3;
+  writeLine("2. PENJELASAN & HAK HUKUM WARGA", 11, true);
+  writeLine(result.penjelasan_sederhana, 9.2);
+  result.hak_hukum_warga.forEach((hak, i) => writeLine(`${i + 1}. ${hak}`, 9.2));
+  y += 3;
+  writeLine("3. CHECKLIST BERKAS LBH", 11, true);
+  result.checklist_berkas_lbh.forEach((c) => {
+    writeLine(
+      `- ${c.dokumen} (${c.wajib ? "Wajib" : "Pendukung"}): ${c.catatan}`,
+      9
+    );
+  });
+  y += 4;
+  writeLine(LEGAL_DISCLAIMER_ID, 8);
+  pdf.save(`Ringkasan_LBH_${sanitizeFileName(result.judul_kasus)}.pdf`);
+}
+
+export async function exportDeadlinesIcs(
+  items: LegalDeadlineItem[]
+): Promise<void> {
+  const { saveAs } = await import("file-saver");
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//LexaNusa//Kalender Tenggat Hukum//ID",
+    "CALSCALE:GREGORIAN",
+  ];
+
+  for (const item of items.filter((d) => !d.completed)) {
+    const dt = item.dueDate.replace(/-/g, "");
+    const uid = `${item.id}@lexanusa.id`;
+    const summary = `[${item.category}] ${item.title}`.replace(/\r?\n/g, " ");
+    const desc = (item.notes || "").replace(/\r?\n/g, "\\n");
+    lines.push(
+      "BEGIN:VEVENT",
+      `UID:${uid}`,
+      `DTSTART;VALUE=DATE:${dt}`,
+      `DTEND;VALUE=DATE:${dt}`,
+      `SUMMARY:${summary}`,
+      `DESCRIPTION:${desc}`,
+      "END:VEVENT"
+    );
+  }
+
+  lines.push("END:VCALENDAR");
+  const blob = new Blob([lines.join("\r\n")], {
+    type: "text/calendar;charset=utf-8",
+  });
+  saveAs(blob, "Kalender_Tenggat_LexaNusa.ics");
 }

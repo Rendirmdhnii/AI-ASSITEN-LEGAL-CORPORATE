@@ -1,5 +1,5 @@
-import { LexaraApp } from "@/components/LexaraApp";
+import { LexaNusaApp } from "@/components/LexaNusaApp";
 
 export default function HomePage() {
-  return <LexaraApp />;
+  return <LexaNusaApp />;
 }

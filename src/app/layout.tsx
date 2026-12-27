@@ -15,9 +15,9 @@ const newsreader = Newsreader({
 });
 
 export const metadata: Metadata = {
-  title: "Lexara — Asisten Legal Korporat",
+  title: "LexaNusa — Asisten Kerja Hukum Indonesia",
   description:
-    "Ruang kerja legal korporat Indonesia untuk peninjauan kontrak, revisi redline, legal memorandum IRAC, bedah 4 perspektif hukum, dan verifikasi sitasi regulasi RI.",
+    "Asisten kerja hukum berbasis AI, dari berkas masuk sampai laporan selesai — kelengkapan berkas, pemeriksaan & pembanding kontrak, studio draf, memo & audit hukum, mode LBH, dan kalender tenggat.",
 };
 
 export default function RootLayout({

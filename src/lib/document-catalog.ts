@@ -1,5 +1,7 @@
 import type {
+  CaseBundlePreset,
   CatalogDocumentItem,
+  DocumentHandlingMode,
   InstitutionType,
   LegalDivision,
 } from "@/types/legal";
@@ -72,7 +74,25 @@ export function getInstitutionProfile(id: InstitutionType): InstitutionProfile {
   );
 }
 
-export const DOCUMENT_CATALOG: CatalogDocumentItem[] = [
+const MANAGE_ONLY_IDS = new Set<string>([
+  "corp-akta-pendirian",
+  "corp-kemenkum-ad",
+  "corp-nib-oss",
+  "corp-npwp-pkkpr",
+  "corp-persetujuan-lingkungan",
+  "corp-pbg-slf",
+  "corp-aset-tanah-bpkb",
+  "corp-hki-merek-paten-cipta",
+  "lbh-verifikasi-sktm",
+  "gov-lembaran-negara",
+  "gov-berita-negara",
+]);
+
+type RawCatalogItem = Omit<CatalogDocumentItem, "mode"> & {
+  mode?: DocumentHandlingMode;
+};
+
+const RAW_DOCUMENT_CATALOG: RawCatalogItem[] = [
   // =========================================================================
   // A. PERUSAHAAN (DIVISI LEGAL) — 6 Kategori
   // =========================================================================
@@ -1214,6 +1234,162 @@ export const DOCUMENT_CATALOG: CatalogDocumentItem[] = [
     formSchemaType: "government_reg",
     structureGuide:
       "Header BERITA NEGARA / BERITA DAERAH (Nomor & Tahun), Identitas Peraturan Menteri/Kepala Daerah, Rumusan Pengundangan Resmi, Tanggal Berlaku, dan Autentikasi Pejabat Pengundangan.",
+  },
+];
+
+export const DOCUMENT_CATALOG: CatalogDocumentItem[] = RAW_DOCUMENT_CATALOG.map(
+  (item) => ({
+    ...item,
+    mode:
+      item.mode ??
+      (MANAGE_ONLY_IDS.has(item.id)
+        ? "manage_and_check_only"
+        : "draft_and_check"),
+  })
+);
+
+export const CASE_BUNDLE_PRESETS: CaseBundlePreset[] = [
+  // Perusahaan
+  {
+    id: "bundle-corp-pendirian-izin",
+    institution: "perusahaan",
+    title: "Pendirian & Perizinan PT (OSS RBA)",
+    description:
+      "Kelengkapan legalitas dasar badan hukum, pengesahan Kemenkum, NIB, PKKPR, lingkungan, PBG/SLF, serta tata kelola awal PT.",
+    requiredDocIds: [
+      "corp-akta-pendirian",
+      "corp-kemenkum-ad",
+      "corp-nib-oss",
+      "corp-npwp-pkkpr",
+      "corp-persetujuan-lingkungan",
+      "corp-pbg-slf",
+      "corp-dps",
+      "corp-sop-legal",
+    ],
+  },
+  {
+    id: "bundle-corp-akuisisi-ldd",
+    institution: "perusahaan",
+    title: "Akuisisi / Transaksi Komersial & LDD Perusahaan",
+    description:
+      "Berkas pra-transaksi M&A atau kerja sama strategis termasuk NDA, MoU, RUPS persetujuan aset, dan verifikasi legalitas.",
+    requiredDocIds: [
+      "corp-nda",
+      "corp-mou",
+      "corp-risalah-rups",
+      "corp-akta-pendirian",
+      "corp-aset-tanah-bpkb",
+      "corp-pks",
+      "corp-pendapat-hukum-internal",
+    ],
+  },
+  // Law Firm
+  {
+    id: "bundle-lf-gugatan-perdata",
+    institution: "lawfirm",
+    title: "Gugatan Wanprestasi / PMH Perdata",
+    description:
+      "Kelengkapan administrasi klien, conflict check, surat kuasa khusus, somasi, gugatan, dan daftar bukti tertulis.",
+    requiredDocIds: [
+      "lf-kyc",
+      "lf-conflict-check",
+      "lf-engagement-retainer",
+      "lf-surat-kuasa-khusus",
+      "lf-somasi-jawaban",
+      "lf-gugatan-perdata",
+      "lf-daftar-bukti",
+    ],
+  },
+  {
+    id: "bundle-lf-pembelaan-pidana",
+    institution: "lawfirm",
+    title: "Pembelaan Perkara Pidana Korporasi",
+    description:
+      "Berkas pendampingan tersangka/terdakwa mulai kuasa khusus, penangguhan penahanan, eksepsi, hingga pleidoi.",
+    requiredDocIds: [
+      "lf-kyc",
+      "lf-surat-kuasa-khusus",
+      "lf-penangguhan-penahanan",
+      "lf-praperadilan",
+      "lf-eksepsi-pidana",
+      "lf-pleidoi",
+    ],
+  },
+  // LBH
+  {
+    id: "bundle-lbh-penerimaan-perkara",
+    institution: "lbh",
+    title: "Permohonan Bantuan Hukum LBH (PHK / Lahan / Warga)",
+    description:
+      "Verifikasi syarat UU No. 16/2011 (KTP/KK & SKTM), formulir permohonan, kronologi, kuasa pro bono, dan berita acara mediasi.",
+    requiredDocIds: [
+      "lbh-form-permohonan",
+      "lbh-verifikasi-sktm",
+      "lbh-kronologi",
+      "lbh-ringkasan-berkas",
+      "lbh-kuasa-probono",
+      "lbh-berita-acara-mediasi",
+    ],
+  },
+  {
+    id: "bundle-lbh-advokasi",
+    institution: "lbh",
+    title: "Advokasi Kebijakan & Amicus Curiae",
+    description:
+      "Kelengkapan laporan investigasi, kertas kebijakan (Policy Brief), Amicus Curiae, dan laporan kegiatan.",
+    requiredDocIds: [
+      "lbh-laporan-investigasi",
+      "lbh-policy-brief",
+      "lbh-amicus-curiae",
+      "lbh-laporan-kegiatan",
+    ],
+  },
+  // Audit Hukum
+  {
+    id: "bundle-audit-kepatuhan",
+    institution: "audit",
+    title: "Audit Kepatuhan Hukum Korporasi",
+    description:
+      "Siklus penuh audit hukum dari Surat Tugas, DRL, Kertas Kerja, Compliance Checklist, MRL, LHA, hingga Management Letter.",
+    requiredDocIds: [
+      "aud-engagement-letter",
+      "aud-drl",
+      "aud-working-paper",
+      "aud-compliance-checklist",
+      "aud-mrl",
+      "aud-lha",
+      "aud-management-letter",
+      "aud-action-plan",
+    ],
+  },
+  // Pemerintahan
+  {
+    id: "bundle-gov-raperda-sk",
+    institution: "pemerintahan",
+    title: "Penyusunan Raperda / Peraturan / SK Dinas",
+    description:
+      "Alur pembentukan regulasi sesuai UU 12/2011 jo. UU 13/2022 dari Naskah Akademik, Rancangan, Harmonisasi, hingga JDIH.",
+    requiredDocIds: [
+      "gov-naskah-akademik",
+      "gov-ruu-raperda",
+      "gov-harmonisasi",
+      "gov-sk",
+      "gov-jdih-metadata",
+      "gov-lembaran-negara",
+    ],
+  },
+  {
+    id: "bundle-gov-sengketa-ptun",
+    institution: "pemerintahan",
+    title: "Penanganan Sengketa PTUN Instansi",
+    description:
+      "Kelengkapan pembelaan Pejabat TUN mencakup Surat Kuasa Instansi, Jawaban PTUN (uji 90 hari & AUPB), Daftar Bukti, dan LO.",
+    requiredDocIds: [
+      "gov-surat-kuasa-instansi",
+      "gov-jawaban-ptun",
+      "gov-daftar-bukti",
+      "gov-lo-instansi",
+    ],
   },
 ];
 
