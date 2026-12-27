@@ -19,7 +19,7 @@ import type {
  */
 export function sanitizeLegalText(raw: unknown): string {
   if (raw === null || raw === undefined) return "";
-  let s = String(raw);
+  let s = String(raw).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "");
   // Remove code fences & inline backticks
   s = s.replace(/```[\s\S]*?```/g, (m) => m.replace(/```[a-zA-Z]*\n?/g, ""));
   s = s.replace(/`([^`]+)`/g, "$1");

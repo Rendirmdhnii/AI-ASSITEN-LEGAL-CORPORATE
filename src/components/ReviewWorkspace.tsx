@@ -130,6 +130,11 @@ export function ReviewWorkspace({
   const [editingFindingId, setEditingFindingId] = useState<string | null>(null);
   const [editBuffer, setEditBuffer] = useState("");
   const [isExportingDocx, setIsExportingDocx] = useState(false);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [exportNotice, setExportNotice] = useState<{
+    type: "error" | "success";
+    text: string;
+  } | null>(null);
   const [chatInput, setChatInput] = useState("");
 
   useEffect(() => {
@@ -197,10 +202,41 @@ export function ReviewWorkspace({
 
   const handleDocxExport = async () => {
     setIsExportingDocx(true);
+    setExportNotice(null);
     try {
       await onExportDocx();
+      setExportNotice({
+        type: "success",
+        text: "Berkas revisi (.docx) siap diunduh.",
+      });
+    } catch (err) {
+      console.error("[LexaNusa Review Export DOCX]", err);
+      setExportNotice({
+        type: "error",
+        text: "Berkas Word belum dapat diunduh. Silakan coba kembali.",
+      });
     } finally {
       setIsExportingDocx(false);
+    }
+  };
+
+  const handlePdfExport = async () => {
+    setIsExportingPdf(true);
+    setExportNotice(null);
+    try {
+      await onExportPdf();
+      setExportNotice({
+        type: "success",
+        text: "Laporan PDF (.pdf) siap diunduh.",
+      });
+    } catch (err) {
+      console.error("[LexaNusa Review Export PDF]", err);
+      setExportNotice({
+        type: "error",
+        text: "Laporan PDF belum dapat diunduh. Silakan coba kembali.",
+      });
+    } finally {
+      setIsExportingPdf(false);
     }
   };
 
@@ -463,17 +499,22 @@ export function ReviewWorkspace({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={onExportPdf}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E5E3] bg-white px-3 py-2 text-xs font-medium text-[#18181B] transition hover:bg-[#F8F8F7]"
+              onClick={handlePdfExport}
+              disabled={isExportingPdf}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4EF] bg-white px-3 py-2 text-xs font-medium text-[#0B2545] transition hover:border-[#1D4ED8] disabled:opacity-50"
             >
-              <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
-              Unduh Laporan (.pdf)
+              {isExportingPdf ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+              ) : (
+                <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+              )}
+              {isExportingPdf ? "Menyiapkan PDF..." : "Unduh Laporan (.pdf)"}
             </button>
             <button
               type="button"
               onClick={handleDocxExport}
               disabled={isExportingDocx}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#111827] px-3 py-2 text-xs font-medium text-white transition hover:bg-[#1F2937] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3 py-2 text-xs font-medium text-white transition hover:bg-[#1E40AF] disabled:opacity-50"
             >
               {isExportingDocx ? (
                 <Loader2
@@ -483,7 +524,7 @@ export function ReviewWorkspace({
               ) : (
                 <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
               )}
-              Unduh Revisi (.docx)
+              {isExportingDocx ? "Menyiapkan Word..." : "Unduh Revisi (.docx)"}
             </button>
             <button
               type="button"
@@ -495,6 +536,19 @@ export function ReviewWorkspace({
             </button>
           </div>
         </div>
+
+        {exportNotice && (
+          <div
+            role={exportNotice.type === "error" ? "alert" : "status"}
+            className={`mt-3 rounded-lg border px-4 py-2 text-xs ${
+              exportNotice.type === "error"
+                ? "border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C]"
+                : "border-[#A7F3D0] bg-[#ECFDF5] font-medium text-[#047857]"
+            }`}
+          >
+            {exportNotice.text}
+          </div>
+        )}
 
         {/* 4 Clean Horizontal Sub-Tabs */}
         <div className="mt-5 flex flex-wrap gap-1 border-t border-[#E5E5E3] pt-3">

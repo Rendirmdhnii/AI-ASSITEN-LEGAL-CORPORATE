@@ -1,6 +1,7 @@
 "use client";
 
 import { LEGAL_DISCLAIMER_ID } from "@/lib/legal-prompts";
+import { triggerBlobDownload } from "@/lib/safe-download";
 import type {
   ActiveWorkspaceSession,
   AuditLogEntry,
@@ -45,23 +46,20 @@ function decisionLabel(decision?: RedlineDecision): string {
 export async function exportRedlineMemoDocx(
   session: ActiveWorkspaceSession
 ): Promise<void> {
-  const [
-    {
-      AlignmentType,
-      BorderStyle,
-      Document,
-      HeadingLevel,
-      Packer,
-      Paragraph,
-      ShadingType,
-      Table,
-      TableCell,
-      TableRow,
-      TextRun,
-      WidthType,
-    },
-    { saveAs },
-  ] = await Promise.all([import("docx"), import("file-saver")]);
+  const {
+    AlignmentType,
+    BorderStyle,
+    Document,
+    HeadingLevel,
+    Packer,
+    Paragraph,
+    ShadingType,
+    Table,
+    TableCell,
+    TableRow,
+    TextRun,
+    WidthType,
+  } = await import("docx");
 
   const { analysis, documentName, decisions } = session;
   const baseName = sanitizeFileName(documentName);
@@ -330,15 +328,15 @@ export async function exportRedlineMemoDocx(
   });
 
   const blob = await Packer.toBlob(doc);
-  saveAs(blob, `Memo_Revisi_${baseName}.docx`);
+  triggerBlobDownload(blob, `Memo_Revisi_${baseName}.docx`);
 }
 
 export async function exportDraftContractDocx(
   title: string,
   draftText: string
 ): Promise<void> {
-  const [{ AlignmentType, Document, Packer, Paragraph, TextRun }, { saveAs }] =
-    await Promise.all([import("docx"), import("file-saver")]);
+  const { AlignmentType, Document, Packer, Paragraph, TextRun } =
+    await import("docx");
 
   const lines = draftText.split(/\r?\n/);
   const paragraphs = lines.map((rawLine) => {
@@ -394,7 +392,7 @@ export async function exportDraftContractDocx(
   });
 
   const blob = await Packer.toBlob(doc);
-  saveAs(blob, `Draf_${sanitizeFileName(title)}.docx`);
+  triggerBlobDownload(blob, `Draf_${sanitizeFileName(title)}.docx`);
 }
 
 export async function exportExecutiveReportPdf(
@@ -634,7 +632,10 @@ export async function exportExecutiveReportPdf(
   y += 5;
   addWrappedText(LEGAL_DISCLAIMER_ID, 8, { color: [113, 113, 122] });
 
-  pdf.save(`Laporan_Audit_Risiko_${sanitizeFileName(documentName)}.pdf`);
+  triggerBlobDownload(
+    pdf.output("blob"),
+    `Laporan_Audit_Risiko_${sanitizeFileName(documentName)}.pdf`
+  );
 }
 
 export async function exportDraftContractPdf(
@@ -689,28 +690,25 @@ export async function exportDraftContractPdf(
     y += 4;
   }
 
-  pdf.save(`Draf_${sanitizeFileName(title)}.pdf`);
+  triggerBlobDownload(pdf.output("blob"), `Draf_${sanitizeFileName(title)}.pdf`);
 }
 
 export async function exportLegalMemoDocx(
   session: LegalMemoSession
 ): Promise<void> {
-  const [
-    {
-      BorderStyle,
-      Document,
-      HeadingLevel,
-      Packer,
-      Paragraph,
-      ShadingType,
-      Table,
-      TableCell,
-      TableRow,
-      TextRun,
-      WidthType,
-    },
-    { saveAs },
-  ] = await Promise.all([import("docx"), import("file-saver")]);
+  const {
+    BorderStyle,
+    Document,
+    HeadingLevel,
+    Packer,
+    Paragraph,
+    ShadingType,
+    Table,
+    TableCell,
+    TableRow,
+    TextRun,
+    WidthType,
+  } = await import("docx");
 
   const { memo } = session;
   const border = { style: BorderStyle.SINGLE, size: 4, color: "D4D4D0" };
@@ -1007,7 +1005,7 @@ export async function exportLegalMemoDocx(
   });
 
   const blob = await Packer.toBlob(doc);
-  saveAs(blob, `Legal_Memo_${sanitizeFileName(memo.perihal)}.docx`);
+  triggerBlobDownload(blob, `Legal_Memo_${sanitizeFileName(memo.perihal)}.docx`);
 }
 
 export async function exportLegalMemoPdf(
@@ -1151,14 +1149,17 @@ export async function exportLegalMemoPdf(
   y += 5;
   addText(LEGAL_DISCLAIMER_ID, 8, { color: [113, 113, 122] });
 
-  pdf.save(`Legal_Memo_${sanitizeFileName(memo.perihal)}.pdf`);
+  triggerBlobDownload(
+    pdf.output("blob"),
+    `Legal_Memo_${sanitizeFileName(memo.perihal)}.pdf`
+  );
 }
 
 export async function exportCompareReportDocx(
   result: ContractCompareResult
 ): Promise<void> {
-  const [{ Document, HeadingLevel, Packer, Paragraph, TextRun }, { saveAs }] =
-    await Promise.all([import("docx"), import("file-saver")]);
+  const { Document, HeadingLevel, Packer, Paragraph, TextRun } =
+    await import("docx");
 
   const sections: InstanceType<typeof Paragraph>[] = [
     new Paragraph({
@@ -1241,7 +1242,7 @@ export async function exportCompareReportDocx(
   );
 
   const blob = await Packer.toBlob(new Document({ sections: [{ children: sections }] }));
-  saveAs(blob, "Laporan_Perbandingan_V1_vs_V2_LexaNusa.docx");
+  triggerBlobDownload(blob, "Laporan_Perbandingan_V1_vs_V2_LexaNusa.docx");
 }
 
 export async function exportCompareReportPdf(
@@ -1291,14 +1292,17 @@ export async function exportCompareReportPdf(
 
   y += 4;
   writeLine(LEGAL_DISCLAIMER_ID, 8);
-  pdf.save("Laporan_Perbandingan_V1_vs_V2_LexaNusa.pdf");
+  triggerBlobDownload(
+    pdf.output("blob"),
+    "Laporan_Perbandingan_V1_vs_V2_LexaNusa.pdf"
+  );
 }
 
 export async function exportLegalAuditDocx(
   audit: LegalAuditResult
 ): Promise<void> {
-  const [{ Document, HeadingLevel, Packer, Paragraph, TextRun }, { saveAs }] =
-    await Promise.all([import("docx"), import("file-saver")]);
+  const { Document, HeadingLevel, Packer, Paragraph, TextRun } =
+    await import("docx");
 
   const children: InstanceType<typeof Paragraph>[] = [
     new Paragraph({
@@ -1401,7 +1405,7 @@ export async function exportLegalAuditDocx(
   ];
 
   const blob = await Packer.toBlob(new Document({ sections: [{ children }] }));
-  saveAs(blob, `LHA_${sanitizeFileName(audit.nama_entitas)}.docx`);
+  triggerBlobDownload(blob, `LHA_${sanitizeFileName(audit.nama_entitas)}.docx`);
 }
 
 export async function exportLegalAuditPdf(
@@ -1462,14 +1466,17 @@ export async function exportLegalAuditPdf(
   writeLine(audit.draf_management_letter, 9);
   y += 4;
   writeLine(LEGAL_DISCLAIMER_ID, 8);
-  pdf.save(`LHA_${sanitizeFileName(audit.nama_entitas)}.pdf`);
+  triggerBlobDownload(
+    pdf.output("blob"),
+    `LHA_${sanitizeFileName(audit.nama_entitas)}.pdf`
+  );
 }
 
 export async function exportLbhSummaryDocx(
   result: LbhIntakeResult
 ): Promise<void> {
-  const [{ Document, HeadingLevel, Packer, Paragraph, TextRun }, { saveAs }] =
-    await Promise.all([import("docx"), import("file-saver")]);
+  const { Document, HeadingLevel, Packer, Paragraph, TextRun } =
+    await import("docx");
 
   const children: InstanceType<typeof Paragraph>[] = [
     new Paragraph({
@@ -1551,7 +1558,7 @@ export async function exportLbhSummaryDocx(
   ];
 
   const blob = await Packer.toBlob(new Document({ sections: [{ children }] }));
-  saveAs(blob, `Ringkasan_LBH_${sanitizeFileName(result.judul_kasus)}.docx`);
+  triggerBlobDownload(blob, `Ringkasan_LBH_${sanitizeFileName(result.judul_kasus)}.docx`);
 }
 
 export async function exportLbhSummaryPdf(
@@ -1599,13 +1606,15 @@ export async function exportLbhSummaryPdf(
   });
   y += 4;
   writeLine(LEGAL_DISCLAIMER_ID, 8);
-  pdf.save(`Ringkasan_LBH_${sanitizeFileName(result.judul_kasus)}.pdf`);
+  triggerBlobDownload(
+    pdf.output("blob"),
+    `Ringkasan_LBH_${sanitizeFileName(result.judul_kasus)}.pdf`
+  );
 }
 
 export async function exportDeadlinesIcs(
   items: LegalDeadlineItem[]
 ): Promise<void> {
-  const { saveAs } = await import("file-saver");
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -1633,15 +1642,15 @@ export async function exportDeadlinesIcs(
   const blob = new Blob([lines.join("\r\n")], {
     type: "text/calendar;charset=utf-8",
   });
-  saveAs(blob, "Kalender_Tenggat_LexaNusa.ics");
+  triggerBlobDownload(blob, "Kalender_Tenggat_LexaNusa.ics");
 }
 
 export async function exportMeetingDocx(
   result: MeetingToDocResult,
   editedBody?: string
 ): Promise<void> {
-  const [{ Document, HeadingLevel, Packer, Paragraph, TextRun }, { saveAs }] =
-    await Promise.all([import("docx"), import("file-saver")]);
+  const { Document, HeadingLevel, Packer, Paragraph, TextRun } =
+    await import("docx");
 
   const bodyText = (editedBody ?? result.isi_dokumen_lengkap).trim();
   const bodyParagraphs = bodyText
@@ -1776,7 +1785,10 @@ export async function exportMeetingDocx(
   });
 
   const blob = await Packer.toBlob(doc);
-  saveAs(blob, `Dokumen_Rapat_${sanitizeFileName(result.judul_dokumen)}.docx`);
+  triggerBlobDownload(
+    blob,
+    `Dokumen_Rapat_${sanitizeFileName(result.judul_dokumen)}.docx`
+  );
 }
 
 export async function exportMeetingPdf(
@@ -1833,14 +1845,17 @@ export async function exportMeetingPdf(
 
   y += 4;
   writeLine(LEGAL_DISCLAIMER_ID, 8);
-  pdf.save(`Dokumen_Rapat_${sanitizeFileName(result.judul_dokumen)}.pdf`);
+  triggerBlobDownload(
+    pdf.output("blob"),
+    `Dokumen_Rapat_${sanitizeFileName(result.judul_dokumen)}.pdf`
+  );
 }
 
 export async function exportUniversalCompareDocx(
   result: UniversalCompareResult
 ): Promise<void> {
-  const [{ Document, HeadingLevel, Packer, Paragraph, TextRun }, { saveAs }] =
-    await Promise.all([import("docx"), import("file-saver")]);
+  const { Document, HeadingLevel, Packer, Paragraph, TextRun } =
+    await import("docx");
 
   const itemParas: InstanceType<typeof Paragraph>[] = [];
   result.perbandingan_detail.forEach((item, idx) => {
@@ -1970,7 +1985,7 @@ export async function exportUniversalCompareDocx(
   });
 
   const blob = await Packer.toBlob(doc);
-  saveAs(
+  triggerBlobDownload(
     blob,
     `Perbandingan_Dokumen_${sanitizeFileName(result.judul_analisis)}.docx`
   );
@@ -2035,7 +2050,8 @@ export async function exportUniversalComparePdf(
 
   y += 4;
   writeLine(LEGAL_DISCLAIMER_ID, 8);
-  pdf.save(
+  triggerBlobDownload(
+    pdf.output("blob"),
     `Perbandingan_Dokumen_${sanitizeFileName(result.judul_analisis)}.pdf`
   );
 }

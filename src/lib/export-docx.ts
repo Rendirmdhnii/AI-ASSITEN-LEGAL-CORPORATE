@@ -2,20 +2,38 @@
 
 import { LEGAL_DISCLAIMER_ID } from "@/lib/legal-prompts";
 import { sanitizeLegalText } from "@/lib/document-normalizer";
+import {
+  sanitizeDownloadFilename,
+  stripXmlControlChars,
+  triggerBlobDownload,
+} from "@/lib/safe-download";
 import type {
   DocumentBlock,
   LegalDocumentAST,
   SignatureParty,
 } from "@/types/document-ast";
 
-function sanitizeFileName(name: string): string {
-  return (
-    name
-      .replace(/\.[^/.]+$/, "")
-      .replace(/[^a-zA-Z0-9_-]+/g, "_")
-      .replace(/^_+|_+$/g, "")
-      .slice(0, 64) || "Dokumen_Hukum_LexaNusa"
-  );
+function cleanDocxText(value: unknown): string {
+  return stripXmlControlChars(sanitizeLegalText(String(value ?? "")));
+}
+
+function safeWidthsPercent(
+  colCount: number,
+  requested?: number[]
+): number[] {
+  const safeCols = Math.max(1, colCount);
+  if (
+    Array.isArray(requested) &&
+    requested.length === safeCols &&
+    requested.every((n) => typeof n === "number" && Number.isFinite(n) && n > 0)
+  ) {
+    const sum = requested.reduce((a, b) => a + b, 0);
+    if (sum > 0) {
+      return requested.map((n) => Math.max(5, Math.round((n / sum) * 100)));
+    }
+  }
+  const base = Math.max(5, Math.floor(100 / safeCols));
+  return Array.from({ length: safeCols }, () => base);
 }
 
 function getListMarker(
@@ -34,14 +52,10 @@ function getListMarker(
   return `${idx + 1}.`;
 }
 
-export async function exportLegalDocx(
-  ast: LegalDocumentAST,
-  customFilename?: string
-): Promise<void> {
-  const [docx, { saveAs }] = await Promise.all([
-    import("docx"),
-    import("file-saver"),
-  ]);
+export async function buildLegalDocxBlob(
+  ast: LegalDocumentAST
+): Promise<Blob> {
+  const docx = await import("docx");
 
   const {
     AlignmentType,
@@ -533,6 +547,19 @@ export async function exportLegalDocx(
         }
 
         case "table": {
+          const safeHeaders = Array.isArray(block.headers)
+            ? block.headers.map(cleanDocxText)
+            : [];
+          const safeRows = Array.isArray(block.rows)
+            ? block.rows.map((r) =>
+                Array.isArray(r) ? r.map(cleanDocxText) : [cleanDocxText(r)]
+              )
+            : [];
+
+          if (safeHeaders.length === 0 && safeRows.length === 0) {
+            break;
+          }
+
           if (block.caption) {
             children.push(
               new Paragraph({
@@ -540,7 +567,7 @@ export async function exportLegalDocx(
                 spacing: { before: 140, after: 60 },
                 children: [
                   new TextRun({
-                    text: sanitizeLegalText(block.caption),
+                    text: cleanDocxText(block.caption),
                     bold: true,
                     font: fontFamily,
                     size: baseSize - 2,
@@ -551,54 +578,48 @@ export async function exportLegalDocx(
             );
           }
 
-          const colCount = Math.max(
-            block.headers.length,
-            block.rows[0]?.length ?? 1
+          const maxRowCols = safeRows.reduce(
+            (max, row) => Math.max(max, row.length),
+            0
           );
-          const widths =
-            block.columnWidthsPercent &&
-            block.columnWidthsPercent.length === colCount
-              ? block.columnWidthsPercent
-              : Array.from({ length: colCount }, () =>
-                  Math.floor(100 / colCount)
-                );
+          const colCount = Math.max(1, safeHeaders.length, maxRowCols);
+          const widths = safeWidthsPercent(colCount, block.columnWidthsPercent);
 
           const tableRows: InstanceType<typeof TableRow>[] = [];
-          if (block.headers.length > 0) {
+          if (safeHeaders.length > 0) {
             tableRows.push(
               new TableRow({
                 tableHeader: true,
                 cantSplit: true,
-                children: block.headers.map(
-                  (h, cIdx) =>
-                    new TableCell({
-                      width: {
-                        size: widths[cIdx] ?? Math.floor(100 / colCount),
-                        type: WidthType.PERCENTAGE,
-                      },
-                      shading: { type: ShadingType.CLEAR, fill: "F3F3F1" },
-                      borders: cellBorders,
-                      margins: { top: 100, bottom: 100, left: 120, right: 120 },
-                      children: [
-                        new Paragraph({
-                          children: [
-                            new TextRun({
-                              text: sanitizeLegalText(h),
-                              bold: true,
-                              font: fontFamily,
-                              size: 19,
-                              color: accentColor,
-                            }),
-                          ],
-                        }),
-                      ],
-                    })
-                ),
+                children: Array.from({ length: colCount }, (_, cIdx) => (
+                  new TableCell({
+                    width: {
+                      size: widths[cIdx] ?? Math.floor(100 / colCount),
+                      type: WidthType.PERCENTAGE,
+                    },
+                    shading: { type: ShadingType.CLEAR, fill: "F3F3F1" },
+                    borders: cellBorders,
+                    margins: { top: 100, bottom: 100, left: 120, right: 120 },
+                    children: [
+                      new Paragraph({
+                        children: [
+                          new TextRun({
+                            text: safeHeaders[cIdx] || "-",
+                            bold: true,
+                            font: fontFamily,
+                            size: 19,
+                            color: accentColor,
+                          }),
+                        ],
+                      }),
+                    ],
+                  })
+                )),
               })
             );
           }
 
-          block.rows.forEach((row, rIdx) => {
+          safeRows.forEach((row, rIdx) => {
             const fill = isModern && rIdx % 2 === 1 ? "FAFAFA" : undefined;
             tableRows.push(
               new TableRow({
@@ -1176,6 +1197,17 @@ export async function exportLegalDocx(
     ],
   });
 
-  const blob = await Packer.toBlob(doc);
-  saveAs(blob, `${sanitizeFileName(customFilename || ast.title)}.docx`);
+  return Packer.toBlob(doc);
+}
+
+export async function exportLegalDocx(
+  ast: LegalDocumentAST,
+  customFilename?: string
+): Promise<void> {
+  const blob = await buildLegalDocxBlob(ast);
+  const filename = sanitizeDownloadFilename(
+    customFilename || ast.title || "Dokumen_Hukum_LexaNusa",
+    "docx"
+  );
+  triggerBlobDownload(blob, filename);
 }

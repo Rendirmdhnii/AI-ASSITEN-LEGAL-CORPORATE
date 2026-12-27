@@ -249,6 +249,35 @@ export function LbhIntakeStudio({
   const [lbhStylePreset, setLbhStylePreset] =
     useState<DocumentStylePreset>("klasik_hukum");
   const [showPrintA4, setShowPrintA4] = useState(false);
+  const [exportingFmt, setExportingFmt] = useState<"pdf" | "docx" | null>(null);
+  const [exportNotice, setExportNotice] = useState<{
+    type: "error" | "success";
+    text: string;
+  } | null>(null);
+
+  const handleExportLbh = async (fmt: "pdf" | "docx") => {
+    if (!result || exportingFmt) return;
+    setExportingFmt(fmt);
+    setExportNotice(null);
+    try {
+      const ast = lbhResultToDocumentAST(result, lbhStylePreset);
+      if (fmt === "pdf") {
+        await exportLegalPdf(ast, `Ringkasan_LBH_${result.judul_kasus}`);
+        setExportNotice({ type: "success", text: "Berkas PDF (.pdf) siap diunduh." });
+      } else {
+        await exportLegalDocx(ast, `Ringkasan_LBH_${result.judul_kasus}`);
+        setExportNotice({ type: "success", text: "Berkas Word (.docx) siap diunduh." });
+      }
+    } catch (err) {
+      console.error("[LexaNusa LBH Export]", err);
+      setExportNotice({
+        type: "error",
+        text: "Berkas belum dapat diunduh. Silakan coba kembali atau gunakan Pratinjau Cetak A4.",
+      });
+    } finally {
+      setExportingFmt(null);
+    }
+  };
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -486,31 +515,44 @@ export function LbhIntakeStudio({
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    exportLegalPdf(
-                      lbhResultToDocumentAST(result, lbhStylePreset),
-                      `Ringkasan_LBH_${result.judul_kasus}`
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E5E3] bg-white px-3 py-1.5 text-xs font-medium text-[#18181B] hover:bg-[#F8F8F7]"
+                  disabled={exportingFmt !== null}
+                  onClick={() => handleExportLbh("pdf")}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4EF] bg-white px-3 py-1.5 text-xs font-medium text-[#0B2545] hover:border-[#1D4ED8] disabled:opacity-50"
                 >
-                  <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  Unduh Ringkasan (.pdf)
+                  {exportingFmt === "pdf" ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+                  ) : (
+                    <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  )}
+                  {exportingFmt === "pdf" ? "Menyiapkan PDF..." : "Unduh Ringkasan (.pdf)"}
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    exportLegalDocx(
-                      lbhResultToDocumentAST(result, lbhStylePreset),
-                      `Ringkasan_LBH_${result.judul_kasus}`
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#111827] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1F2937]"
+                  disabled={exportingFmt !== null}
+                  onClick={() => handleExportLbh("docx")}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1E40AF] disabled:opacity-50"
                 >
-                  <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  Unduh Ringkasan (.docx)
+                  {exportingFmt === "docx" ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+                  ) : (
+                    <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  )}
+                  {exportingFmt === "docx" ? "Menyiapkan Word..." : "Unduh Ringkasan (.docx)"}
                 </button>
               </div>
+
+              {exportNotice && (
+                <div
+                  role={exportNotice.type === "error" ? "alert" : "status"}
+                  className={`rounded-lg border px-4 py-2 text-xs ${
+                    exportNotice.type === "error"
+                      ? "border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C]"
+                      : "border-[#A7F3D0] bg-[#ECFDF5] font-medium text-[#047857]"
+                  }`}
+                >
+                  {exportNotice.text}
+                </div>
+              )}
 
               {showPrintA4 ? (
                 <DocumentPaperPreview

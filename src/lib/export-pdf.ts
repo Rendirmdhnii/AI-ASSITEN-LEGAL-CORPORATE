@@ -2,20 +2,19 @@
 
 import { LEGAL_DISCLAIMER_ID } from "@/lib/legal-prompts";
 import { sanitizeLegalText } from "@/lib/document-normalizer";
+import {
+  sanitizeDownloadFilename,
+  sanitizePdfText,
+  triggerBlobDownload,
+} from "@/lib/safe-download";
 import type {
   DocumentBlock,
   LegalDocumentAST,
   SignatureParty,
 } from "@/types/document-ast";
 
-function sanitizeFileName(name: string): string {
-  return (
-    name
-      .replace(/\.[^/.]+$/, "")
-      .replace(/[^a-zA-Z0-9_-]+/g, "_")
-      .replace(/^_+|_+$/g, "")
-      .slice(0, 64) || "Dokumen_Hukum_LexaNusa"
-  );
+function cleanPdf(value: unknown): string {
+  return sanitizePdfText(sanitizeLegalText(String(value ?? "")));
 }
 
 function getListMarker(
@@ -34,15 +33,25 @@ function getListMarker(
   return `${idx + 1}.`;
 }
 
-export async function exportLegalPdf(
-  ast: LegalDocumentAST,
-  customFilename?: string
-): Promise<void> {
+export async function buildLegalPdfBlob(
+  ast: LegalDocumentAST
+): Promise<Blob> {
   const [{ jsPDF }, autoTableMod] = await Promise.all([
     import("jspdf"),
     import("jspdf-autotable"),
   ]);
-  const autoTable = autoTableMod.default;
+  const autoTable =
+    (autoTableMod as unknown as {
+      default?: typeof import("jspdf-autotable").default;
+      autoTable?: typeof import("jspdf-autotable").default;
+    }).default ??
+    (autoTableMod as unknown as {
+      autoTable?: typeof import("jspdf-autotable").default;
+    }).autoTable;
+
+  if (typeof autoTable !== "function") {
+    throw new Error("Komponen tabel PDF tidak tersedia.");
+  }
 
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const pageWidth = 210;
@@ -104,7 +113,7 @@ export async function exportLegalPdf(
     doc.setFontSize(size);
     doc.setTextColor(r, g, b);
 
-    const lines = doc.splitTextToSize(sanitizeLegalText(text) || "-", w) as string[];
+    const lines = doc.splitTextToSize(cleanPdf(text) || "-", Math.max(20, w)) as string[];
 
     lines.forEach((line, idx) => {
       ensureSpace(lh + 1);
@@ -382,6 +391,19 @@ export async function exportLegalPdf(
         }
 
         case "table": {
+          const safeHeaders = Array.isArray(block.headers)
+            ? block.headers.map(cleanPdf)
+            : [];
+          const safeRows = Array.isArray(block.rows)
+            ? block.rows.map((r) =>
+                Array.isArray(r) ? r.map(cleanPdf) : [cleanPdf(r)]
+              )
+            : [];
+
+          if (safeHeaders.length === 0 && safeRows.length === 0) {
+            break;
+          }
+
           if (block.caption) {
             ensureSpace(22);
             drawParagraph(block.caption, {
@@ -396,11 +418,8 @@ export async function exportLegalPdf(
             startY: y,
             margin: { left: marginX, right: marginX },
             theme: "grid",
-            head:
-              block.headers.length > 0
-                ? [block.headers.map(sanitizeLegalText)]
-                : undefined,
-            body: block.rows.map((r) => r.map(sanitizeLegalText)),
+            head: safeHeaders.length > 0 ? [safeHeaders] : undefined,
+            body: safeRows,
             headStyles: {
               fillColor: [243, 243, 241],
               textColor: [17, 24, 39],
@@ -688,5 +707,17 @@ export async function exportLegalPdf(
     }
   }
 
-  doc.save(`${sanitizeFileName(customFilename || ast.title)}.pdf`);
+  return doc.output("blob");
+}
+
+export async function exportLegalPdf(
+  ast: LegalDocumentAST,
+  customFilename?: string
+): Promise<void> {
+  const blob = await buildLegalPdfBlob(ast);
+  const filename = sanitizeDownloadFilename(
+    customFilename || ast.title || "Dokumen_Hukum_LexaNusa",
+    "pdf"
+  );
+  triggerBlobDownload(blob, filename);
 }

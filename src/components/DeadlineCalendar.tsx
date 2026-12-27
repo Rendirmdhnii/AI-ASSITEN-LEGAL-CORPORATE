@@ -105,6 +105,28 @@ export function DeadlineCalendar({
     setNotes("");
   };
 
+  const [icsStatus, setIcsStatus] = useState<{
+    type: "error" | "success";
+    text: string;
+  } | null>(null);
+
+  const handleExportIcs = async () => {
+    setIcsStatus(null);
+    try {
+      await exportDeadlinesIcs(deadlines);
+      setIcsStatus({
+        type: "success",
+        text: "Berkas kalender (.ics) siap diunduh.",
+      });
+    } catch (err) {
+      console.error("[LexaNusa Export ICS]", err);
+      setIcsStatus({
+        type: "error",
+        text: "Berkas kalender belum dapat diunduh. Silakan coba kembali.",
+      });
+    }
+  };
+
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -120,13 +142,26 @@ export function DeadlineCalendar({
 
         <button
           type="button"
-          onClick={() => exportDeadlinesIcs(deadlines)}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#E5E5E3] bg-white px-3.5 py-2 text-xs font-medium text-[#18181B] hover:bg-[#F8F8F7]"
+          onClick={handleExportIcs}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#DCE4EF] bg-white px-3.5 py-2 text-xs font-medium text-[#0B2545] hover:border-[#1D4ED8]"
         >
           <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
           Ekspor Jadwal (.ics)
         </button>
       </div>
+
+      {icsStatus && (
+        <div
+          role={icsStatus.type === "error" ? "alert" : "status"}
+          className={`rounded-lg border px-4 py-2 text-xs ${
+            icsStatus.type === "error"
+              ? "border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C]"
+              : "border-[#A7F3D0] bg-[#ECFDF5] font-medium text-[#047857]"
+          }`}
+        >
+          {icsStatus.text}
+        </div>
+      )}
 
       {/* Clean KPI Strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

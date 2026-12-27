@@ -19,6 +19,7 @@ import {
 } from "@/lib/document-normalizer";
 import { exportLegalDocx } from "@/lib/export-docx";
 import { exportLegalPdf } from "@/lib/export-pdf";
+import { isEmbeddedInAppBrowser } from "@/lib/safe-download";
 import {
   DOCUMENT_STYLE_PRESETS,
   type DocumentBlock,
@@ -57,9 +58,12 @@ export function DocumentPaperPreview({
 }: DocumentPaperPreviewProps) {
   const [isExportingDocx, setIsExportingDocx] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [exportSuccess, setExportSuccess] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [manualMode, setManualMode] = useState(false);
   const [manualBuffer, setManualBuffer] = useState("");
+  const inAppBrowser = isEmbeddedInAppBrowser();
 
   const isModern = ast.stylePreset === "korporat_modern";
   const isDinas = ast.stylePreset === "naskah_dinas";
@@ -71,9 +75,18 @@ export function DocumentPaperPreview({
 
   const handleExportDocx = async () => {
     setIsExportingDocx(true);
+    setExportError(null);
+    setExportSuccess(null);
     try {
       await exportLegalDocx(ast, ast.title);
       onExportLogged?.("DOCX", ast.title);
+      setExportSuccess("Berkas Word (.docx) siap diunduh.");
+      setTimeout(() => setExportSuccess(null), 5000);
+    } catch (err) {
+      console.error("[LexaNusa Export DOCX]", err);
+      setExportError(
+        "Berkas Word belum dapat diunduh. Silakan coba kembali atau gunakan tombol Cetak Resmi / Simpan sebagai PDF."
+      );
     } finally {
       setIsExportingDocx(false);
     }
@@ -81,9 +94,18 @@ export function DocumentPaperPreview({
 
   const handleExportPdf = async () => {
     setIsExportingPdf(true);
+    setExportError(null);
+    setExportSuccess(null);
     try {
       await exportLegalPdf(ast, ast.title);
       onExportLogged?.("PDF", ast.title);
+      setExportSuccess("Berkas PDF (.pdf) siap diunduh.");
+      setTimeout(() => setExportSuccess(null), 5000);
+    } catch (err) {
+      console.error("[LexaNusa Export PDF]", err);
+      setExportError(
+        "Berkas PDF belum dapat diunduh. Silakan coba kembali atau gunakan tombol Cetak Resmi / Simpan sebagai PDF."
+      );
     } finally {
       setIsExportingPdf(false);
     }
@@ -422,30 +444,51 @@ export function DocumentPaperPreview({
             type="button"
             disabled={isExportingDocx}
             onClick={handleExportDocx}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#E5E5E3] bg-white px-2.5 py-1.5 text-xs font-medium text-[#18181B] hover:border-[#111827] disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-lg border border-[#DCE4EF] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0B2545] hover:border-[#1D4ED8] disabled:opacity-50"
           >
             {isExportingDocx ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
             ) : (
               <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
             )}
-            Word (.docx)
+            {isExportingDocx ? "Menyiapkan Word..." : "Word (.docx)"}
           </button>
           <button
             type="button"
             disabled={isExportingPdf}
             onClick={handleExportPdf}
-            className="inline-flex items-center gap-1 rounded-lg bg-[#111827] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[#1F2937] disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-lg bg-[#1D4ED8] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[#1E40AF] disabled:opacity-50"
           >
             {isExportingPdf ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
             ) : (
               <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
             )}
-            PDF (.pdf)
+            {isExportingPdf ? "Menyiapkan PDF..." : "PDF (.pdf)"}
           </button>
         </div>
       </div>
+
+      {/* Inline Export Feedback & Mobile WebView Guidance */}
+      {exportError && (
+        <div
+          role="alert"
+          className="no-print rounded-lg border border-[#FECDD3] bg-[#FFF1F2] px-4 py-2.5 text-xs text-[#BE123C]"
+        >
+          {exportError}
+        </div>
+      )}
+      {exportSuccess && (
+        <div className="no-print rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-2 text-xs font-medium text-[#047857]">
+          {exportSuccess}
+          {inAppBrowser && (
+            <span className="ml-1 font-normal text-[#065F46]">
+              Jika unduhan tertahan di aplikasi chat, buka halaman ini di Chrome
+              atau Safari.
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Missing Placeholders Checklist Strip */}
       {ast.missingPlaceholders.length > 0 && (

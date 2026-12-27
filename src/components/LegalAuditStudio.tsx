@@ -195,6 +195,35 @@ export function LegalAuditStudio({
   const [auditStylePreset, setAuditStylePreset] =
     useState<DocumentStylePreset>("korporat_modern");
   const [showPrintA4, setShowPrintA4] = useState(false);
+  const [exportingFmt, setExportingFmt] = useState<"pdf" | "docx" | null>(null);
+  const [exportNotice, setExportNotice] = useState<{
+    type: "error" | "success";
+    text: string;
+  } | null>(null);
+
+  const handleExportAudit = async (fmt: "pdf" | "docx") => {
+    if (!activeAudit || exportingFmt) return;
+    setExportingFmt(fmt);
+    setExportNotice(null);
+    try {
+      const ast = auditResultToDocumentAST(activeAudit.audit, auditStylePreset);
+      if (fmt === "pdf") {
+        await exportLegalPdf(ast, `LHA_${activeAudit.audit.nama_entitas}`);
+        setExportNotice({ type: "success", text: "Berkas LHA (.pdf) siap diunduh." });
+      } else {
+        await exportLegalDocx(ast, `LHA_${activeAudit.audit.nama_entitas}`);
+        setExportNotice({ type: "success", text: "Berkas LHA (.docx) siap diunduh." });
+      }
+    } catch (err) {
+      console.error("[LexaNusa Audit Export]", err);
+      setExportNotice({
+        type: "error",
+        text: "Berkas LHA belum dapat diunduh. Silakan coba kembali atau gunakan Pratinjau Cetak A4.",
+      });
+    } finally {
+      setExportingFmt(null);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -373,38 +402,45 @@ export function LegalAuditStudio({
                   </button>
                   <button
                     type="button"
-                    onClick={() =>
-                      exportLegalPdf(
-                        auditResultToDocumentAST(
-                          activeAudit.audit,
-                          auditStylePreset
-                        ),
-                        `LHA_${activeAudit.audit.nama_entitas}`
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E5E3] bg-white px-3 py-1.5 text-xs font-medium text-[#18181B] hover:bg-[#F8F8F7]"
+                    disabled={exportingFmt !== null}
+                    onClick={() => handleExportAudit("pdf")}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4EF] bg-white px-3 py-1.5 text-xs font-medium text-[#0B2545] hover:border-[#1D4ED8] disabled:opacity-50"
                   >
-                    <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
-                    Unduh LHA (.pdf)
+                    {exportingFmt === "pdf" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+                    ) : (
+                      <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    )}
+                    {exportingFmt === "pdf" ? "Menyiapkan PDF..." : "Unduh LHA (.pdf)"}
                   </button>
                   <button
                     type="button"
-                    onClick={() =>
-                      exportLegalDocx(
-                        auditResultToDocumentAST(
-                          activeAudit.audit,
-                          auditStylePreset
-                        ),
-                        `LHA_${activeAudit.audit.nama_entitas}`
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#111827] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1F2937]"
+                    disabled={exportingFmt !== null}
+                    onClick={() => handleExportAudit("docx")}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1E40AF] disabled:opacity-50"
                   >
-                    <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
-                    Unduh LHA (.docx)
+                    {exportingFmt === "docx" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+                    ) : (
+                      <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    )}
+                    {exportingFmt === "docx" ? "Menyiapkan Word..." : "Unduh LHA (.docx)"}
                   </button>
                 </div>
               </div>
+
+              {exportNotice && (
+                <div
+                  role={exportNotice.type === "error" ? "alert" : "status"}
+                  className={`rounded-lg border px-4 py-2 text-xs ${
+                    exportNotice.type === "error"
+                      ? "border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C]"
+                      : "border-[#A7F3D0] bg-[#ECFDF5] font-medium text-[#047857]"
+                  }`}
+                >
+                  {exportNotice.text}
+                </div>
+              )}
 
               {showPrintA4 ? (
                 <DocumentPaperPreview

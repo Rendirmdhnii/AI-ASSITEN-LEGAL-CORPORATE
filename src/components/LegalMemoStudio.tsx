@@ -271,16 +271,32 @@ export function LegalMemoStudio({
   const [memoStylePreset, setMemoStylePreset] =
     useState<DocumentStylePreset>("korporat_modern");
   const [showPrintA4, setShowPrintA4] = useState(false);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [exportNotice, setExportNotice] = useState<{
+    type: "error" | "success";
+    text: string;
+  } | null>(null);
 
   const handleExportDocx = async () => {
     if (!activeMemo) return;
     setIsExportingDocx(true);
+    setExportNotice(null);
     try {
       await exportLegalDocx(
         memoResultToDocumentAST(activeMemo.memo, memoStylePreset),
         `Legal_Memo_${activeMemo.memo.perihal}`
       );
       onExportLogged("DOCX", activeMemo.memo.perihal);
+      setExportNotice({
+        type: "success",
+        text: "Berkas Word (.docx) siap diunduh.",
+      });
+    } catch (err) {
+      console.error("[LexaNusa Memo Export DOCX]", err);
+      setExportNotice({
+        type: "error",
+        text: "Berkas Word belum dapat diunduh. Silakan coba kembali atau gunakan Pratinjau Cetak A4.",
+      });
     } finally {
       setIsExportingDocx(false);
     }
@@ -288,11 +304,27 @@ export function LegalMemoStudio({
 
   const handleExportPdf = async () => {
     if (!activeMemo) return;
-    await exportLegalPdf(
-      memoResultToDocumentAST(activeMemo.memo, memoStylePreset),
-      `Legal_Memo_${activeMemo.memo.perihal}`
-    );
-    onExportLogged("PDF", activeMemo.memo.perihal);
+    setIsExportingPdf(true);
+    setExportNotice(null);
+    try {
+      await exportLegalPdf(
+        memoResultToDocumentAST(activeMemo.memo, memoStylePreset),
+        `Legal_Memo_${activeMemo.memo.perihal}`
+      );
+      onExportLogged("PDF", activeMemo.memo.perihal);
+      setExportNotice({
+        type: "success",
+        text: "Berkas PDF (.pdf) siap diunduh.",
+      });
+    } catch (err) {
+      console.error("[LexaNusa Memo Export PDF]", err);
+      setExportNotice({
+        type: "error",
+        text: "Berkas PDF belum dapat diunduh. Silakan coba kembali atau gunakan Pratinjau Cetak A4.",
+      });
+    } finally {
+      setIsExportingPdf(false);
+    }
   };
 
   return (
@@ -605,16 +637,21 @@ export function LegalMemoStudio({
                   <button
                     type="button"
                     onClick={handleExportPdf}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E5E3] bg-white px-3 py-1.5 text-xs font-medium text-[#18181B] hover:bg-[#F8F8F7]"
+                    disabled={isExportingPdf}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4EF] bg-white px-3 py-1.5 text-xs font-medium text-[#0B2545] hover:border-[#1D4ED8] disabled:opacity-50"
                   >
-                    <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
-                    Unduh Memo (.pdf)
+                    {isExportingPdf ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+                    ) : (
+                      <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    )}
+                    {isExportingPdf ? "Menyiapkan PDF..." : "Unduh Memo (.pdf)"}
                   </button>
                   <button
                     type="button"
                     onClick={handleExportDocx}
                     disabled={isExportingDocx}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#111827] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1F2937] disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1E40AF] disabled:opacity-50"
                   >
                     {isExportingDocx ? (
                       <Loader2
@@ -624,10 +661,23 @@ export function LegalMemoStudio({
                     ) : (
                       <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
                     )}
-                    Unduh Memo (.docx)
+                    {isExportingDocx ? "Menyiapkan Word..." : "Unduh Memo (.docx)"}
                   </button>
                 </div>
               </div>
+
+              {exportNotice && (
+                <div
+                  role={exportNotice.type === "error" ? "alert" : "status"}
+                  className={`rounded-lg border px-4 py-2 text-xs ${
+                    exportNotice.type === "error"
+                      ? "border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C]"
+                      : "border-[#A7F3D0] bg-[#ECFDF5] font-medium text-[#047857]"
+                  }`}
+                >
+                  {exportNotice.text}
+                </div>
+              )}
 
               {showPrintA4 ? (
                 <DocumentPaperPreview

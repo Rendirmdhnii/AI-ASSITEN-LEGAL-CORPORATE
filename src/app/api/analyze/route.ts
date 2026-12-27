@@ -315,8 +315,19 @@ export async function POST(request: Request) {
       const buffer = Buffer.from(arrayBuffer);
 
       if (lowerName.endsWith(".docx")) {
-        const result = await mammoth.extractRawText({ buffer });
-        extractedPlainText = result.value.trim();
+        try {
+          const result = await mammoth.extractRawText({ buffer });
+          extractedPlainText = result.value.trim();
+        } catch (docErr) {
+          console.error("[LexaNusa /api/analyze] mammoth extract failed:", docErr);
+          return NextResponse.json(
+            {
+              error:
+                "Berkas .docx tidak dapat dibaca. Pastikan berkas tidak rusak atau terproteksi kata sandi.",
+            },
+            { status: 400 }
+          );
+        }
         if (!extractedPlainText) {
           return NextResponse.json(
             {
@@ -361,7 +372,7 @@ export async function POST(request: Request) {
         );
       }
     } else {
-      const body = (await request.json()) as {
+      let body: {
         documentName?: string;
         textContent?: string;
         playbookRules?: PlaybookRule[];
@@ -372,6 +383,14 @@ export async function POST(request: Request) {
         division?: LegalDivision;
         litigationSubMode?: LitigationSubMode;
       };
+      try {
+        body = (await request.json()) as typeof body;
+      } catch {
+        return NextResponse.json(
+          { error: "Data permintaan tidak valid. Silakan muat ulang dan coba kembali." },
+          { status: 400 }
+        );
+      }
       documentName = body.documentName?.trim() || "Dokumen_Sampel.txt";
       extractedPlainText = body.textContent?.trim() || "";
       if (body.institution) institution = body.institution;
@@ -488,6 +507,7 @@ export async function POST(request: Request) {
       analyzedAt: new Date().toISOString(),
     });
   } catch (error) {
+    console.error("[LexaNusa /api/analyze] Error:", error);
     const { status, message, retryable } = formatGeminiError(error);
     return NextResponse.json({ error: message, retryable }, { status });
   }

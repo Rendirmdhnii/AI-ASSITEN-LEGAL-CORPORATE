@@ -464,6 +464,35 @@ export function UniversalComparator({
 
   const samplePair = SAMPLE_COMPARE_PAIRS[institution];
 
+  const [exportingFmt, setExportingFmt] = useState<"docx" | "pdf" | null>(null);
+  const [exportNotice, setExportNotice] = useState<{
+    type: "error" | "success";
+    text: string;
+  } | null>(null);
+
+  const handleExportCompare = async (fmt: "docx" | "pdf") => {
+    if (!result || exportingFmt) return;
+    setExportingFmt(fmt);
+    setExportNotice(null);
+    try {
+      if (fmt === "docx") {
+        await exportUniversalCompareDocx(result);
+        setExportNotice({ type: "success", text: "Berkas Word (.docx) siap diunduh." });
+      } else {
+        await exportUniversalComparePdf(result);
+        setExportNotice({ type: "success", text: "Berkas PDF (.pdf) siap diunduh." });
+      }
+    } catch (err) {
+      console.error("[LexaNusa Compare Export]", err);
+      setExportNotice({
+        type: "error",
+        text: "Berkas belum dapat diunduh. Silakan coba kembali.",
+      });
+    } finally {
+      setExportingFmt(null);
+    }
+  };
+
   return (
     <div className="space-y-5">
       {/* Mode Selector + Sample Button */}
@@ -764,22 +793,45 @@ export function UniversalComparator({
                   )}
                 <button
                   type="button"
-                  onClick={() => exportUniversalCompareDocx(result)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#E5E5E3] bg-white px-2.5 py-1.5 text-xs font-medium text-[#18181B] hover:border-[#111827]"
+                  disabled={exportingFmt !== null}
+                  onClick={() => handleExportCompare("docx")}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#DCE4EF] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0B2545] hover:border-[#1D4ED8] disabled:opacity-50"
                 >
-                  <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  .docx
+                  {exportingFmt === "docx" ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+                  ) : (
+                    <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  )}
+                  {exportingFmt === "docx" ? "Menyiapkan..." : ".docx"}
                 </button>
                 <button
                   type="button"
-                  onClick={() => exportUniversalComparePdf(result)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#111827] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[#1F2937]"
+                  disabled={exportingFmt !== null}
+                  onClick={() => handleExportCompare("pdf")}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#1D4ED8] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[#1E40AF] disabled:opacity-50"
                 >
-                  <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  .pdf
+                  {exportingFmt === "pdf" ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+                  ) : (
+                    <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  )}
+                  {exportingFmt === "pdf" ? "Menyiapkan..." : ".pdf"}
                 </button>
               </div>
             </div>
+
+            {exportNotice && (
+              <div
+                role={exportNotice.type === "error" ? "alert" : "status"}
+                className={`rounded-lg border px-3.5 py-2 text-xs ${
+                  exportNotice.type === "error"
+                    ? "border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C]"
+                    : "border-[#A7F3D0] bg-[#ECFDF5] font-medium text-[#047857]"
+                }`}
+              >
+                {exportNotice.text}
+              </div>
+            )}
 
             {/* Strengths & Gaps Grid */}
             <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
