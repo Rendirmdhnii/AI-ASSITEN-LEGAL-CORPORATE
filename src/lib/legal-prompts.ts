@@ -67,17 +67,51 @@ export function getInstitutionRubricPrompt(
   }
 }
 
+export function getSubContextFocusPrompt(
+  institution: InstitutionType = "perusahaan",
+  subContext?: string,
+  chiefCounselReview?: boolean,
+  litigationSubMode?: LitigationSubMode
+): string {
+  const parts: string[] = [];
+  if (subContext && subContext.trim()) {
+    parts.push(
+      `SUB-KONTEKS / BIDANG AKTIF: ${subContext.trim()}${
+        institution === "perusahaan" &&
+        subContext.toLowerCase().includes("litigasi") &&
+        litigationSubMode
+          ? ` (Sub-Mode: ${litigationSubMode})`
+          : ""
+      }.`
+    );
+  }
+  if (institution === "perusahaan" && chiefCounselReview) {
+    parts.push(
+      "SUPERVISI PIMPINAN AKTIF (CHIEF LEGAL COUNSEL): Selain analisis teknis mendalam pada divisi operasional terpilih, wajib sertakan sintesis eksekutif level Direksi/Komisaris yang mencakup eksposur finansial & reputasi, fiduciary duty Direksi (UU PT), serta rekomendasi keputusan bisnis tegas (Go / Go with Conditions / No-Go)."
+    );
+  }
+  return parts.join("\n");
+}
+
 export function buildAnalyzeSystemPrompt(
   playbookRules: PlaybookRule[],
   retrievedStatutes: StatuteCorpusEntry[],
   division: LegalDivision = "Legal Corporate",
   litigationSubMode?: LitigationSubMode,
-  institution: InstitutionType = "perusahaan"
+  institution: InstitutionType = "perusahaan",
+  subContext?: string,
+  chiefCounselReview?: boolean
 ): string {
+  const subFocus = getSubContextFocusPrompt(
+    institution,
+    subContext,
+    chiefCounselReview,
+    litigationSubMode
+  );
   return `Anda adalah Principal Legal Counsel senior di Indonesia pada platform LexaNusa.
 
 ${getInstitutionRubricPrompt(institution)}
-${getDivisionFocusPrompt(division, litigationSubMode)}
+${subFocus || getDivisionFocusPrompt(division, litigationSubMode)}
 
 ${ANTI_HALLUCINATION_RULES}
 
@@ -189,9 +223,17 @@ export function buildMemoSystemPrompt(
   retrievedStatutes: StatuteCorpusEntry[],
   input: LegalMemoInput
 ): string {
+  const inst = input.institution || "perusahaan";
+  const subFocus = getSubContextFocusPrompt(
+    inst,
+    input.subContext,
+    input.chiefCounselReview,
+    input.litigationSubMode
+  );
   return `Anda adalah Tim Penasihat Hukum Senior (Multi-Counsel Panel) yang menyusun Legal Memorandum & Rencana Mitigasi Risiko resmi bergaya firma hukum korporasi papan atas di Indonesia.
 
-${getDivisionFocusPrompt(input.divisi, input.litigationSubMode)}
+${getInstitutionRubricPrompt(inst)}
+${subFocus || getDivisionFocusPrompt(input.divisi, input.litigationSubMode)}
 
 ${ANTI_HALLUCINATION_RULES}
 

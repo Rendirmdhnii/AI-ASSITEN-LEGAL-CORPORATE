@@ -4,15 +4,20 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   Check,
+  ChevronDown,
   ChevronLeft,
+  ChevronRight,
   Copy,
   Download,
   FileText,
   Loader2,
+  Mic,
   PenLine,
   Search,
   Send,
 } from "lucide-react";
+import { VoiceNoteTrigger } from "@/components/VoiceNoteTrigger";
+import { anonymizeIndonesianPii } from "@/lib/anonymizer";
 import {
   DOCUMENT_CATALOG,
   getCategoriesForInstitution,
@@ -33,9 +38,19 @@ import type {
 
 interface DraftingStudioProps {
   institution: InstitutionType;
+  subContextLabel?: string;
+  chiefCounselReview?: boolean;
   playbookRules: PlaybookRule[];
   customCorpus: StatuteCorpusEntry[];
   preselectedDocId?: string | null;
+  pendingVoiceDraft?: {
+    id: number;
+    prompt: string;
+    transcript: string;
+    documentTypeHint?: string | null;
+    mode: "draft" | "revise";
+  } | null;
+  onConsumeVoiceDraft?: () => void;
   onClearPreselected?: () => void;
   onGoToCompleteness?: () => void;
   onDraftGenerated: (documentName: string, category: string) => void;
@@ -313,9 +328,13 @@ const SCHEMA_FIELDS: Record<DocumentFormSchemaType, FieldDef[]> = {
 
 export function DraftingStudio({
   institution,
+  subContextLabel,
+  chiefCounselReview = false,
   playbookRules,
   customCorpus,
   preselectedDocId,
+  pendingVoiceDraft,
+  onConsumeVoiceDraft,
   onClearPreselected,
   onGoToCompleteness,
   onDraftGenerated,
@@ -326,6 +345,8 @@ export function DraftingStudio({
   const [studioMode, setStudioMode] = useState<"custom" | "structured">(
     "custom"
   );
+  const [voiceTranscript, setVoiceTranscript] = useState<string | null>(null);
+  const [showTranscript, setShowTranscript] = useState(false);
 
   // Custom Prompt Mode state
   const [customPrompt, setCustomPrompt] = useState("");
@@ -483,8 +504,12 @@ export function DraftingStudio({
     return { ok: true, data: parsed, error: null, retryable: false };
   };
 
-  const runCustomDraft = async () => {
-    if (isGenerating || !customPrompt.trim()) return;
+  const runCustomDraft = async (
+    overridePrompt?: string,
+    overrideDocTypeHint?: string
+  ) => {
+    const promptToUse = (overridePrompt ?? customPrompt).trim();
+    if (isGenerating || !promptToUse) return;
     setErrorMessage(null);
     setErrorRetryable(false);
     setLastFailedAction(null);
@@ -496,10 +521,12 @@ export function DraftingStudio({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           mode: "custom",
-          customPrompt: customPrompt.trim(),
-          documentTypeHint,
+          customPrompt: promptToUse,
+          documentTypeHint: overrideDocTypeHint || documentTypeHint,
           negotiationPosture: customPosture,
           institution,
+          subContext: subContextLabel,
+          chiefCounselReview,
           playbookRules,
           customCorpus,
         }),
@@ -656,14 +683,14 @@ export function DraftingStudio({
     await runStructuredDraft();
   };
 
-  const runApplyRevision = async () => {
-    if (!draftText.trim() || !revisionInput.trim() || isRevising) return;
+  const runApplyRevision = async (overrideInstruction?: string) => {
+    const instruction = (overrideInstruction ?? revisionInput).trim();
+    if (!draftText.trim() || !instruction || isRevising) return;
     setErrorMessage(null);
     setErrorRetryable(false);
     setLastFailedAction(null);
     setIsRevising(true);
 
-    const instruction = revisionInput.trim();
     try {
       const res = await fetch("/api/draft", {
         method: "POST",
@@ -674,6 +701,8 @@ export function DraftingStudio({
           revisionInstruction: instruction,
           documentTitle: activeDocTitle,
           institution,
+          subContext: subContextLabel,
+          chiefCounselReview,
           playbookRules,
           customCorpus,
         }),
@@ -731,6 +760,27 @@ export function DraftingStudio({
     else if (lastFailedAction === "structured") await runStructuredDraft();
     else if (lastFailedAction === "revise") await runApplyRevision();
   };
+
+  useEffect(() => {
+    if (!pendingVoiceDraft) return;
+    setVoiceTranscript(pendingVoiceDraft.transcript);
+    setShowTranscript(false);
+    onConsumeVoiceDraft?.();
+
+    if (pendingVoiceDraft.mode === "revise" && draftText.trim()) {
+      setRevisionInput(pendingVoiceDraft.prompt);
+      void runApplyRevision(pendingVoiceDraft.prompt);
+      return;
+    }
+
+    setStudioMode("custom");
+    setCustomPrompt(pendingVoiceDraft.prompt);
+    void runCustomDraft(
+      pendingVoiceDraft.prompt,
+      pendingVoiceDraft.documentTypeHint || undefined
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingVoiceDraft?.id]);
 
   const handleCopy = async () => {
     if (!draftText) return;
@@ -857,6 +907,32 @@ export function DraftingStudio({
         )}
       </div>
 
+      {/* Quiet Collapsible Voice Note Transcript Strip */}
+      {voiceTranscript && (
+        <div className="mb-3 rounded-xl border border-[#E5E5E3] bg-white px-3.5 py-2.5 text-xs">
+          <button
+            type="button"
+            onClick={() => setShowTranscript((p) => !p)}
+            className="flex w-full items-center justify-between gap-2 text-left text-[#52525B] hover:text-[#18181B]"
+          >
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <Mic className="h-3.5 w-3.5 text-[#111827]" strokeWidth={1.75} />
+              Dibuat dari perintah suara (VN)
+            </span>
+            {showTranscript ? (
+              <ChevronDown className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+            ) : (
+              <ChevronRight className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+            )}
+          </button>
+          {showTranscript && (
+            <p className="mt-2 border-t border-[#E5E5E3] pt-2 text-xs leading-relaxed text-[#52525B]">
+              &ldquo;{voiceTranscript}&rdquo;
+            </p>
+          )}
+        </div>
+      )}
+
       {/* Missing Fields Placeholder Checklist */}
       {draftText && missingFields.length > 0 && (
         <div className="mb-3 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3.5">
@@ -936,11 +1012,26 @@ export function DraftingStudio({
                 className="w-full rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] py-2 pl-8 pr-3 text-xs text-[#18181B] placeholder:text-[#71717A] focus:border-[#111827] focus:bg-white focus:outline-none disabled:opacity-50"
               />
             </div>
-            <button
-              type="submit"
-              disabled={isRevising || !revisionInput.trim()}
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#111827] px-3.5 py-2 text-xs font-medium text-white transition hover:bg-[#1F2937] disabled:opacity-50"
-            >
+            <div className="flex shrink-0 items-center gap-1.5">
+              <VoiceNoteTrigger
+                institution={institution}
+                mode="revise"
+                variant="compact"
+                disabled={isRevising}
+                onResult={(vn) => {
+                  const safeRev = anonymizeIndonesianPii(
+                    vn.instruksi_rapi
+                  ).maskedText;
+                  setVoiceTranscript(vn.transkrip_asli);
+                  setRevisionInput(safeRev);
+                  void runApplyRevision(safeRev);
+                }}
+              />
+              <button
+                type="submit"
+                disabled={isRevising || !revisionInput.trim()}
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#111827] px-3.5 py-2 text-xs font-medium text-white transition hover:bg-[#1F2937] disabled:opacity-50"
+              >
               {isRevising ? (
                 <>
                   <Loader2
@@ -955,7 +1046,8 @@ export function DraftingStudio({
                   Terapkan Revisi
                 </>
               )}
-            </button>
+              </button>
+            </div>
           </div>
           {revisionSavedNotice && (
             <p className="mt-1.5 text-[11px] font-medium text-[#065F46]">
@@ -1000,6 +1092,30 @@ export function DraftingStudio({
             onSubmit={handleGenerateCustom}
             className="space-y-4 rounded-xl border border-[#E5E5E3] bg-white p-6 lg:col-span-5"
           >
+            {/* Inline Voice Note Bar in Perintah Bebas */}
+            <div className="rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-3">
+              <p className="mb-2 text-[11px] font-medium text-[#52525B]">
+                Perintah Suara (VN) langsung susun draf tanpa mengetik:
+              </p>
+              <VoiceNoteTrigger
+                institution={institution}
+                mode="draft"
+                label="Rekam VN Draf"
+                disabled={isGenerating}
+                onResult={(vn) => {
+                  const safePrompt = anonymizeIndonesianPii(
+                    vn.instruksi_rapi
+                  ).maskedText;
+                  setVoiceTranscript(vn.transkrip_asli);
+                  setCustomPrompt(safePrompt);
+                  void runCustomDraft(
+                    safePrompt,
+                    vn.jenis_dokumen_terdeteksi || undefined
+                  );
+                }}
+              />
+            </div>
+
             <div>
               <label className="block text-xs font-semibold text-[#18181B]">
                 Instruksi Penyusunan Dokumen

@@ -54,6 +54,8 @@ export async function POST(request: Request) {
       currentDraft?: string;
       revisionInstruction?: string;
       documentTitle?: string;
+      subContext?: string;
+      chiefCounselReview?: boolean;
       // structured mode
       studioPayload?: StudioDraftPayload;
       input?: DraftContractInput;
@@ -85,17 +87,28 @@ export async function POST(request: Request) {
         12
       );
 
+      const clcNote =
+        institution === "perusahaan" && body.chiefCounselReview
+          ? "\n- Supervisi Pimpinan (Chief Legal Counsel): Terapkan standar perlindungan eksekutif Direksi."
+          : "";
+      const subContextNote = body.subContext
+        ? `\n- Konteks Bidang: ${body.subContext}`
+        : "";
+
       const { response, model } = await generateContentWithRetry(client, {
         contents: [
           {
             role: "user",
             parts: [
               {
-                text: buildCustomDraftUserPrompt(
-                  promptText,
-                  body.documentTypeHint || "Deteksi Otomatis dari Perintah",
-                  body.negotiationPosture || "Seimbang"
-                ),
+                text:
+                  buildCustomDraftUserPrompt(
+                    promptText,
+                    body.documentTypeHint || "Deteksi Otomatis dari Perintah",
+                    body.negotiationPosture || "Seimbang"
+                  ) +
+                  subContextNote +
+                  clcNote,
               },
             ],
           },

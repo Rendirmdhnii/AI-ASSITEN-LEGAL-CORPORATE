@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Download,
@@ -14,8 +14,14 @@ import { CitationPill } from "@/components/CitationInspectorDrawer";
 import { DivisionSelector } from "@/components/DivisionSelector";
 import { FourPerspectivePanel } from "@/components/FourPerspectivePanel";
 import { RiskPill } from "@/components/LegalBadges";
+import { VoiceNoteTrigger } from "@/components/VoiceNoteTrigger";
+import { anonymizeIndonesianPii } from "@/lib/anonymizer";
 import { getInstitutionProfile } from "@/lib/document-catalog";
 import { exportLegalMemoDocx, exportLegalMemoPdf } from "@/lib/exporters";
+import {
+  getDefaultSubContext,
+  getSubContextOption,
+} from "@/lib/institution-context";
 import { SAMPLE_MEMO_CASES } from "@/lib/sample-contracts";
 import type {
   InstitutionType,
@@ -34,6 +40,12 @@ interface LegalMemoStudioProps {
   activeMemo: LegalMemoSession | null;
   playbookRules: PlaybookRule[];
   customCorpus: StatuteCorpusEntry[];
+  pendingVoiceMemo?: {
+    id: number;
+    prompt: string;
+    transcript: string;
+  } | null;
+  onConsumeVoiceMemo?: () => void;
   onMemoCreated: (session: LegalMemoSession) => void;
   onInspectCitation: (citation: VerifiedCitation) => void;
   onExportLogged: (format: "DOCX" | "PDF", perihal: string) => void;
@@ -54,20 +66,29 @@ export function LegalMemoStudio({
   activeMemo,
   playbookRules,
   customCorpus,
+  pendingVoiceMemo,
+  onConsumeVoiceMemo,
   onMemoCreated,
   onInspectCitation,
   onExportLogged,
 }: LegalMemoStudioProps) {
   const fileRef = useRef<HTMLInputElement | null>(null);
-  const [divisi, setDivisi] = useState<LegalDivision>(
-    getInstitutionProfile(institution).defaultDivision
+  const [subContextId, setSubContextId] = useState<string>(
+    getDefaultSubContext(institution)
   );
+  const [chiefCounselReview, setChiefCounselReview] = useState(false);
   const [litigationSubMode, setLitigationSubMode] =
     useState<LitigationSubMode>("Perdata");
   const [perihal, setPerihal] = useState("");
   const [posisiKlien, setPosisiKlien] = useState("");
   const [kronologiFakta, setKronologiFakta] = useState("");
   const [supportingFile, setSupportingFile] = useState<File | null>(null);
+  const [voiceTranscript, setVoiceTranscript] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSubContextId(getDefaultSubContext(institution));
+    if (institution !== "perusahaan") setChiefCounselReview(false);
+  }, [institution]);
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -134,14 +155,58 @@ export function LegalMemoStudio({
     }
   };
 
+  const resolveDivisionFromContext = (): LegalDivision => {
+    if (institution === "perusahaan") {
+      if (subContextId === "legal_operation") return "Legal Operation";
+      if (subContextId === "legal_litigasi") return "Legal Litigasi";
+      return "Legal Corporate";
+    }
+    return getInstitutionProfile(institution).defaultDivision;
+  };
+
+  useEffect(() => {
+    if (!pendingVoiceMemo) return;
+    const safePrompt = anonymizeIndonesianPii(pendingVoiceMemo.prompt).maskedText;
+    const autoPerihal = safePrompt.slice(0, 90);
+    setPerihal(autoPerihal);
+    setPosisiKlien(getInstitutionProfile(institution).label);
+    setKronologiFakta(safePrompt);
+    setVoiceTranscript(pendingVoiceMemo.transcript);
+    onConsumeVoiceMemo?.();
+    void runMemoGeneration(
+      {
+        institution,
+        subContext: getSubContextOption(institution, subContextId).label,
+        chiefCounselReview:
+          institution === "perusahaan" ? chiefCounselReview : false,
+        divisi: resolveDivisionFromContext(),
+        litigationSubMode:
+          institution === "perusahaan" && subContextId === "legal_litigasi"
+            ? litigationSubMode
+            : undefined,
+        perihal: autoPerihal,
+        posisiKlien: getInstitutionProfile(institution).label,
+        kronologiFakta: safePrompt,
+      },
+      null
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingVoiceMemo?.id]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!perihal.trim() || !kronologiFakta.trim()) return;
     await runMemoGeneration(
       {
-        divisi,
+        institution,
+        subContext: getSubContextOption(institution, subContextId).label,
+        chiefCounselReview:
+          institution === "perusahaan" ? chiefCounselReview : false,
+        divisi: resolveDivisionFromContext(),
         litigationSubMode:
-          divisi === "Legal Litigasi" ? litigationSubMode : undefined,
+          institution === "perusahaan" && subContextId === "legal_litigasi"
+            ? litigationSubMode
+            : undefined,
         perihal: perihal.trim(),
         posisiKlien: posisiKlien.trim() || "Perusahaan Klien",
         kronologiFakta: kronologiFakta.trim(),
@@ -153,7 +218,13 @@ export function LegalMemoStudio({
   const handleSampleClick = async (sampleIndex: number) => {
     const sample = SAMPLE_MEMO_CASES[sampleIndex];
     if (!sample) return;
-    setDivisi(sample.input.divisi);
+    if (institution === "perusahaan") {
+      setSubContextId(
+        sample.input.divisi === "Legal Litigasi"
+          ? "legal_litigasi"
+          : "legal_corporate"
+      );
+    }
     if (sample.input.litigationSubMode) {
       setLitigationSubMode(sample.input.litigationSubMode);
     }
@@ -161,7 +232,16 @@ export function LegalMemoStudio({
     setPosisiKlien(sample.input.posisiKlien);
     setKronologiFakta(sample.input.kronologiFakta);
     setSupportingFile(null);
-    await runMemoGeneration(sample.input, null);
+    await runMemoGeneration(
+      {
+        ...sample.input,
+        institution,
+        subContext: getSubContextOption(institution, subContextId).label,
+        chiefCounselReview:
+          institution === "perusahaan" ? chiefCounselReview : false,
+      },
+      null
+    );
   };
 
   const handleExportDocx = async () => {
@@ -221,17 +301,44 @@ export function LegalMemoStudio({
             onSubmit={handleSubmit}
             className="space-y-4 rounded-xl border border-[#E5E5E3] bg-white p-6"
           >
-            <div>
-              <label className="mb-2 block text-xs font-medium text-[#18181B]">
-                Divisi Legal
-              </label>
-              <DivisionSelector
-                division={divisi}
-                litigationSubMode={litigationSubMode}
-                onChangeDivision={setDivisi}
-                onChangeLitigationSubMode={setLitigationSubMode}
+            <DivisionSelector
+              institution={institution}
+              subContextId={subContextId}
+              chiefCounselReview={chiefCounselReview}
+              litigationSubMode={litigationSubMode}
+              onChangeSubContext={setSubContextId}
+              onToggleChiefCounsel={setChiefCounselReview}
+              onChangeLitigationSubMode={setLitigationSubMode}
+            />
+
+            <div className="rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-3">
+              <p className="mb-2 text-[11px] font-medium text-[#52525B]">
+                Atau kirim Voice Note (VN) kronologi perkara:
+              </p>
+              <VoiceNoteTrigger
+                institution={institution}
+                mode="memo"
+                label="Rekam VN Perkara"
+                disabled={isGenerating}
+                onResult={(vn) => {
+                  const safe = anonymizeIndonesianPii(vn.instruksi_rapi).maskedText;
+                  setVoiceTranscript(vn.transkrip_asli);
+                  if (!perihal.trim()) setPerihal(safe.slice(0, 90));
+                  setKronologiFakta((prev) =>
+                    prev.trim() ? `${prev.trim()}\n\n${safe}` : safe
+                  );
+                }}
               />
             </div>
+
+            {voiceTranscript && (
+              <div className="rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-3 py-2 text-[11px] text-[#52525B]">
+                <strong className="text-[#18181B]">
+                  Transkrip Voice Note:
+                </strong>{" "}
+                {voiceTranscript}
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-medium text-[#18181B]">

@@ -75,6 +75,22 @@ export interface CompletenessAnalysisResult {
   daftar_sitasi: VerifiedCitation[];
 }
 
+export type VoiceCommandMode =
+  | "auto"
+  | "draft"
+  | "revise"
+  | "lbh"
+  | "memo"
+  | "chat";
+
+export interface VoiceCommandResult {
+  transkrip_asli: string;
+  instruksi_rapi: string;
+  intent: "draft" | "revise" | "memo" | "lbh" | "chat";
+  jenis_dokumen_terdeteksi: string | null;
+  rekomendasi_instansi: InstitutionType | null;
+}
+
 export type LegalDivision =
   | "Legal Corporate"
   | "Legal Operation"
@@ -421,6 +437,8 @@ export interface MitigationMatrixRow {
 
 export interface LegalMemoInput {
   institution?: InstitutionType;
+  subContext?: string;
+  chiefCounselReview?: boolean;
   divisi: LegalDivision;
   litigationSubMode?: LitigationSubMode;
   perihal: string;

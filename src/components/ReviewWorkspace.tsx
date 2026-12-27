@@ -62,9 +62,11 @@ interface ReviewWorkspaceProps {
   institution: InstitutionType;
   activeSession: ActiveWorkspaceSession | null;
   playbookRules: PlaybookRule[];
-  division: LegalDivision;
+  subContextId: string;
+  chiefCounselReview: boolean;
   litigationSubMode: LitigationSubMode;
-  onChangeDivision: (d: LegalDivision) => void;
+  onChangeSubContext: (id: string) => void;
+  onToggleChiefCounsel: (enabled: boolean) => void;
   onChangeLitigationSubMode: (m: LitigationSubMode) => void;
   isAnalyzing: boolean;
   errorMessage: string | null;
@@ -92,9 +94,11 @@ export function ReviewWorkspace({
   institution,
   activeSession,
   playbookRules,
-  division,
+  subContextId,
+  chiefCounselReview,
   litigationSubMode,
-  onChangeDivision,
+  onChangeSubContext,
+  onToggleChiefCounsel,
   onChangeLitigationSubMode,
   isAnalyzing,
   errorMessage,
@@ -216,7 +220,7 @@ export function ReviewWorkspace({
               strokeWidth={1.75}
             />
             <h1 className="text-base font-semibold text-[#18181B]">
-              Sedang Memeriksa Dokumen ({division})
+              Sedang Memeriksa Dokumen ({activeProfile.shortLabel})
             </h1>
           </div>
           <p className="mt-1.5 text-sm text-[#52525B]">
@@ -316,15 +320,15 @@ export function ReviewWorkspace({
           </div>
         )}
 
-        {/* Legal Division Selector right above dropzone */}
-        <div className="mt-6 space-y-2">
-          <p className="text-xs font-medium text-[#52525B]">
-            Konteks Divisi Legal
-          </p>
+        {/* Dynamic Institution Sub-Context & Corporate Hierarchy Selector */}
+        <div className="mt-6">
           <DivisionSelector
-            division={division}
+            institution={institution}
+            subContextId={subContextId}
+            chiefCounselReview={chiefCounselReview}
             litigationSubMode={litigationSubMode}
-            onChangeDivision={onChangeDivision}
+            onChangeSubContext={onChangeSubContext}
+            onToggleChiefCounsel={onToggleChiefCounsel}
             onChangeLitigationSubMode={onChangeLitigationSubMode}
           />
         </div>

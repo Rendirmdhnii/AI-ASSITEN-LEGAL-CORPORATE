@@ -11,6 +11,7 @@ import {
   FileSearch,
   HeartHandshake,
   Menu,
+  Mic,
   PenLine,
   Scale,
   X,
@@ -27,11 +28,16 @@ import { LegalMemoStudio } from "@/components/LegalMemoStudio";
 import { PiiAnonymizerBar } from "@/components/PiiAnonymizerBar";
 import { PlaybookManager } from "@/components/PlaybookManager";
 import { ReviewWorkspace } from "@/components/ReviewWorkspace";
+import { VoiceNoteTrigger } from "@/components/VoiceNoteTrigger";
 import { anonymizeIndonesianPii } from "@/lib/anonymizer";
 import {
   INSTITUTION_PROFILES,
   getInstitutionProfile,
 } from "@/lib/document-catalog";
+import {
+  getDefaultSubContext,
+  getSubContextOption,
+} from "@/lib/institution-context";
 import {
   exportExecutiveReportPdf,
   exportRedlineMemoDocx,
@@ -60,6 +66,7 @@ import type {
   RedlineDecisionStatus,
   StatuteCorpusEntry,
   VerifiedCitation,
+  VoiceCommandResult,
 } from "@/types/legal";
 
 const WORKFLOW_NAV: {
@@ -98,11 +105,34 @@ export function LexaNusaApp() {
     "library" | "history"
   >("library");
 
-  // Institution & Division Context
+  // Institution & Sub-Context Hierarchy
   const [institution, setInstitution] = useState<InstitutionType>("perusahaan");
-  const [division, setDivision] = useState<LegalDivision>("Legal Corporate");
+  const [subContextId, setSubContextId] = useState<string>(
+    getDefaultSubContext("perusahaan")
+  );
+  const [chiefCounselReview, setChiefCounselReview] = useState<boolean>(false);
   const [litigationSubMode, setLitigationSubMode] =
     useState<LitigationSubMode>("Perdata");
+
+  // Global Voice Note Command Modal & Pending Auto-Executions
+  const [vnModalOpen, setVnModalOpen] = useState(false);
+  const [pendingVoiceDraft, setPendingVoiceDraft] = useState<{
+    id: number;
+    prompt: string;
+    transcript: string;
+    documentTypeHint?: string | null;
+    mode: "draft" | "revise";
+  } | null>(null);
+  const [pendingVoiceMemo, setPendingVoiceMemo] = useState<{
+    id: number;
+    prompt: string;
+    transcript: string;
+  } | null>(null);
+  const [pendingVoiceLbh, setPendingVoiceLbh] = useState<{
+    id: number;
+    prompt: string;
+    transcript: string;
+  } | null>(null);
 
   // PII Anonymizer state for Single Document Review
   const [reviewPiiEnabled, setReviewPiiEnabled] = useState(true);
@@ -155,7 +185,8 @@ export function LexaNusaApp() {
     const savedActiveMemoId = LegalStorageService.getActiveMemoId();
 
     setInstitution(savedInstitution);
-    setDivision(getInstitutionProfile(savedInstitution).defaultDivision);
+    setSubContextId(getDefaultSubContext(savedInstitution));
+    setChiefCounselReview(false);
     setPlaybookRules(savedRules);
     setCustomCorpus(savedCorpus);
     setSessions(savedSessions);
@@ -191,7 +222,68 @@ export function LexaNusaApp() {
   const handleInstitutionChange = (nextInst: InstitutionType) => {
     setInstitution(nextInst);
     LegalStorageService.saveInstitution(nextInst);
-    setDivision(getInstitutionProfile(nextInst).defaultDivision);
+    setSubContextId(getDefaultSubContext(nextInst));
+    if (nextInst !== "perusahaan") {
+      setChiefCounselReview(false);
+    }
+  };
+
+  const activeSubContext = useMemo(
+    () => getSubContextOption(institution, subContextId),
+    [institution, subContextId]
+  );
+
+  const resolvedDivision: LegalDivision = useMemo(() => {
+    if (institution === "perusahaan") {
+      if (subContextId === "legal_operation") return "Legal Operation";
+      if (subContextId === "legal_litigasi") return "Legal Litigasi";
+      return "Legal Corporate";
+    }
+    return getInstitutionProfile(institution).defaultDivision;
+  }, [institution, subContextId]);
+
+  const handleGlobalVoiceCommand = (vn: VoiceCommandResult) => {
+    const safePrompt = anonymizeIndonesianPii(vn.instruksi_rapi).maskedText;
+    const triggerId = Date.now();
+    setVnModalOpen(false);
+
+    if (vn.intent === "memo") {
+      setMemoAuditTab("memo");
+      setActiveView("memo_audit");
+      setPendingVoiceMemo({
+        id: triggerId,
+        prompt: safePrompt,
+        transcript: vn.transkrip_asli,
+      });
+      return;
+    }
+
+    if (vn.intent === "lbh") {
+      setActiveView("lbh");
+      setPendingVoiceLbh({
+        id: triggerId,
+        prompt: safePrompt,
+        transcript: vn.transkrip_asli,
+      });
+      return;
+    }
+
+    if (vn.intent === "chat" && activeSession) {
+      setReviewSubMode("single");
+      setActiveView("review");
+      void handleSendChat(safePrompt);
+      return;
+    }
+
+    // Default: "draft" or "revise" -> Studio Draf auto-execution
+    setActiveView("drafting");
+    setPendingVoiceDraft({
+      id: triggerId,
+      prompt: safePrompt,
+      transcript: vn.transkrip_asli,
+      documentTypeHint: vn.jenis_dokumen_terdeteksi,
+      mode: vn.intent === "revise" ? "revise" : "draft",
+    });
   };
 
   const activeSession = useMemo(
@@ -294,9 +386,14 @@ export function LexaNusaApp() {
             documentName: file.name,
             textContent: masked,
             institution,
-            division,
+            subContext: activeSubContext.label,
+            chiefCounselReview:
+              institution === "perusahaan" ? chiefCounselReview : false,
+            division: resolvedDivision,
             litigationSubMode:
-              division === "Legal Litigasi" ? litigationSubMode : undefined,
+              institution === "perusahaan" && subContextId === "legal_litigasi"
+                ? litigationSubMode
+                : undefined,
             playbookRules,
             customCorpus,
           }),
@@ -305,8 +402,13 @@ export function LexaNusaApp() {
         const formData = new FormData();
         formData.append("file", file);
         formData.append("institution", institution);
-        formData.append("division", division);
-        if (division === "Legal Litigasi") {
+        formData.append("subContext", activeSubContext.label);
+        formData.append(
+          "chiefCounselReview",
+          String(institution === "perusahaan" && chiefCounselReview)
+        );
+        formData.append("division", resolvedDivision);
+        if (institution === "perusahaan" && subContextId === "legal_litigasi") {
           formData.append("litigationSubMode", litigationSubMode);
         }
         formData.append("playbookRules", JSON.stringify(playbookRules));
@@ -330,8 +432,10 @@ export function LexaNusaApp() {
         data.rawText || "",
         data.analyzedAt || new Date().toISOString(),
         institution,
-        division,
-        division === "Legal Litigasi" ? litigationSubMode : undefined,
+        resolvedDivision,
+        institution === "perusahaan" && subContextId === "legal_litigasi"
+          ? litigationSubMode
+          : undefined,
         file.size
       );
     } catch {
@@ -365,9 +469,14 @@ export function LexaNusaApp() {
           documentName: sample.fileName,
           textContent: safeContent,
           institution,
-          division,
+          subContext: activeSubContext.label,
+          chiefCounselReview:
+            institution === "perusahaan" ? chiefCounselReview : false,
+          division: resolvedDivision,
           litigationSubMode:
-            division === "Legal Litigasi" ? litigationSubMode : undefined,
+            institution === "perusahaan" && subContextId === "legal_litigasi"
+              ? litigationSubMode
+              : undefined,
           playbookRules,
           customCorpus,
         }),
@@ -388,8 +497,10 @@ export function LexaNusaApp() {
         safeContent,
         data.analyzedAt || new Date().toISOString(),
         institution,
-        division,
-        division === "Legal Litigasi" ? litigationSubMode : undefined
+        resolvedDivision,
+        institution === "perusahaan" && subContextId === "legal_litigasi"
+          ? litigationSubMode
+          : undefined
       );
     } catch {
       setAnalyzeError("Terjadi gangguan koneksi saat memeriksa berkas contoh.");
@@ -904,6 +1015,27 @@ export function LexaNusaApp() {
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
+        {/* Desktop Slim Top Bar with Global Perintah VN */}
+        <div className="hidden items-center justify-between border-b border-[#E5E5E3] bg-white px-8 py-2.5 lg:flex">
+          <p className="text-xs text-[#71717A]">
+            <span className="font-medium text-[#18181B]">
+              {getInstitutionProfile(institution).label}
+            </span>{" "}
+            — {activeSubContext.label}
+            {institution === "perusahaan" && chiefCounselReview
+              ? " (Supervisi Chief Legal Counsel)"
+              : ""}
+          </p>
+          <button
+            type="button"
+            onClick={() => setVnModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#111827] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[#1F2937]"
+          >
+            <Mic className="h-3.5 w-3.5" strokeWidth={1.75} />
+            Perintah VN
+          </button>
+        </div>
+
         <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-[#E5E5E3] bg-white px-4 py-3 lg:hidden">
           <div className="flex items-center gap-2.5">
             <button
@@ -922,20 +1054,30 @@ export function LexaNusaApp() {
             </div>
           </div>
 
-          <select
-            aria-label="Pilih Profil Instansi"
-            value={institution}
-            onChange={(e) =>
-              handleInstitutionChange(e.target.value as InstitutionType)
-            }
-            className="rounded-md border border-[#E5E5E3] bg-[#F8F8F7] px-2 py-1 text-xs font-medium text-[#18181B]"
-          >
-            {INSTITUTION_PROFILES.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.shortLabel}
-              </option>
-            ))}
-          </select>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setVnModalOpen(true)}
+              className="inline-flex items-center gap-1 rounded-md bg-[#111827] px-2.5 py-1.5 text-xs font-medium text-white"
+            >
+              <Mic className="h-3.5 w-3.5" strokeWidth={1.75} />
+              VN
+            </button>
+            <select
+              aria-label="Pilih Profil Instansi"
+              value={institution}
+              onChange={(e) =>
+                handleInstitutionChange(e.target.value as InstitutionType)
+              }
+              className="rounded-md border border-[#E5E5E3] bg-[#F8F8F7] px-2 py-1 text-xs font-medium text-[#18181B]"
+            >
+              {INSTITUTION_PROFILES.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.shortLabel}
+                </option>
+              ))}
+            </select>
+          </div>
         </header>
 
         {hasApiKey === false && (
@@ -1025,9 +1167,11 @@ export function LexaNusaApp() {
                     institution={institution}
                     activeSession={activeSession}
                     playbookRules={playbookRules}
-                    division={division}
+                    subContextId={subContextId}
+                    chiefCounselReview={chiefCounselReview}
                     litigationSubMode={litigationSubMode}
-                    onChangeDivision={setDivision}
+                    onChangeSubContext={setSubContextId}
+                    onToggleChiefCounsel={setChiefCounselReview}
                     onChangeLitigationSubMode={setLitigationSubMode}
                     isAnalyzing={isAnalyzing}
                     errorMessage={analyzeError}
@@ -1070,9 +1214,15 @@ export function LexaNusaApp() {
           {activeView === "drafting" && (
             <DraftingStudio
               institution={institution}
+              subContextLabel={activeSubContext.label}
+              chiefCounselReview={
+                institution === "perusahaan" ? chiefCounselReview : false
+              }
               playbookRules={playbookRules}
               customCorpus={customCorpus}
               preselectedDocId={preselectedDraftDocId}
+              pendingVoiceDraft={pendingVoiceDraft}
+              onConsumeVoiceDraft={() => setPendingVoiceDraft(null)}
               onClearPreselected={() => setPreselectedDraftDocId(null)}
               onGoToCompleteness={() => setActiveView("completeness")}
               onDraftGenerated={(docName, category) =>
@@ -1133,6 +1283,8 @@ export function LexaNusaApp() {
                   activeMemo={activeMemo}
                   playbookRules={playbookRules}
                   customCorpus={customCorpus}
+                  pendingVoiceMemo={pendingVoiceMemo}
+                  onConsumeVoiceMemo={() => setPendingVoiceMemo(null)}
                   onMemoCreated={handleMemoCreated}
                   onInspectCitation={setInspectedCitation}
                   onExportLogged={(format, perihal) =>
@@ -1160,6 +1312,8 @@ export function LexaNusaApp() {
           {activeView === "lbh" && (
             <LbhIntakeStudio
               customCorpus={customCorpus}
+              pendingVoiceLbh={pendingVoiceLbh}
+              onConsumeVoiceLbh={() => setPendingVoiceLbh(null)}
               onInspectCitation={setInspectedCitation}
               onCaseProcessed={(title) =>
                 appendAuditLog(
@@ -1254,6 +1408,53 @@ export function LexaNusaApp() {
           </div>
         </footer>
       </div>
+
+      {/* Global Perintah VN Modal */}
+      {vnModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-[#18181B]/30"
+            onClick={() => setVnModalOpen(false)}
+          />
+          <div className="relative z-10 w-full max-w-md rounded-xl border border-[#E5E5E3] bg-white p-6 shadow-lg">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-[#18181B]">
+                  Perintah Suara (Voice Note)
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-[#52525B]">
+                  Rekam perintah langsung atau unggah VN WhatsApp. LexaNusa akan
+                  mentranskripsi, menyamarkan PII, lalu langsung mengeksekusi
+                  draf, memo, atau kronologi LBH tanpa perlu mengetik.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setVnModalOpen(false)}
+                className="rounded p-1 text-[#71717A] hover:bg-[#F8F8F7] hover:text-[#18181B]"
+                aria-label="Tutup modal perintah suara"
+              >
+                <X className="h-4 w-4" strokeWidth={1.75} />
+              </button>
+            </div>
+
+            <div className="mt-4 rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-3 text-xs text-[#52525B]">
+              Contoh ucapan: &ldquo;Buatkan perjanjian kerja sama bagi hasil
+              Pihak 1 sebesar 70% dan Pihak 2 sebesar 30% jangka waktu 2 tahun
+              sengketa di PN Surabaya.&rdquo;
+            </div>
+
+            <div className="mt-4">
+              <VoiceNoteTrigger
+                institution={institution}
+                mode="auto"
+                label="Mulai Rekam VN"
+                onResult={handleGlobalVoiceCommand}
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Global Citation Inspector Slide-Over Drawer */}
       <CitationInspectorDrawer

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { CitationPill } from "@/components/CitationInspectorDrawer";
 import { PiiAnonymizerBar } from "@/components/PiiAnonymizerBar";
+import { VoiceNoteTrigger } from "@/components/VoiceNoteTrigger";
 import { anonymizeIndonesianPii } from "@/lib/anonymizer";
 import { exportLbhSummaryDocx, exportLbhSummaryPdf } from "@/lib/exporters";
 import type {
@@ -23,6 +24,12 @@ import type {
 
 interface LbhIntakeStudioProps {
   customCorpus: StatuteCorpusEntry[];
+  pendingVoiceLbh?: {
+    id: number;
+    prompt: string;
+    transcript: string;
+  } | null;
+  onConsumeVoiceLbh?: () => void;
   onInspectCitation: (citation: VerifiedCitation) => void;
   onCaseProcessed: (title: string) => void;
 }
@@ -63,9 +70,12 @@ const DEMO_LBH_INPUT: LbhIntakeInput = {
 
 export function LbhIntakeStudio({
   customCorpus,
+  pendingVoiceLbh,
+  onConsumeVoiceLbh,
   onInspectCitation,
   onCaseProcessed,
 }: LbhIntakeStudioProps) {
+  const [voiceTranscript, setVoiceTranscript] = useState<string | null>(null);
   const [form, setForm] = useState<LbhIntakeInput>({
     siapaMengalami: "",
     ceritaKejadian: "",
@@ -206,6 +216,22 @@ export function LbhIntakeStudio({
     await processLbhCase(DEMO_LBH_INPUT);
   };
 
+  useEffect(() => {
+    if (!pendingVoiceLbh) return;
+    const nextInput: LbhIntakeInput = {
+      siapaMengalami: "Pemohon Bantuan Hukum (melalui Voice Note)",
+      ceritaKejadian: pendingVoiceLbh.prompt,
+      pihakBermasalah: "",
+      buktiDimiliki: "",
+      harapanBantuan: "Pendampingan dan nasihat hukum dari LBH",
+    };
+    setForm(nextInput);
+    setVoiceTranscript(pendingVoiceLbh.transcript);
+    onConsumeVoiceLbh?.();
+    void processLbhCase(nextInput);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingVoiceLbh?.id]);
+
   const combinedTextForPreview = [
     form.siapaMengalami,
     form.pihakBermasalah,
@@ -266,11 +292,41 @@ export function LbhIntakeStudio({
       )}
 
       <div className="grid gap-6 xl:grid-cols-12">
-        {/* Left: Plain-Language Intake Form + Voice Dictation */}
+        {/* Left: Plain-Language Intake Form + Voice Note & Dictation */}
         <form
           onSubmit={handleSubmit}
           className="space-y-4 rounded-xl border border-[#E5E5E3] bg-white p-6 xl:col-span-5"
         >
+          <div className="rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-3">
+            <p className="mb-2 text-[11px] font-medium text-[#52525B]">
+              Rekam atau unggah Voice Note WhatsApp (dukungan iOS &amp; Android):
+            </p>
+            <VoiceNoteTrigger
+              institution="lbh"
+              mode="lbh"
+              label="Rekam VN Warga"
+              disabled={isProcessing}
+              onResult={(vn) => {
+                setVoiceTranscript(vn.transkrip_asli);
+                const nextForm: LbhIntakeInput = {
+                  ...form,
+                  ceritaKejadian: form.ceritaKejadian.trim()
+                    ? `${form.ceritaKejadian.trim()}\n\n${vn.instruksi_rapi}`
+                    : vn.instruksi_rapi,
+                };
+                setForm(nextForm);
+              }}
+            />
+          </div>
+
+          {voiceTranscript && (
+            <div className="rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-3 py-2 text-[11px] text-[#52525B]">
+              <strong className="text-[#18181B]">
+                Dibuat dari perintah suara (VN):
+              </strong>{" "}
+              {voiceTranscript}
+            </div>
+          )}
           <div>
             <label className="block text-xs font-medium text-[#18181B]">
               Siapa yang mengalami masalah?

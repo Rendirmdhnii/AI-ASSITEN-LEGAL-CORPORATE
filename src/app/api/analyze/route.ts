@@ -234,6 +234,8 @@ export async function POST(request: Request) {
     let customCorpus: StatuteCorpusEntry[] = [];
     let institution: InstitutionType = "perusahaan";
     let division: LegalDivision = "Legal Corporate";
+    let subContext: string | undefined;
+    let chiefCounselReview = false;
     let litigationSubMode: LitigationSubMode | undefined;
     let extractedPlainText = "";
     let inlineFilePart:
@@ -248,9 +250,17 @@ export async function POST(request: Request) {
       const divisionRaw = formData.get("division");
       const subModeRaw = formData.get("litigationSubMode");
       const institutionRaw = formData.get("institution");
+      const subContextRaw = formData.get("subContext");
+      const clcRaw = formData.get("chiefCounselReview");
 
       if (typeof institutionRaw === "string" && institutionRaw.trim()) {
         institution = institutionRaw as InstitutionType;
+      }
+      if (typeof subContextRaw === "string" && subContextRaw.trim()) {
+        subContext = subContextRaw.trim();
+      }
+      if (clcRaw === "true") {
+        chiefCounselReview = true;
       }
       if (typeof divisionRaw === "string" && divisionRaw.trim()) {
         division = divisionRaw as LegalDivision;
@@ -353,12 +363,18 @@ export async function POST(request: Request) {
         playbookRules?: PlaybookRule[];
         customCorpus?: StatuteCorpusEntry[];
         institution?: InstitutionType;
+        subContext?: string;
+        chiefCounselReview?: boolean;
         division?: LegalDivision;
         litigationSubMode?: LitigationSubMode;
       };
       documentName = body.documentName?.trim() || "Dokumen_Sampel.txt";
       extractedPlainText = body.textContent?.trim() || "";
       if (body.institution) institution = body.institution;
+      if (body.subContext) subContext = body.subContext;
+      if (typeof body.chiefCounselReview === "boolean") {
+        chiefCounselReview = body.chiefCounselReview;
+      }
       if (body.division) division = body.division;
       if (body.litigationSubMode) litigationSubMode = body.litigationSubMode;
       if (Array.isArray(body.playbookRules)) {
@@ -388,7 +404,9 @@ export async function POST(request: Request) {
       retrievedStatutes,
       division,
       litigationSubMode,
-      institution
+      institution,
+      subContext,
+      chiefCounselReview
     );
 
     const contents = inlineFilePart

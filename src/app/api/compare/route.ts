@@ -6,7 +6,11 @@ import {
   generateContentWithRetry,
   getGeminiClient,
 } from "@/lib/gemini";
-import { formatPlaybookRulesForPrompt } from "@/lib/legal-prompts";
+import {
+  formatPlaybookRulesForPrompt,
+  getInstitutionRubricPrompt,
+  getSubContextFocusPrompt,
+} from "@/lib/legal-prompts";
 import {
   formatCorpusForPrompt,
   retrieveRelevantStatutes,
@@ -15,6 +19,7 @@ import {
 import type {
   ContractCompareResult,
   ContractDiffItem,
+  InstitutionType,
   PlaybookRule,
   RiskLevel,
   StatuteCorpusEntry,
@@ -79,6 +84,9 @@ export async function POST(request: Request) {
       null;
     let playbookRules: PlaybookRule[] = [];
     let customCorpus: StatuteCorpusEntry[] = [];
+    let institution: InstitutionType = "perusahaan";
+    let subContext: string | undefined;
+    let chiefCounselReview = false;
 
     if (contentType.includes("multipart/form-data")) {
       const fd = await request.formData();
@@ -89,6 +97,16 @@ export async function POST(request: Request) {
 
       const rulesRaw = fd.get("playbookRules");
       const corpusRaw = fd.get("customCorpus");
+      const instRaw = fd.get("institution");
+      const subRaw = fd.get("subContext");
+      const clcRaw = fd.get("chiefCounselReview");
+      if (typeof instRaw === "string" && instRaw.trim()) {
+        institution = instRaw as InstitutionType;
+      }
+      if (typeof subRaw === "string" && subRaw.trim()) {
+        subContext = subRaw.trim();
+      }
+      if (clcRaw === "true") chiefCounselReview = true;
       if (typeof rulesRaw === "string" && rulesRaw.trim()) {
         try {
           playbookRules = JSON.parse(rulesRaw) as PlaybookRule[];
@@ -118,11 +136,19 @@ export async function POST(request: Request) {
       const body = (await request.json()) as {
         textV1?: string;
         textV2?: string;
+        institution?: InstitutionType;
+        subContext?: string;
+        chiefCounselReview?: boolean;
         playbookRules?: PlaybookRule[];
         customCorpus?: StatuteCorpusEntry[];
       };
       v1Text = body.textV1?.trim() ?? "";
       v2Text = body.textV2?.trim() ?? "";
+      if (body.institution) institution = body.institution;
+      if (body.subContext) subContext = body.subContext;
+      if (typeof body.chiefCounselReview === "boolean") {
+        chiefCounselReview = body.chiefCounselReview;
+      }
       if (Array.isArray(body.playbookRules)) playbookRules = body.playbookRules;
       if (Array.isArray(body.customCorpus)) customCorpus = body.customCorpus;
     }
@@ -144,6 +170,9 @@ export async function POST(request: Request) {
     );
 
     const systemInstruction = `Anda adalah Senior Contract Counsel pada platform LexaNusa yang membandingkan 2 versi kontrak (Versi Awal V1 / Draf Kita vs Versi Revisi V2 / Draf Pihak Lawan).
+
+${getInstitutionRubricPrompt(institution)}
+${getSubContextFocusPrompt(institution, subContext, chiefCounselReview)}
 
 ATURAN WAJIB:
 1. Identifikasi setiap perubahan substantif antarversi (Diubah, Ditambah, atau Dihapus), terutama perubahan tersembunyi pada batas ganti rugi (liability cap), pemutusan sepihak, pelindungan data pribadi (UU PDP), HKI, denda, force majeure, dan forum penyelesaian sengketa.
