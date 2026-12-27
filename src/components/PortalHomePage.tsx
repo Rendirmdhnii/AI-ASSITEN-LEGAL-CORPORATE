@@ -236,9 +236,9 @@ export function PortalHomePage() {
                   </h1>
 
                   <p className="max-w-2xl text-sm leading-relaxed text-[#475569] sm:text-base">
-                    Buat kontrak, cek surat berbahaya, rekam rapat jadi laporan,
-                    sampai pantau izin &amp; batas waktu. Cukup pilih kebutuhan
-                    atau cerita pakai suara.
+                    Susun kontrak, periksa surat berisiko, ubah rekaman rapat
+                    menjadi laporan, hingga pantau izin dan tenggat waktu. Cukup
+                    pilih kebutuhan atau sampaikan melalui pesan suara.
                   </p>
                 </div>
 
@@ -253,7 +253,7 @@ export function PortalHomePage() {
                         type="text"
                         value={commandInput}
                         onChange={(e) => setCommandInput(e.target.value)}
-                        placeholder="Ceritakan kebutuhanmu... Contoh: Buatkan perjanjian bagi hasil 70% dan 30%, atau tanya soal pesangon PHK"
+                        placeholder="Tuliskan kebutuhan hukum Anda... Contoh: Buatkan perjanjian bagi hasil 70% dan 30%, atau tanya ketentuan pesangon PHK"
                         className="flex-1 bg-transparent px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-[#71717A] focus:outline-none"
                       />
                       <div className="flex shrink-0 items-center gap-1.5">
@@ -263,7 +263,7 @@ export function PortalHomePage() {
                           className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E5E3] bg-white px-3 py-2.5 text-xs font-medium text-[#0F172A] transition hover:border-[#111827]"
                         >
                           <Mic className="h-3.5 w-3.5" strokeWidth={1.75} />
-                          Rekam Suara (VN)
+                          Rekam Suara
                         </button>
                         <button
                           type="submit"
@@ -289,13 +289,13 @@ export function PortalHomePage() {
                         className="rounded-xl border border-[#E5E5E3] bg-white p-4 shadow-xs"
                       >
                         <p className="mb-2 text-xs text-[#475569]">
-                          Rekam perintah langsung atau unggah VN WhatsApp (data
-                          pribadi otomatis disamarkan):
+                          Rekam instruksi secara langsung atau unggah rekaman
+                          suara (data pribadi otomatis disamarkan):
                         </p>
                         <VoiceNoteTrigger
                           institution="perusahaan"
                           mode="auto"
-                          label="Mulai Rekam VN"
+                          label="Mulai Rekam Suara"
                           onResult={handleVoiceCommand}
                         />
                       </motion.div>
@@ -348,7 +348,7 @@ export function PortalHomePage() {
                 },
                 {
                   title: "Rekam Rapat Jadi Laporan",
-                  desc: "Upload rekaman (hingga 50 MB) atau rekam langsung.",
+                  desc: "Unggah rekaman (hingga 50 MB) atau rekam secara langsung.",
                   href: "/workspace?inst=perusahaan&mod=corp-kontrak&tool=meeting",
                   icon: Mic,
                 },
@@ -360,7 +360,7 @@ export function PortalHomePage() {
                 },
                 {
                   title: "Cek Izin & Batas Waktu",
-                  desc: "Checklist berkas kurang + pengingat tenggat.",
+                  desc: "Daftar periksa kelengkapan berkas & pengingat tenggat.",
                   href: "/workspace?nav=calendar",
                   icon: Calendar,
                 },
@@ -403,11 +403,11 @@ export function PortalHomePage() {
                 Ruang Kerja Terpersonalisasi
               </p>
               <h2 className="font-legal-serif text-2xl font-bold text-[#0F172A] sm:text-3xl">
-                Pilih Sesuai Peran Kamu
+                Pilih Sesuai Peran Anda
               </h2>
               <p className="text-sm text-[#475569]">
                 Menu, daftar berkas, dan bahasa panduan otomatis menyesuaikan
-                instansi atau kebutuhan harianmu.
+                instansi atau kebutuhan kerja Anda.
               </p>
             </div>
 
@@ -436,7 +436,7 @@ export function PortalHomePage() {
                 },
                 {
                   title: "Lembaga Bantuan Hukum (LBH)",
-                  badge: "4 Modul + VN",
+                  badge: "4 Modul + Suara",
                   desc: "Penerimaan perkara bahasa sederhana & rekam suara, verifikasi KTP/SKTM, pendampingan pro bono, dan advokasi.",
                   href: "/workspace?inst=lbh&mode=simpel",
                   icon: HeartHandshake,
@@ -444,7 +444,7 @@ export function PortalHomePage() {
                 {
                   title: "Audit (termasuk Audit Hukum)",
                   badge: "4 Modul + LHA",
-                  desc: "Perencanaan & DRL, kertas kerja pelaksanaan, objek pemeriksaan, hingga LHA, Management Letter, dan Action Plan.",
+                  desc: "Perencanaan & DRL, kertas kerja pelaksanaan, objek pemeriksaan, hingga LHA, Management Letter, dan Rencana Tindak Lanjut.",
                   href: "/workspace?inst=audit&mode=pro",
                   icon: ClipboardCheck,
                 },
@@ -543,7 +543,7 @@ export function PortalHomePage() {
                   <li className="flex items-start gap-2">
                     <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#065F46]" strokeWidth={2} />
                     <span>
-                      <strong className="text-[#0F172A]">Pustaka Internal (RAG):</strong>{" "}
+                      <strong className="text-[#0F172A]">Pustaka Internal &amp; SOP:</strong>{" "}
                       Unggah PDF buku, jurnal, dan SOP perusahaan sendiri.
                     </span>
                   </li>
@@ -567,14 +567,14 @@ export function PortalHomePage() {
                     <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#065F46]" strokeWidth={2} />
                     <span>
                       <strong className="text-[#0F172A]">Periksa, Bandingkan &amp; Rekam Rapat:</strong>{" "}
-                      Review risiko, diff Dokumen 1 vs 2, &amp; audio hingga 50 MB.
+                      Pemeriksaan risiko, perbandingan Dokumen 1 vs 2, &amp; rekaman hingga 50 MB.
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
                     <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#065F46]" strokeWidth={2} />
                     <span>
                       <strong className="text-[#0F172A]">Mode Audit &amp; Kalender Tenggat:</strong>{" "}
-                      LHA, Management Letter, Action Plan, &amp; ekspor `.ics`.
+                      LHA, Management Letter, Rencana Tindak Lanjut, &amp; ekspor kalender .ics.
                     </span>
                   </li>
                 </ul>
@@ -597,7 +597,7 @@ export function PortalHomePage() {
                     <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#065F46]" strokeWidth={2} />
                     <span>
                       <strong className="text-[#0F172A]">Kepatuhan UU PDP &amp; PP 33/2026:</strong>{" "}
-                      Anonimisasi PII otomatis di browser sebelum analisis AI.
+                      Penyamaran data pribadi otomatis sebelum analisis dilakukan.
                     </span>
                   </li>
                   <li className="flex items-start gap-2">
@@ -653,8 +653,8 @@ export function PortalHomePage() {
                     <p className="mt-1 text-xs leading-relaxed text-[#065F46]/90">
                       Menuju pemberlakuan penuh <strong>16 Januari 2027</strong>,
                       LexaNusa menyamarkan NIK, NPWP, nomor telepon, email,
-                      rekening, alamat, dan nama langsung di browser sebelum
-                      teks dikirim ke AI.
+                      rekening, alamat, dan nama pihak tertentu secara otomatis
+                      sebelum dokumen diproses.
                     </p>
                   </div>
                 </div>
@@ -791,7 +791,7 @@ export function PortalHomePage() {
                   features: [
                     "Klinik Tanya Hukum + Sitasi",
                     "Studio Draf Word & PDF (3 Template)",
-                    "Anonimisasi PII otomatis di browser",
+                    "Penyamaran data pribadi otomatis",
                   ],
                   href: "/workspace?inst=perusahaan&mod=corp-kontrak&mode=simpel",
                   highlight: false,
@@ -829,7 +829,7 @@ export function PortalHomePage() {
                   unit: "Dukungan CSR atau hibah",
                   features: [
                     "Formulir bahasa sederhana & rekam suara warga",
-                    "Checklist KTP/KK & SKTM (UU No. 16/2011)",
+                    "Daftar periksa KTP/KK & SKTM (UU No. 16/2011)",
                     "Draf Pro Bono, Policy Brief, & Amicus Curiae",
                   ],
                   href: "/workspace?inst=lbh&mode=simpel",
@@ -908,8 +908,8 @@ export function PortalHomePage() {
                 </p>
                 <h2 className="mt-1 text-base font-semibold text-[#0F172A]">
                   {guideStep === 1
-                    ? "1. Kamu menggunakan LexaNusa sebagai siapa?"
-                    : `2. Apa yang ingin dilakukan sekarang? (${guideRole?.label})`}
+                    ? "1. Anda menggunakan LexaNusa sebagai siapa?"
+                    : `2. Apa yang ingin Anda kerjakan saat ini? (${guideRole?.label})`}
                 </h2>
               </div>
               <button
@@ -972,7 +972,7 @@ export function PortalHomePage() {
                       ),
                   },
                   {
-                    label: "Rekam rapat / upload VN jadi notulen atau memo",
+                    label: "Rekam rapat atau unggah rekaman menjadi notulen dan memo",
                     go: () =>
                       router.push(
                         `/workspace?inst=${guideRole?.inst ?? "perusahaan"}&tool=meeting&mode=${guideRole?.ux ?? "simpel"}`

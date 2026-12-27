@@ -75,7 +75,12 @@ export async function POST(request: Request) {
   const { client, error: keyError } = getGeminiClient();
   if (!client) {
     return NextResponse.json(
-      { error: keyError ?? "GEMINI_API_KEY tidak tersedia.", retryable: false },
+      {
+        error:
+          keyError ??
+          "Layanan analisis belum terkonfigurasi sepenuhnya. Silakan hubungi pengelola sistem.",
+        retryable: false,
+      },
       { status: 503 }
     );
   }
@@ -105,7 +110,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Ukuran berkas audio melebihi batas maksimal 4 MB. Untuk rekaman panjang, kompres/potong berkas atau gunakan mode Rekam Rapat Langsung yang otomatis membagi segmen setiap 5 menit.",
+            "Ukuran berkas rekaman terlalu besar untuk diproses sekaligus. Silakan gunakan fitur unggah otomatis atau Rekam Rapat Langsung.",
           retryable: false,
         },
         { status: 413 }

@@ -614,7 +614,7 @@ export function LexaNusaApp() {
       const data = await res.json();
       if (!res.ok) {
         setAnalyzeError(
-          data.error || "Gagal memeriksa berkas. Silakan coba kembali."
+          data.error || "Berkas belum dapat diperiksa saat ini. Silakan coba kembali."
         );
         setAnalyzeRetryable(data.retryable !== false);
         return;
@@ -635,7 +635,7 @@ export function LexaNusaApp() {
       );
     } catch {
       setAnalyzeError(
-        "Terjadi gangguan koneksi saat mengirim berkas ke server."
+        "Permintaan belum dapat diselesaikan saat ini. Silakan periksa koneksi Anda dan coba kembali."
       );
       setAnalyzeRetryable(true);
     } finally {
@@ -958,7 +958,7 @@ export function LexaNusaApp() {
     appendAuditLog(
       "DEADLINE_UPDATED",
       "Kalender Tenggat",
-      `${created.length} tenggat Action Plan Audit dikirim ke Kalender.`
+      `${created.length} tenggat rencana tindak lanjut audit dikirim ke Kalender.`
     );
   };
 
@@ -1043,7 +1043,7 @@ export function LexaNusaApp() {
     appendAuditLog(
       "CORPUS_UPDATED",
       entries[0]?.regulasi || "Pustaka Referensi",
-      `Mengindeks ${entries.length} bagian ke Pustaka RAG.`
+      `Menambahkan ${entries.length} bagian ke Pustaka Hukum.`
     );
   };
 
@@ -1222,7 +1222,7 @@ export function LexaNusaApp() {
       <div className="border-t border-[#E5E5E3] px-4 py-3 text-[11px] text-[#71717A]">
         <p className="font-medium text-[#52525B]">Dari Berkas ke Laporan</p>
         <p className="mt-0.5 leading-relaxed">
-          UU 27/2022 &amp; PP 33/2026 PII Anonymizer Aktif
+          Perlindungan Data Pribadi Aktif (UU No. 27/2022 &amp; PP No. 33/2026)
         </p>
       </div>
     </div>
@@ -1307,7 +1307,7 @@ export function LexaNusaApp() {
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#111827] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[#1F2937]"
             >
               <Mic className="h-3.5 w-3.5" strokeWidth={1.75} />
-              Perintah VN
+              Pesan Suara
             </button>
           </div>
         </header>
@@ -1338,7 +1338,7 @@ export function LexaNusaApp() {
               className="inline-flex items-center gap-1 rounded-md bg-[#111827] px-2.5 py-1.5 text-xs font-medium text-white"
             >
               <Mic className="h-3.5 w-3.5" strokeWidth={1.75} />
-              VN
+              Suara
             </button>
             <button
               type="button"
@@ -1358,10 +1358,8 @@ export function LexaNusaApp() {
                 strokeWidth={1.75}
               />
               <p>
-                <strong>Konfigurasi diperlukan:</strong> Tambahkan{" "}
-                <code className="font-mono">GEMINI_API_KEY</code> pada{" "}
-                <code className="font-mono">.env.local</code> atau Environment
-                Variables Vercel agar seluruh fitur AI dapat berjalan.
+                <strong>Pemberitahuan Layanan:</strong> Layanan analisis belum
+                aktif saat ini. Silakan hubungi pengelola sistem.
               </p>
             </div>
           </div>
@@ -1479,14 +1477,14 @@ export function LexaNusaApp() {
                 appendAuditLog(
                   "LBH_CASE_PROCESSED",
                   title,
-                  "Ringkasan kronologi dan checklist berkas LBH disusun."
+                  "Ringkasan kronologi dan daftar periksa berkas LBH disusun."
                 )
               }
               onMeetingDocGenerated={(title, outputType) =>
                 appendAuditLog(
                   "MEETING_DOC_GENERATED",
                   title,
-                  `Dokumen hasil rekaman rapat/VN (${outputType}) disusun pada modul ${activeModule.label}.`
+                  `Dokumen hasil rekaman rapat/suara (${outputType}) disusun pada modul ${activeModule.label}.`
                 )
               }
               onCompareCompleted={(shift, count) =>
@@ -1588,12 +1586,13 @@ export function LexaNusaApp() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold text-[#18181B]">
-                  Perintah Suara (Voice Note)
+                  Pesan Suara (Rekam / Unggah Rekaman)
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-[#52525B]">
-                  Rekam perintah langsung atau unggah VN WhatsApp. LexaNusa akan
-                  mentranskripsi, menyamarkan PII, lalu langsung mengeksekusi
-                  draf, memo, atau kronologi LBH tanpa perlu mengetik.
+                  Rekam instruksi secara langsung atau unggah berkas rekaman
+                  suara. LexaNusa akan menyalin ucapan, menyamarkan data
+                  pribadi, lalu langsung menyusun draf, memo, atau kronologi
+                  sesuai kebutuhan Anda.
                 </p>
               </div>
               <button
@@ -1616,7 +1615,7 @@ export function LexaNusaApp() {
               <VoiceNoteTrigger
                 institution={institution}
                 mode="auto"
-                label="Mulai Rekam VN"
+                label="Mulai Rekam Suara"
                 onResult={handleGlobalVoiceCommand}
               />
             </div>

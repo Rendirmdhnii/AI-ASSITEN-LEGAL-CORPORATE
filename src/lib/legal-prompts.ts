@@ -12,7 +12,7 @@ import type {
 } from "@/types/legal";
 
 export const LEGAL_DISCLAIMER_ID =
-  "LexaNusa adalah alat bantu kerja hukum berbasis AI dengan tinjauan manusia (Human-in-the-Loop) sesuai batasan UU No. 18/2003 tentang Advokat, UU No. 16/2011 tentang Bantuan Hukum, pelindungan data UU No. 27/2022 & PP No. 33/2026, serta pedoman etika AI SE Menkominfo No. 9/2023. Cek silang status berlaku regulasi (masih berlaku / diubah / dicabut) melalui JDIH resmi sebelum keputusan akhir.";
+  "LexaNusa adalah alat bantu kerja hukum dengan tinjauan akhir oleh pengguna sesuai batasan UU No. 18/2003 tentang Advokat, UU No. 16/2011 tentang Bantuan Hukum, pelindungan data UU No. 27/2022 & PP No. 33/2026, serta pedoman etika SE Menkominfo No. 9/2023. Pastikan status keberlakuan peraturan (masih berlaku, diubah, atau dicabut) telah diperiksa melalui JDIH resmi sebelum mengambil keputusan akhir.";
 
 export const STRICT_FACT_GROUNDING_RULES = `ATURAN KETAT BERBASIS FAKTA INPUT (ZERO SCOPE-CREEP):
 1. DILARANG KERAS mengarang fakta, asumsi, atau skenario di luar yang secara eksplisit disampaikan pengguna atau dokumen/transkrip yang diunggah.

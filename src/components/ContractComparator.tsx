@@ -151,7 +151,9 @@ export function ContractComparator({
       setResult(cmp);
       onCompareCompleted(cmp.pergeseran_risiko, cmp.perubahan_antarversi.length);
     } catch {
-      setErrorMessage("Gangguan jaringan saat membandingkan versi kontrak.");
+      setErrorMessage(
+        "Permintaan belum dapat diselesaikan saat ini. Silakan periksa koneksi Anda dan coba kembali."
+      );
       setErrorRetryable(true);
     } finally {
       setIsComparing(false);

@@ -99,14 +99,12 @@ export default function PusatDataPage() {
                   Pusat Kepatuhan UU No. 27/2022 &amp; PP No. 33/2026 (Berlaku Penuh 16 Januari 2027)
                 </h2>
                 <p className="text-xs leading-relaxed text-[#065F46]/90">
-                  LexaNusa menerapkan <strong>Anonimisasi PII di Browser</strong>{" "}
-                  sebelum teks dikirim ke model AI: NIK (16 digit), NPWP, nomor
-                  telepon, email, nomor rekening, alamat, dan nama kustom
-                  disamarkan otomatis menjadi token seperti{" "}
-                  <code className="font-mono">[NIK_1]</code> dan{" "}
-                  <code className="font-mono">[NAMA_1]</code>. Dokumen dan audio
-                  diproses di memori tanpa penyimpanan server eksternal
-                  (zero-retention).
+                  LexaNusa menerapkan <strong>Penyamaran Data Pribadi Otomatis</strong>{" "}
+                  sebelum teks diproses: NIK (16 digit), NPWP, nomor
+                  telepon, email, nomor rekening, alamat, dan nama pihak tertentu
+                  disamarkan secara otomatis menjadi penanda anonim. Dokumen dan
+                  rekaman suara diproses sementara tanpa penyimpanan jangka
+                  panjang.
                 </p>
                 <div className="flex flex-wrap gap-2 pt-2">
                   <Link
@@ -194,7 +192,7 @@ export default function PusatDataPage() {
                         onClick={() => openInspector(entry)}
                         className="text-xs font-semibold text-[#0F172A] hover:underline"
                       >
-                        Buka Inspector &amp; Verifikasi Live JDIH
+                        Periksa Bunyi Pasal &amp; Verifikasi JDIH
                       </button>
                       <a
                         href={entry.url_resmi}

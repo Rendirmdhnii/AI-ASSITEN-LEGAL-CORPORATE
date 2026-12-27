@@ -60,7 +60,7 @@ export function VoiceNoteTrigger({
   mode,
   onResult,
   variant = "bar",
-  label = "Rekam VN",
+  label = "Rekam Suara",
   disabled = false,
 }: VoiceNoteTriggerProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -74,7 +74,7 @@ export function VoiceNoteTrigger({
   const [elapsedSec, setElapsedSec] = useState(0);
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingLabel, setProcessingLabel] = useState(
-    "Mentranskripsi perintah suara..."
+    "Menyiapkan rekaman..."
   );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [errorRetryable, setErrorRetryable] = useState(false);
@@ -104,14 +104,14 @@ export function VoiceNoteTrigger({
     setErrorMessage(null);
     setErrorRetryable(false);
     setIsProcessing(true);
-    setProcessingLabel("Menyiapkan audio...");
+    setProcessingLabel("Menyiapkan rekaman...");
 
     try {
       const sliced = await sliceAudioForUpload(audioFile, MAX_QUICK_VN_BYTES);
 
       // Fast path (single file <= 3.5 MB): direct /api/voice-command
       if (sliced.blobs.length === 1) {
-        setProcessingLabel("Mentranskripsi perintah suara...");
+        setProcessingLabel("Menyalin isi rekaman suara...");
         const singleFile =
           sliced.blobs[0] instanceof File
             ? (sliced.blobs[0] as File)
@@ -143,7 +143,7 @@ export function VoiceNoteTrigger({
           const msg =
             parsed && typeof parsed.error === "string"
               ? parsed.error
-              : "Gagal mentranskripsi perintah suara. Silakan coba kembali.";
+              : "Rekaman suara belum dapat diproses. Silakan coba kembali.";
           setErrorMessage(msg);
           setErrorRetryable(
             parsed && typeof parsed.retryable === "boolean"
@@ -161,7 +161,7 @@ export function VoiceNoteTrigger({
       const parts: string[] = [];
       for (let i = 0; i < sliced.blobs.length; i++) {
         setProcessingLabel(
-          `Mentranskripsi bagian ${i + 1} dari ${sliced.blobs.length} (${sliced.labels[i]})...`
+          `Menyalin suara bagian ${i + 1} dari ${sliced.blobs.length} (${sliced.labels[i]})...`
         );
         const chunkFile = new File([sliced.blobs[i]], sliced.fileNames[i], {
           type: sliced.blobs[i].type || "audio/wav",
@@ -181,12 +181,15 @@ export function VoiceNoteTrigger({
         try {
           parsed = JSON.parse(text);
         } catch {
-          parsed = { error: "Respon server tidak valid.", retryable: true };
+          parsed = {
+            error: "Permintaan belum dapat diselesaikan saat ini. Silakan coba kembali.",
+            retryable: true,
+          };
         }
         if (!res.ok || !parsed.transkrip) {
           setErrorMessage(
             parsed.error ||
-              `Gagal mentranskripsi bagian ${i + 1}. Silakan coba kembali.`
+              `Bagian ${i + 1} belum dapat diproses. Silakan coba kembali.`
           );
           setErrorRetryable(parsed.retryable !== false);
           return;
@@ -210,7 +213,7 @@ export function VoiceNoteTrigger({
       setErrorMessage(
         err instanceof Error
           ? err.message
-          : "Terjadi gangguan jaringan saat mengirim rekaman suara. Silakan coba kembali."
+          : "Permintaan belum dapat diselesaikan saat ini. Silakan periksa koneksi Anda dan coba kembali."
       );
       setErrorRetryable(true);
     } finally {
@@ -229,7 +232,7 @@ export function VoiceNoteTrigger({
       typeof MediaRecorder === "undefined"
     ) {
       setErrorMessage(
-        "Browser ini tidak mendukung perekaman audio langsung. Gunakan tombol Upload Audio untuk mengirim berkas VN."
+        "Perangkat ini belum mendukung perekaman suara langsung. Gunakan tombol Unggah Rekaman untuk mengirim berkas audio."
       );
       return;
     }
@@ -281,7 +284,7 @@ export function VoiceNoteTrigger({
     } catch {
       cleanupStream();
       setErrorMessage(
-        "Izin mikrofon ditolak atau tidak tersedia. Izinkan akses mikrofon di browser atau gunakan Upload Audio."
+        "Izin mikrofon belum aktif atau tidak tersedia. Aktifkan izin mikrofon atau gunakan tombol Unggah Rekaman."
       );
     }
   };
@@ -363,8 +366,8 @@ export function VoiceNoteTrigger({
             type="button"
             disabled={disabled}
             onClick={handleStartRecording}
-            title="Rekam perintah revisi suara (VN)"
-            aria-label="Rekam perintah revisi suara"
+            title="Rekam instruksi revisi melalui suara"
+            aria-label="Rekam instruksi revisi melalui suara"
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] text-[#18181B] transition hover:border-[#111827]/40 hover:bg-white disabled:opacity-50"
           >
             <Mic className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -373,8 +376,8 @@ export function VoiceNoteTrigger({
             type="button"
             disabled={disabled}
             onClick={() => fileInputRef.current?.click()}
-            title="Upload file Voice Note (.ogg, .m4a, .mp3, .wav)"
-            aria-label="Upload file audio"
+            title="Unggah berkas rekaman suara (.ogg, .m4a, .mp3, .wav)"
+            aria-label="Unggah berkas rekaman suara"
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] text-[#52525B] transition hover:border-[#111827]/40 hover:bg-white hover:text-[#18181B] disabled:opacity-50"
           >
             <Upload className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -398,7 +401,7 @@ export function VoiceNoteTrigger({
             className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E5E3] bg-white px-3 py-1.5 text-xs font-medium text-[#52525B] transition hover:border-[#111827]/40 hover:text-[#18181B] disabled:opacity-50"
           >
             <Upload className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Upload Audio
+            Unggah Rekaman
           </button>
         </div>
       )}

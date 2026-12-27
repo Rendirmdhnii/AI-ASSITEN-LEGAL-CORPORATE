@@ -376,7 +376,7 @@ export function UniversalComparator({
         data = JSON.parse(rawText);
       } catch {
         data = {
-          error: "Respon server tidak valid saat membandingkan dokumen.",
+          error: "Permintaan belum dapat diselesaikan saat ini. Silakan coba kembali.",
           retryable: true,
         };
       }
@@ -406,7 +406,9 @@ export function UniversalComparator({
         }, 120);
       }
     } catch {
-      setErrorMsg("Terjadi gangguan koneksi saat membandingkan dokumen.");
+      setErrorMsg(
+        "Permintaan belum dapat diselesaikan saat ini. Silakan periksa koneksi Anda dan coba kembali."
+      );
       setErrorRetryable(true);
     } finally {
       setIsComparing(false);
@@ -637,7 +639,7 @@ export function UniversalComparator({
             institution={institution}
             mode="auto"
             variant="compact"
-            label="VN Fokus"
+            label="Rekam Fokus"
             onResult={(vn) =>
               setFocusInstruction(
                 anonymizeIndonesianPii(vn.instruksi_rapi).maskedText

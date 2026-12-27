@@ -139,7 +139,7 @@ export async function POST(request: Request) {
           {
             error:
               keyError ??
-              "GEMINI_API_KEY diperlukan untuk mengekstrak PDF ke Pustaka.",
+              "Layanan analisis belum terkonfigurasi sepenuhnya untuk memproses berkas PDF. Silakan hubungi pengelola sistem.",
           },
           { status: 503 }
         );

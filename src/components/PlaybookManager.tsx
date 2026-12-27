@@ -177,14 +177,16 @@ export function PlaybookManager({
       if (Array.isArray(data.entries) && data.entries.length > 0) {
         onAddBulkCustomCorpus(data.entries as StatuteCorpusEntry[]);
         setIngestSuccess(
-          `${data.entries.length} bagian dari "${libTitle.trim()}" berhasil diindeks ke Pustaka RAG.`
+          `${data.entries.length} bagian dari "${libTitle.trim()}" berhasil ditambahkan ke Pustaka Hukum.`
         );
         setLibTitle("");
         setLibAuthor("");
         setLibFile(null);
       }
     } catch {
-      setIngestError("Gangguan jaringan saat mengunggah berkas ke Pustaka.");
+      setIngestError(
+        "Permintaan belum dapat diselesaikan saat ini. Silakan periksa koneksi Anda dan coba kembali."
+      );
     } finally {
       setIsIngesting(false);
     }
@@ -367,8 +369,8 @@ export function PlaybookManager({
                 Unggah Buku Hukum, Jurnal, atau SOP Internal (.pdf, .docx, .txt — maks 4 MB)
               </p>
               <p className="mt-0.5 text-xs text-[#71717A]">
-                Sistem mengekstrak bagian penting secara otomatis sehingga
-                sitasi RAG dapat merujuk penulis, judul, dan kutipan sumber
+                Sistem mengambil bagian penting secara otomatis sehingga rujukan
+                hukum dapat mencantumkan penulis, judul, dan kutipan sumber
                 Anda.
               </p>
             </div>
@@ -475,7 +477,7 @@ export function PlaybookManager({
             className="rounded-xl border border-[#E5E5E3] bg-white p-5"
           >
             <p className="text-xs font-semibold text-[#18181B]">
-              Tambah Dokumen SOP / Regulasi Internal (Otomatis Diindeks ke RAG)
+              Tambah Dokumen SOP / Regulasi Internal ke Pustaka Hukum
             </p>
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
               <input

@@ -31,10 +31,10 @@ import type { AskLawResponse } from "@/app/api/ask-law/route";
 import type { StatuteCorpusEntry, VerifiedCitation } from "@/types/legal";
 
 const SAMPLE_QUESTIONS = [
-  "Kalau di-PHK mendadak tanpa surat peringatan, saya berhak dapat pesangon berapa?",
-  "Penyewa ruko telat bayar sewa 3 bulan, apakah pemilik boleh langsung mengusir?",
-  "Apa syarat dasar mendirikan PT dan mengurus NIB di OSS untuk usaha baru?",
-  "Batas waktu mengajukan banding perkara perdata setelah putusan berapa hari?",
+  "Bagaimana ketentuan pesangon apabila terjadi pemutusan hubungan kerja tanpa surat peringatan?",
+  "Penyewa ruko menunggak pembayaran sewa selama 3 bulan, apakah pemilik dapat langsung melakukan pengosongan?",
+  "Apa syarat dasar pendirian Perseroan Terbatas (PT) dan pengurusan NIB melalui sistem OSS?",
+  "Berapa batas waktu pengajuan banding dalam perkara perdata setelah putusan diucapkan?",
 ];
 
 function KlinikInner() {
@@ -90,19 +90,19 @@ function KlinikInner() {
         data = JSON.parse(text);
       } catch {
         data = {
-          error: "Respon server tidak valid. Silakan coba lagi.",
+          error: "Permintaan belum dapat diselesaikan saat ini. Silakan coba kembali.",
           retryable: true,
         };
       }
 
       if (!res.ok || !data.result) {
-        setErrorMsg(data.error || "Gagal memproses pertanyaan hukum.");
+        setErrorMsg(data.error || "Pertanyaan hukum belum dapat diproses saat ini.");
         setErrorRetryable(data.retryable !== false);
         return;
       }
       setResult(data.result);
     } catch {
-      setErrorMsg("Gangguan koneksi saat menghubungi Klinik Tanya Hukum.");
+      setErrorMsg("Permintaan belum dapat diselesaikan saat ini. Silakan periksa koneksi Anda dan coba kembali.");
       setErrorRetryable(true);
     } finally {
       setIsLoading(false);
@@ -134,9 +134,9 @@ function KlinikInner() {
               Tanya Masalah Hukum dengan Bahasa Sehari-hari
             </h1>
             <p className="text-sm leading-relaxed text-[#475569]">
-              Ceritakan pertanyaanmu lewat ketikan atau Voice Note. Jawaban
-              dilengkapi langkah praktis, penjelasan istilah sederhana, dan
-              rujukan pasal asli yang berlaku.
+              Sampaikan pertanyaan Anda melalui tulisan atau rekaman suara.
+              Jawaban dilengkapi langkah praktis, penjelasan istilah sederhana,
+              dan rujukan pasal resmi yang berlaku.
             </p>
           </div>
 
@@ -153,7 +153,7 @@ function KlinikInner() {
                 rows={4}
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
-                placeholder="Tulis pertanyaan hukum Anda di sini... Contoh: Kalau di-PHK mendadak apakah berhak dapat pesangon?"
+                placeholder="Tuliskan pertanyaan hukum Anda secara singkat. Contoh: Bagaimana ketentuan pesangon jika terjadi PHK tanpa surat peringatan?"
                 className="w-full rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-3.5 text-sm leading-relaxed text-[#0F172A] placeholder:text-[#71717A] focus:border-[#111827] focus:bg-white focus:outline-none"
               />
 
@@ -161,7 +161,7 @@ function KlinikInner() {
                 <VoiceNoteTrigger
                   institution="perusahaan"
                   mode="chat"
-                  label="Tanya Pakai Suara (VN)"
+                  label="Rekam Suara"
                   disabled={isLoading}
                   onResult={(vn) => {
                     const safe = anonymizeIndonesianPii(
@@ -179,12 +179,12 @@ function KlinikInner() {
                   {isLoading ? (
                     <>
                       <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
-                      Mencari Dasar Hukum...
+                      Menyiapkan Jawaban...
                     </>
                   ) : (
                     <>
                       <Send className="h-3.5 w-3.5" strokeWidth={1.75} />
-                      Tanyakan Sekarang
+                      Ajukan Pertanyaan
                     </>
                   )}
                 </button>
@@ -194,7 +194,7 @@ function KlinikInner() {
             {/* 4 Sample Questions */}
             <div className="space-y-1.5 border-t border-[#E5E5E3] pt-3">
               <p className="text-[11px] font-medium text-[#71717A]">
-                Contoh pertanyaan siap klik:
+                Contoh pertanyaan:
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {SAMPLE_QUESTIONS.map((sq) => (
@@ -265,7 +265,7 @@ function KlinikInner() {
               {result.penjelasan_langkah_demi_langkah.length > 0 && (
                 <div className="space-y-2">
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-[#0F172A]">
-                    Yang Bisa Kamu Lakukan Sekarang
+                    Langkah yang Dapat Dilakukan
                   </h2>
                   <ol className="space-y-2">
                     {result.penjelasan_langkah_demi_langkah.map((step, i) => (
@@ -350,7 +350,7 @@ function KlinikInner() {
             <div className="flex items-center gap-2">
               <BookOpen className="h-4 w-4 text-[#0F172A]" strokeWidth={1.75} />
               <h2 className="text-sm font-semibold text-[#0F172A]">
-                Kamus Singkat Istilah Hukum untuk Pemula
+                Panduan Istilah Hukum
               </h2>
             </div>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">

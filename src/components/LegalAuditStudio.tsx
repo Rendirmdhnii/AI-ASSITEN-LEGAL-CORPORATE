@@ -141,7 +141,9 @@ export function LegalAuditStudio({
       onAuditCreated(session);
       setCalendarPushed(false);
     } catch {
-      setErrorMessage("Gangguan jaringan saat menghubungi layanan Audit Hukum.");
+      setErrorMessage(
+        "Permintaan belum dapat diselesaikan saat ini. Silakan periksa koneksi Anda dan coba kembali."
+      );
       setErrorRetryable(true);
     } finally {
       setIsGenerating(false);
@@ -497,7 +499,7 @@ export function LegalAuditStudio({
                 {/* Interactive Action Plan Table */}
                 <section className="space-y-3 border-t border-[#E5E5E3] pt-5">
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-[#71717A]">
-                    3. Rencana Tindak Lanjut (Action Plan)
+                    3. Rencana Tindak Lanjut
                   </h3>
                   <div className="overflow-x-auto rounded-lg border border-[#E5E5E3]">
                     <table className="w-full border-collapse text-left text-xs">
@@ -578,7 +580,7 @@ export function LegalAuditStudio({
                 <strong className="text-[#18181B]">
                   Muat Contoh Audit PT Maju Nusantara
                 </strong>{" "}
-                untuk menyusun LHA, Action Plan, dan Management Letter.
+                untuk menyusun LHA, Rencana Tindak Lanjut, dan Management Letter.
               </p>
             </div>
           )}

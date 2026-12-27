@@ -11,7 +11,11 @@ export async function POST(request: Request) {
   const { client, error: keyError } = getGeminiClient();
   if (!client) {
     return NextResponse.json(
-      { error: keyError ?? "GEMINI_API_KEY tidak tersedia." },
+      {
+        error:
+          keyError ??
+          "Layanan analisis belum terkonfigurasi sepenuhnya. Silakan hubungi pengelola sistem.",
+      },
       { status: 503 }
     );
   }

@@ -341,7 +341,7 @@ export function ModuleWorkspace({
       } catch {
         data = {
           error:
-            "Respon server tidak valid saat memeriksa kekurangan berkas. Silakan coba lagi.",
+            "Permintaan belum dapat diselesaikan saat ini. Silakan coba kembali.",
           retryable: true,
         };
       }
@@ -359,7 +359,7 @@ export function ModuleWorkspace({
       onCompletenessChecked(activeModule.label, data.result.skor_kesiapan);
     } catch {
       setGapError(
-        "Terjadi gangguan koneksi saat menganalisis kekurangan berkas."
+        "Permintaan belum dapat diselesaikan saat ini. Silakan periksa koneksi Anda dan coba kembali."
       );
       setGapRetryable(true);
     } finally {
@@ -630,7 +630,7 @@ export function ModuleWorkspace({
         onChange={(next) => onChangeToolView(next)}
         options={[
           { id: "directory", label: "Kelola & Draf", icon: FileText },
-          { id: "meeting", label: "Rekam / VN Rapat", icon: Mic },
+          { id: "meeting", label: "Rekam Rapat & Suara", icon: Mic },
           {
             id: "compare",
             label: "Bandingkan Dokumen",
@@ -666,7 +666,7 @@ export function ModuleWorkspace({
               }`}
             >
               <PenLine className="h-3.5 w-3.5" strokeWidth={1.75} />
-              Tulis / VN Perintah Bebas
+              Instruksi Langsung / Suara
             </button>
 
             <button
@@ -693,7 +693,7 @@ export function ModuleWorkspace({
                 }`}
               >
                 <HeartHandshake className="h-3.5 w-3.5" strokeWidth={1.75} />
-                Formulir Bahasa Sederhana &amp; VN
+                Formulir Bahasa Sederhana &amp; Suara
               </button>
             )}
 
@@ -708,7 +708,7 @@ export function ModuleWorkspace({
                 }`}
               >
                 <ClipboardCheck className="h-3.5 w-3.5" strokeWidth={1.75} />
-                Generator LHA &amp; Action Plan
+                Penyusunan LHA &amp; Rencana Tindak Lanjut
               </button>
             )}
 
@@ -751,7 +751,7 @@ export function ModuleWorkspace({
               </h2>
               <p className="mt-0.5 text-xs text-[#71717A]">
                 {institution === "perusahaan"
-                  ? "Daftar ini berisi dokumen standar yang paling umum dipakai. Gunakan 'Tulis / VN Perintah Bebas' atau '+ Berkas Kustom' untuk kebutuhan lain di luar daftar."
+                  ? "Daftar ini berisi dokumen standar yang paling umum digunakan. Gunakan 'Instruksi Langsung / Suara' atau '+ Kebutuhan / Berkas Kustom' untuk kebutuhan lain di luar daftar."
                   : "Pilih berkas untuk langsung menyusun draf, mengelola dokumen resmi, atau memeriksa isi berkas."}
               </p>
             </div>
@@ -821,11 +821,11 @@ export function ModuleWorkspace({
                       {isManageOnly && (
                         <p className="text-[11px] leading-relaxed text-[#71717A]">
                           <strong className="font-medium text-[#52525B]">
-                            Output pemeriksaan:
+                            Hasil pemeriksaan:
                           </strong>{" "}
-                          Checklist kelengkapan, validasi kewenangan/masa
-                          berlaku, dan catatan risiko (tidak dibuat ulang oleh
-                          AI).
+                          Daftar periksa kelengkapan, validasi kewenangan dan
+                          masa berlaku, serta catatan risiko (dokumen resmi
+                          tidak dibuat ulang oleh sistem).
                         </p>
                       )}
 
@@ -868,7 +868,7 @@ export function ModuleWorkspace({
                             className="inline-flex items-center gap-1.5 rounded-lg bg-[#111827] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[#1F2937]"
                           >
                             <Upload className="h-3.5 w-3.5" strokeWidth={1.75} />
-                            Upload / Tandai Ada
+                            Unggah / Tandai Tersedia
                           </button>
                           <button
                             type="button"

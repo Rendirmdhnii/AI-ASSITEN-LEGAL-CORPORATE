@@ -174,7 +174,7 @@ export function CompletenessWorkspace({
       );
     } catch {
       setErrorMessage(
-        "Gangguan jaringan saat menghubungi server pemeriksaan kelengkapan."
+        "Permintaan belum dapat diselesaikan saat ini. Silakan periksa koneksi Anda dan coba kembali."
       );
     } finally {
       setIsAnalyzing(false);

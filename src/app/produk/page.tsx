@@ -44,8 +44,8 @@ const LIVE_PRODUCTS = [
         icon: BookOpen,
       },
       {
-        title: "Pustaka Internal & Upload PDF/SOP (RAG)",
-        desc: "Unggah buku, jurnal, atau SOP internal perusahaan agar otomatis menjadi rujukan AI saat memeriksa dan menyusun berkas.",
+        title: "Pustaka Internal & Unggah PDF/SOP",
+        desc: "Unggah buku, jurnal, atau SOP internal perusahaan agar otomatis menjadi rujukan saat memeriksa dan menyusun berkas.",
         href: "/workspace?nav=library",
         icon: ShieldCheck,
       },
@@ -56,13 +56,13 @@ const LIVE_PRODUCTS = [
     items: [
       {
         title: "Studio Draf Berstandar Firma Hukum",
-        desc: "Perintah bebas, VN, atau form terstruktur 80+ jenis berkas dengan 3 gaya template (Klasik Hukum, Korporat Modern, Naskah Dinas) serta ekspor Word & PDF.",
+        desc: "Instruksi langsung, pesan suara, atau formulir terstruktur 80+ jenis berkas dengan 3 gaya template (Klasik Hukum, Korporat Modern, Naskah Dinas) serta ekspor Word & PDF.",
         href: "/workspace?inst=perusahaan&mod=corp-kontrak&tool=draft",
         icon: PenLine,
       },
       {
-        title: "Periksa Berkas & Anonimisasi PII",
-        desc: "Review risiko, usulan redline, 4 perspektif hukum, serta penyamaran otomatis NIK/NPWP/telepon/email di browser sesuai UU PDP & PP 33/2026.",
+        title: "Periksa Berkas & Perlindungan Data Pribadi",
+        desc: "Pemeriksaan risiko, usulan revisi, 4 perspektif hukum, serta penyamaran otomatis NIK, NPWP, telepon, dan email sesuai UU PDP & PP 33/2026.",
         href: "/workspace?inst=perusahaan&mod=corp-kontrak&tool=review",
         icon: FileSearch,
       },
@@ -73,14 +73,14 @@ const LIVE_PRODUCTS = [
         icon: GitCompareArrows,
       },
       {
-        title: "Rekam Rapat / VN ke Memo (hingga 50 MB)",
-        desc: "Rekam rapat langsung (auto-segmen 5 menit) atau upload audio hingga 50 MB menjadi Legal Memo, Risalah, Notulen, atau Draf Berkas.",
+        title: "Rekam Rapat & Pesan Suara ke Memo (hingga 50 MB)",
+        desc: "Rekam rapat secara langsung atau unggah rekaman hingga 50 MB menjadi Memo Internal, Risalah, Notulen, atau Draf Berkas.",
         href: "/workspace?inst=perusahaan&mod=corp-kontrak&tool=meeting",
         icon: Mic,
       },
       {
         title: "Mode Audit Hukum (LHA) & Mode LBH",
-        desc: "Generator LHA, Management Letter, Action Plan interaktif untuk auditor, serta formulir bahasa sederhana dan pro bono untuk LBH.",
+        desc: "Penyusunan LHA, Management Letter, Rencana Tindak Lanjut interaktif untuk auditor, serta formulir bahasa sederhana dan pendampingan pro bono untuk LBH.",
         href: "/workspace?inst=audit&mod=aud-hasil&tool=audit_lha",
         icon: ClipboardCheck,
       },

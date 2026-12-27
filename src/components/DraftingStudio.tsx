@@ -572,12 +572,12 @@ export function DraftingStudio({
           ? (data.ast as LegalDocumentAST)
           : plainTextToDocumentAST(nextDraft, { title });
       setDraftAst(nextAst);
-      onDraftGenerated(title, "Perintah Bebas");
+      onDraftGenerated(title, "Instruksi Langsung");
       scrollToPreviewOnMobile();
     } catch (err) {
       console.error("[LexaNusa Studio Draf - custom] Network/Runtime error:", err);
       setErrorMessage(
-        "Terjadi gangguan jaringan saat menghubungi server penyusunan berkas. Silakan coba kembali."
+        "Permintaan belum dapat diselesaikan saat ini. Silakan periksa koneksi Anda dan coba kembali."
       );
       setErrorRetryable(true);
       setLastFailedAction("custom");
@@ -669,7 +669,7 @@ export function DraftingStudio({
         err
       );
       setErrorMessage(
-        "Terjadi gangguan jaringan saat menghubungi server penyusunan berkas. Silakan coba kembali."
+        "Permintaan belum dapat diselesaikan saat ini. Silakan periksa koneksi Anda dan coba kembali."
       );
       setErrorRetryable(true);
       setLastFailedAction("structured");
@@ -747,7 +747,7 @@ export function DraftingStudio({
     } catch (err) {
       console.error("[LexaNusa Studio Draf - revise] Network/Runtime error:", err);
       setErrorMessage(
-        "Gangguan jaringan saat menerapkan revisi draf. Silakan coba kembali."
+        "Permintaan belum dapat diselesaikan saat ini. Silakan periksa koneksi Anda dan coba kembali."
       );
       setErrorRetryable(true);
       setLastFailedAction("revise");
@@ -799,7 +799,7 @@ export function DraftingStudio({
             : "text-[#52525B] hover:text-[#18181B]"
         }`}
       >
-        Perintah Bebas
+        Instruksi Langsung
       </button>
       <button
         type="button"
@@ -810,7 +810,7 @@ export function DraftingStudio({
             : "text-[#52525B] hover:text-[#18181B]"
         }`}
       >
-        Form Terstruktur
+        Formulir Terstruktur
       </button>
     </div>
   );
@@ -850,7 +850,7 @@ export function DraftingStudio({
           >
             <span className="inline-flex items-center gap-1.5 font-medium">
               <Mic className="h-3.5 w-3.5 text-[#111827]" strokeWidth={1.75} />
-              Dibuat dari perintah suara (VN)
+              Disusun dari pesan suara
             </span>
             {showTranscript ? (
               <ChevronDown className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
@@ -901,8 +901,8 @@ export function DraftingStudio({
           </p>
           <p className="mt-1 max-w-sm text-xs leading-relaxed text-[#71717A]">
             {studioMode === "custom"
-              ? "Tulis instruksi bebas atau rekam VN di sisi kiri lalu klik Susun Draf Dokumen untuk menghasilkan naskah hukum lengkap siap cetak."
-              : "Lengkapi formulir di sisi kiri lalu klik Susun Berkas untuk menampilkan naskah A4 lengkap siap ekspor Word & PDF."}
+              ? "Tuliskan instruksi langsung atau rekam suara di sisi kiri lalu pilih Susun Draf Dokumen untuk menghasilkan naskah hukum lengkap siap cetak."
+              : "Lengkapi formulir di sisi kiri lalu pilih Susun Berkas untuk menampilkan naskah A4 lengkap siap ekspor Word & PDF."}
           </p>
         </div>
       )}
@@ -985,8 +985,8 @@ export function DraftingStudio({
               Studio Berkas
             </h1>
             <p className="mt-1 text-sm text-[#52525B]">
-              Susun berkas hukum secara cepat dari satu instruksi bebas, atau
-              beralih ke Form Terstruktur untuk 90+ templat baku.
+              Susun berkas hukum secara cepat dari satu instruksi langsung, atau
+              beralih ke Formulir Terstruktur untuk 90+ templat baku.
             </p>
           </div>
           {renderModeSwitcher()}
@@ -1011,12 +1011,12 @@ export function DraftingStudio({
             {/* Inline Voice Note Bar in Perintah Bebas */}
             <div className="rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-3">
               <p className="mb-2 text-[11px] font-medium text-[#52525B]">
-                Perintah Suara (VN) langsung susun draf tanpa mengetik:
+                Pesan suara untuk langsung menyusun draf tanpa mengetik:
               </p>
               <VoiceNoteTrigger
                 institution={institution}
                 mode="draft"
-                label="Rekam VN Draf"
+                label="Rekam Suara Draf"
                 disabled={isGenerating}
                 onResult={(vn) => {
                   const safePrompt = anonymizeIndonesianPii(

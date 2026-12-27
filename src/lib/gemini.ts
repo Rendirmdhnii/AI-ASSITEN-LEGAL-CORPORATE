@@ -30,7 +30,7 @@ export function getGeminiClient(): {
     return {
       client: null,
       error:
-        "Konfigurasi API key belum tersedia di server. Silakan tambahkan GEMINI_API_KEY pada pengaturan lingkungan server.",
+        "Layanan analisis belum terkonfigurasi sepenuhnya. Silakan hubungi pengelola sistem.",
     };
   }
 
@@ -196,7 +196,7 @@ export function formatGeminiError(error: unknown): SanitizedGeminiError {
     return {
       status: 401,
       message:
-        "Konfigurasi API key belum valid. Periksa kembali pengaturan server.",
+        "Layanan analisis belum terkonfigurasi sepenuhnya. Silakan hubungi pengelola sistem.",
       retryable: false,
     };
   }
@@ -212,7 +212,7 @@ export function formatGeminiError(error: unknown): SanitizedGeminiError {
     return {
       status: 503,
       message:
-        "Layanan analisis sedang mengalami lonjakan trafik sementara dari penyedia AI. Silakan coba kembali dalam beberapa detik.",
+        "Layanan sedang ramai untuk sementara. Silakan coba kembali dalam beberapa saat.",
       retryable: true,
     };
   }
@@ -226,7 +226,7 @@ export function formatGeminiError(error: unknown): SanitizedGeminiError {
     return {
       status: 429,
       message:
-        "Batas permintaan sementara tercapai. Mohon tunggu sebentar sebelum mencoba lagi.",
+        "Batas penggunaan sementara telah tercapai. Mohon tunggu sejenak sebelum mencoba kembali.",
       retryable: true,
     };
   }
@@ -234,7 +234,7 @@ export function formatGeminiError(error: unknown): SanitizedGeminiError {
   return {
     status: 500,
     message:
-      "Pemrosesan dokumen belum berhasil diselesaikan. Silakan coba kembali.",
+      "Permintaan belum dapat diselesaikan saat ini. Silakan periksa koneksi Anda dan coba kembali.",
     retryable: true,
   };
 }

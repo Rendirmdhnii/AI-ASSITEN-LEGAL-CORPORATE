@@ -60,7 +60,12 @@ export async function POST(request: Request) {
   const { client, error: keyError } = getGeminiClient();
   if (!client) {
     return NextResponse.json(
-      { error: keyError ?? "GEMINI_API_KEY tidak tersedia.", retryable: false },
+      {
+        error:
+          keyError ??
+          "Layanan analisis belum terkonfigurasi sepenuhnya. Silakan hubungi pengelola sistem.",
+        retryable: false,
+      },
       { status: 503 }
     );
   }
@@ -76,7 +81,7 @@ export async function POST(request: Request) {
     if (!(audio instanceof File) || audio.size === 0) {
       return NextResponse.json(
         {
-          error: "Berkas audio Voice Note tidak ditemukan atau kosong.",
+          error: "Berkas rekaman suara tidak ditemukan atau kosong.",
           retryable: false,
         },
         { status: 400 }

@@ -137,7 +137,7 @@ const OUTPUT_OPTIONS_BY_INSTITUTION: Record<InstitutionType, OutputOption[]> = {
     {
       id: "notulen_keputusan",
       label: "Rencana Tindak Lanjut",
-      desc: "Matriks Action Plan lengkap PIC dan tenggat pemenuhan.",
+      desc: "Matriks rencana tindak lanjut lengkap penanggung jawab dan tenggat pemenuhan.",
     },
   ],
   pemerintahan: [
@@ -337,7 +337,7 @@ export function MeetingVoiceStudio({
     ): Promise<boolean> => {
       if (file.size > MAX_AUDIO_BYTES) {
         setAudioError(
-          "Ukuran segmen audio melebihi batas maksimal 4 MB. Mohon coba kembali."
+          "Ukuran bagian rekaman melebihi batas maksimal 4 MB. Silakan coba kembali."
         );
         return false;
       }
@@ -361,13 +361,13 @@ export function MeetingVoiceStudio({
           data = JSON.parse(text);
         } catch {
           data = {
-            error: "Respon server tidak valid saat mentranskripsi segmen.",
+            error: "Permintaan belum dapat diselesaikan saat ini. Silakan coba kembali.",
           };
         }
 
         if (!res.ok || !data.transkrip) {
           setAudioError(
-            data.error || "Gagal mentranskripsi segmen audio. Silakan coba lagi."
+            data.error || "Bagian rekaman belum dapat diproses. Silakan coba kembali."
           );
           return false;
         }
@@ -393,7 +393,7 @@ export function MeetingVoiceStudio({
         return true;
       } catch {
         setAudioError(
-          "Terjadi gangguan jaringan saat mengirim segmen audio ke server."
+          "Permintaan belum dapat diselesaikan saat ini. Silakan periksa koneksi Anda dan coba kembali."
         );
         return false;
       } finally {
@@ -407,7 +407,7 @@ export function MeetingVoiceStudio({
     async (file: File) => {
       setAudioError(null);
       setFailedChunks([]);
-      setUploadProgressText("Menyiapkan & memotong audio...");
+      setUploadProgressText("Menyiapkan rekaman...");
       try {
         const sliced = await sliceAudioForUpload(
           file,
@@ -428,8 +428,8 @@ export function MeetingVoiceStudio({
           const label = sliced.labels[i];
           setUploadProgressText(
             total > 1
-              ? `Mentranskripsi bagian ${i + 1} dari ${total} (${label})...`
-              : "Mentranskripsi rekaman audio..."
+              ? `Menyalin suara bagian ${i + 1} dari ${total} (${label})...`
+              : "Menyalin isi rekaman suara..."
           );
           const ok = await transcribeAudioFile(
             chunkFile,
@@ -555,7 +555,7 @@ export function MeetingVoiceStudio({
       typeof MediaRecorder === "undefined"
     ) {
       setAudioError(
-        "Browser ini tidak mendukung perekaman audio langsung. Silakan gunakan tombol Upload Rekaman / VN WhatsApp."
+        "Perangkat ini belum mendukung perekaman suara langsung. Silakan gunakan tombol Unggah Rekaman."
       );
       return;
     }
@@ -586,7 +586,7 @@ export function MeetingVoiceStudio({
       }, 1000);
     } catch {
       setAudioError(
-        "Izin mikrofon ditolak atau mikrofon tidak tersedia. Aktifkan izin mikrofon atau gunakan Upload Audio."
+        "Izin mikrofon belum aktif atau tidak tersedia. Aktifkan izin mikrofon atau gunakan tombol Unggah Rekaman."
       );
       stopTracks();
     }
@@ -695,14 +695,14 @@ export function MeetingVoiceStudio({
         data = JSON.parse(rawText);
       } catch {
         data = {
-          error: "Respon server tidak valid. Silakan coba kembali.",
+          error: "Permintaan belum dapat diselesaikan saat ini. Silakan coba kembali.",
           retryable: true,
         };
       }
 
       if (!res.ok || !data.result) {
         setGenError(
-          data.error || "Gagal menyusun dokumen dari transkrip rapat."
+          data.error || "Dokumen dari transkrip rapat belum dapat disusun saat ini."
         );
         setGenRetryable(data.retryable !== false);
         return;
@@ -816,12 +816,12 @@ export function MeetingVoiceStudio({
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-[#18181B]">
-                Rekam Rapat &amp; Voice Note (VN)
+                Rekam Rapat &amp; Pesan Suara
               </h2>
               <p className="mt-0.5 text-xs text-[#52525B]">
-                Mendukung MP3, M4A, WAV, OGG/Opus, WebM, AAC — hingga 50 MB
-                (file di atas 3,5 MB otomatis dipotong per ~75 detik agar lolos
-                batas server dan ditranskripsi berurutan).
+                Mendukung MP3, M4A, WAV, OGG, WebM, dan AAC hingga 50 MB.
+                Rekaman berdurasi panjang akan diproses secara bertahap secara
+                otomatis.
               </p>
             </div>
             <button
@@ -855,7 +855,7 @@ export function MeetingVoiceStudio({
                   className="inline-flex items-center gap-1.5 rounded-lg bg-[#111827] px-3.5 py-2 text-xs font-medium text-white transition hover:bg-[#1F2937]"
                 >
                   <Mic className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  Mulai Rekam Rapat / VN
+                  Mulai Rekam Rapat
                 </button>
                 <button
                   type="button"
@@ -863,7 +863,7 @@ export function MeetingVoiceStudio({
                   className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E5E3] bg-white px-3 py-2 text-xs font-medium text-[#18181B] transition hover:border-[#111827]"
                 >
                   <Upload className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  Upload Audio / VN WhatsApp
+                  Unggah Rekaman
                 </button>
               </div>
             ) : (
@@ -883,7 +883,7 @@ export function MeetingVoiceStudio({
                     </span>
                   </div>
                   <span className="rounded border border-[#E5E5E3] bg-white px-2 py-0.5 text-[10px] font-medium text-[#52525B]">
-                    Auto-segmen 5 menit
+                    Pemrosesan bertahap otomatis
                   </span>
                 </div>
 
@@ -929,7 +929,7 @@ export function MeetingVoiceStudio({
                 <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
                 <span>
                   {uploadProgressText ??
-                    `Mentranskripsi ${transcribingCount} segmen audio (diproses di memori, tanpa penyimpanan eksternal)...`}
+                    `Menyalin ${transcribingCount} bagian rekaman suara...`}
                 </span>
               </div>
             )}
@@ -1031,7 +1031,7 @@ export function MeetingVoiceStudio({
               rows={7}
               value={transcript}
               onChange={(e) => setTranscript(e.target.value)}
-              placeholder="Hasil transkrip rekaman/VN akan muncul di sini, atau Anda dapat langsung menempelkan transkrip rapat..."
+              placeholder="Hasil salinan rekaman suara akan muncul di sini, atau Anda dapat menempelkan transkrip rapat secara langsung..."
               className="w-full rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-3 py-2.5 text-xs leading-relaxed text-[#18181B] focus:border-[#111827] focus:bg-white focus:outline-none"
             />
           </div>
@@ -1108,13 +1108,13 @@ export function MeetingVoiceStudio({
               <Mic className="h-5 w-5" strokeWidth={1.75} />
             </div>
             <h3 className="mt-4 text-sm font-semibold text-[#18181B]">
-              Pratinjau Dokumen Hasil Rapat / VN
+              Pratinjau Dokumen Hasil Rapat &amp; Rekaman Suara
             </h3>
             <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[#52525B]">
-              Rekam rapat secara langsung, unggah audio VN WhatsApp, atau klik{" "}
-              <strong>Coba Contoh Transkrip Rapat</strong> untuk melihat
-              penyusunan otomatis Legal Memo, Risalah, Notulen, atau Draf
-              Berkas lengkap dengan sitasi terverifikasi.
+              Rekam rapat secara langsung, unggah berkas rekaman suara, atau
+              pilih <strong>Coba Contoh Transkrip Rapat</strong> untuk melihat
+              penyusunan otomatis Memo Internal, Risalah, Notulen, atau Draf
+              Berkas lengkap dengan rujukan terverifikasi.
             </p>
           </div>
         ) : (
@@ -1185,7 +1185,7 @@ export function MeetingVoiceStudio({
                     institution={institution}
                     mode="revise"
                     variant="compact"
-                    label="VN Revisi"
+                    label="Rekam Revisi"
                     disabled={isRevising}
                     onResult={(vn) => {
                       const safe = anonymizeIndonesianPii(
@@ -1217,7 +1217,7 @@ export function MeetingVoiceStudio({
               {result.sitasi_terverifikasi.length > 0 && (
                 <div className="space-y-2">
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-[#18181B]">
-                    Sitasi &amp; Sumber Hukum (Klik untuk Inspector)
+                    Sitasi &amp; Sumber Hukum (Klik untuk Memeriksa Rujukan)
                   </h3>
                   <div className="flex flex-wrap gap-1.5">
                     {result.sitasi_terverifikasi.map((cit, idx) => (

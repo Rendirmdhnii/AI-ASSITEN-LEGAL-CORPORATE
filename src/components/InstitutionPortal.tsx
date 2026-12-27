@@ -152,13 +152,13 @@ export function InstitutionPortal({
                 </div>
                 <div>
                   <h3 className="text-sm font-semibold text-[#18181B]">
-                    Perintah Cepat Lewat VN (Voice Note)
+                    Pesan Suara Cepat (Rekam / Unggah Rekaman)
                   </h3>
                   <p className="mt-0.5 text-xs leading-relaxed text-[#52525B]">
-                    Rekam perintah suara atau unggah audio VN WhatsApp tanpa
-                    memilih modul terlebih dahulu. LexaNusa akan mendeteksi
-                    instansi, menyamarkan data pribadi (PII), dan langsung
-                    mengeksekusi draf atau kronologi.
+                    Rekam instruksi secara langsung atau unggah berkas rekaman
+                    suara tanpa memilih modul terlebih dahulu. LexaNusa akan
+                    mendeteksi instansi, menyamarkan data pribadi secara
+                    otomatis, dan langsung menyusun draf atau kronologi.
                   </p>
                 </div>
               </div>
@@ -167,7 +167,7 @@ export function InstitutionPortal({
                 <VoiceNoteTrigger
                   institution={currentInstitution ?? "perusahaan"}
                   mode="auto"
-                  label="Rekam VN Cepat"
+                  label="Rekam Suara"
                   onResult={onVoiceCommand}
                 />
               </div>

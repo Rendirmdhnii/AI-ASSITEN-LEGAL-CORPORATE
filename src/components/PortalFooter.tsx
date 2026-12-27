@@ -33,7 +33,7 @@ export function PortalFooter() {
               </li>
               <li>
                 <Link href="/workspace?inst=perusahaan&mod=corp-kontrak&tool=review" className="hover:text-[#0F172A]">
-                  Periksa Berkas &amp; Anonimisasi
+                  Periksa Berkas &amp; Perlindungan Data
                 </Link>
               </li>
               <li>
@@ -43,7 +43,7 @@ export function PortalFooter() {
               </li>
               <li>
                 <Link href="/workspace?inst=perusahaan&mod=corp-kontrak&tool=meeting" className="hover:text-[#0F172A]">
-                  Rekam Rapat / VN ke Memo
+                  Rekam Rapat &amp; Pesan Suara ke Memo
                 </Link>
               </li>
               <li>

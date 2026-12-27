@@ -113,7 +113,7 @@ export async function sliceAudioForUpload(
   if (file.size > maxUploadBytes) {
     const fileMb = (file.size / (1024 * 1024)).toFixed(1);
     throw new Error(
-      `Ukuran berkas (${fileMb} MB) melebihi batas maksimal ${maxMb} MB. Mohon kompres ke MP3/M4A atau gunakan mode Rekam Rapat Langsung.`
+      `Ukuran berkas (${fileMb} MB) melebihi batas maksimal ${maxMb} MB. Mohon kompres berkas ke format MP3 atau M4A, atau gunakan fitur Rekam Rapat Langsung.`
     );
   }
 
@@ -137,7 +137,7 @@ export async function sliceAudioForUpload(
 
   if (!AudioCtx) {
     throw new Error(
-      "Browser ini tidak mendukung pemrosesan audio besar di sisi klien. Mohon kompres berkas di bawah 3,5 MB (MP3/M4A) atau gunakan Rekam Rapat Langsung."
+      "Perangkat ini belum mendukung pemrosesan rekaman berukuran besar secara otomatis. Mohon gunakan berkas di bawah 3,5 MB (MP3/M4A) atau fitur Rekam Rapat Langsung."
     );
   }
 
@@ -149,7 +149,7 @@ export async function sliceAudioForUpload(
       decoded = await ctx.decodeAudioData(arrayBuffer);
     } catch {
       throw new Error(
-        `Format audio "${file.name}" tidak dapat didekode oleh browser ini. Konversikan berkas ke MP3 atau M4A, atau gunakan mode Rekam Rapat Langsung.`
+        `Format rekaman "${file.name}" belum dapat diproses secara langsung. Mohon ubah berkas ke format MP3 atau M4A, atau gunakan fitur Rekam Rapat Langsung.`
       );
     }
 

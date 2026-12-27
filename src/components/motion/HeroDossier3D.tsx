@@ -142,7 +142,7 @@ export function HeroDossier3D() {
           style={{ transform: "translateZ(36px)" }}
         >
           <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2} />
-          Anonimisasi UU PDP Aktif
+          Perlindungan Data Aktif
         </div>
 
         <div
@@ -158,7 +158,7 @@ export function HeroDossier3D() {
           style={{ transform: "translateZ(32px)" }}
         >
           <Mic className="h-3 w-3" strokeWidth={1.75} />
-          VN → Memo &amp; Word/PDF
+          Suara → Memo &amp; Word/PDF
           <Scale className="ml-0.5 h-3 w-3 text-zinc-400" strokeWidth={1.75} />
         </div>
       </motion.div>

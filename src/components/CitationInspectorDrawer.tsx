@@ -105,7 +105,7 @@ export function CitationInspectorDrawer({
       onLiveVerified?.(citation.regulasi);
     } catch {
       setVerifyError(
-        "Gangguan jaringan saat menghubungi layanan verifikasi JDIH."
+        "Permintaan belum dapat diselesaikan saat ini. Silakan periksa koneksi Anda dan coba kembali."
       );
     } finally {
       setIsVerifying(false);

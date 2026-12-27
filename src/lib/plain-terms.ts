@@ -29,7 +29,7 @@ export const PLAIN_LEGAL_GLOSSARY: PlainTermEntry[] = [
   },
   {
     legalTerm: "Wanprestasi",
-    plainLabel: "Ingkar Janji / Telat Bayar",
+    plainLabel: "Ingkar Janji / Keterlambatan Kewajiban",
     shortExplain: "Salah satu pihak tidak memenuhi kewajiban yang sudah disepakati.",
   },
   {

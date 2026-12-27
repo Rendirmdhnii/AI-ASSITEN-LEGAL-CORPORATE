@@ -44,7 +44,7 @@ export function getDefaultDeadlines(): LegalDeadlineItem[] {
       dueDate: "2027-01-16",
       reminderDaysBefore: 30,
       notes:
-        "Pastikan seluruh kontrak vendor, DPIA, SOP notifikasi 3x24 jam, dan anonimisasi PII telah aktif penuh.",
+        "Pastikan seluruh kontrak vendor, DPIA, SOP notifikasi 3x24 jam, dan perlindungan data pribadi telah aktif penuh.",
       completed: false,
       createdAt: new Date().toISOString(),
     },

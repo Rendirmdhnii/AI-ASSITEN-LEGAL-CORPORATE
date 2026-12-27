@@ -179,8 +179,8 @@ export function PortalHeader() {
                     >
                       <FileSearch className="mt-0.5 h-4 w-4 shrink-0 text-[#0F172A]" strokeWidth={1.75} />
                       <div>
-                        <p className="text-xs font-semibold text-[#0F172A]">Periksa &amp; Anonimisasi</p>
-                        <p className="text-[11px] text-[#475569]">Cek risiko + samarkan PII (UU PDP).</p>
+                        <p className="text-xs font-semibold text-[#0F172A]">Periksa &amp; Perlindungan Data</p>
+                        <p className="text-[11px] text-[#475569]">Periksa risiko dengan penyamaran data pribadi otomatis.</p>
                       </div>
                     </Link>
                     <Link
@@ -201,8 +201,8 @@ export function PortalHeader() {
                     >
                       <Mic className="mt-0.5 h-4 w-4 shrink-0 text-[#0F172A]" strokeWidth={1.75} />
                       <div>
-                        <p className="text-xs font-semibold text-[#0F172A]">Rekam Rapat / VN ke Memo</p>
-                        <p className="text-[11px] text-[#475569]">Audio hingga 50 MB jadi risalah/memo.</p>
+                        <p className="text-xs font-semibold text-[#0F172A]">Rekam Rapat &amp; Pesan Suara</p>
+                        <p className="text-[11px] text-[#475569]">Rekaman hingga 50 MB menjadi risalah atau memo.</p>
                       </div>
                     </Link>
                     <Link
@@ -213,7 +213,7 @@ export function PortalHeader() {
                       <ClipboardCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#0F172A]" strokeWidth={1.75} />
                       <div>
                         <p className="text-xs font-semibold text-[#0F172A]">Mode Audit &amp; Kalender</p>
-                        <p className="text-[11px] text-[#475569]">LHA, Action Plan, &amp; pengingat tenggat.</p>
+                        <p className="text-[11px] text-[#475569]">LHA, Rencana Tindak Lanjut, dan pengingat tenggat.</p>
                       </div>
                     </Link>
                   </div>
@@ -348,7 +348,7 @@ export function PortalHeader() {
                     },
                     {
                       label: "Lembaga Bantuan Hukum (LBH)",
-                      desc: "Formulir bahasa sederhana, VN, & pro bono.",
+                      desc: "Formulir bahasa sederhana, pesan suara, dan pendampingan pro bono.",
                       href: "/workspace?inst=lbh&mode=simpel",
                       icon: HeartHandshake,
                     },
@@ -459,7 +459,7 @@ export function PortalHeader() {
                       Pusat Kepatuhan UU PDP &amp; PP 33/2026
                     </p>
                     <p className="text-[11px] text-[#475569]">
-                      Anonimisasi PII &amp; kesiapan berlaku penuh 16 Jan 2027.
+                      Penyamaran data pribadi otomatis &amp; kesiapan berlaku penuh 16 Jan 2027.
                     </p>
                   </div>
                 </Link>

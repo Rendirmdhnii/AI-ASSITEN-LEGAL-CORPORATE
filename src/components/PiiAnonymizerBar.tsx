@@ -50,19 +50,27 @@ export function PiiAnonymizerBar({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-xs font-semibold text-[#18181B]">
-                Perlindungan Data (Anonimisasi PII — UU 27/2022 &amp; PP 33/2026)
+                Perlindungan Data Pribadi
               </p>
-              {enabled && (
+              <span className="text-[11px] text-[#71717A]">
+                UU No. 27/2022 &amp; PP No. 33/2026
+              </span>
+              {enabled ? (
                 <span className="rounded-md border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-medium text-[#065F46]">
                   {previewResult.count > 0
-                    ? `Anonimisasi Aktif — ${previewResult.count} data pribadi disamarkan`
-                    : "Anonimisasi Aktif"}
+                    ? `Penyamaran Aktif — ${previewResult.count} data pribadi disamarkan`
+                    : "Penyamaran Aktif"}
+                </span>
+              ) : (
+                <span className="rounded-md border border-[#E5E5E3] bg-[#F8F8F7] px-2 py-0.5 text-[11px] font-medium text-[#71717A]">
+                  Nonaktif
                 </span>
               )}
             </div>
             <p className="mt-0.5 text-[11px] text-[#71717A]">
-              Menyamarkan NIK, NPWP, telepon, email, rekening, alamat, dan nama
-              kustom di browser sebelum teks dikirim ke server AI.
+              Data pribadi seperti NIK, NPWP, nomor telepon, email, rekening,
+              alamat, dan nama pihak tertentu otomatis disamarkan sebelum
+              diproses.
             </p>
           </div>
         </div>
@@ -75,7 +83,7 @@ export function PiiAnonymizerBar({
               className="inline-flex items-center gap-1 rounded-md border border-[#E5E5E3] bg-[#F8F8F7] px-2.5 py-1 text-[11px] font-medium text-[#18181B] hover:bg-white"
             >
               <Eye className="h-3 w-3" strokeWidth={1.75} />
-              Lihat Teks Tersamar
+              {showPreview ? "Sembunyikan Teks Tersamar" : "Lihat Teks Tersamar"}
               {showPreview ? (
                 <ChevronDown className="h-3 w-3" strokeWidth={1.75} />
               ) : (
@@ -107,7 +115,7 @@ export function PiiAnonymizerBar({
             type="text"
             value={customTermsRaw}
             onChange={(e) => onChangeCustomTerms(e.target.value)}
-            placeholder="Opsional: nama orang/pihak sensitif tambahan untuk disamarkan (pisahkan dengan koma, mis: Budi Santoso, PT Rahasia)"
+            placeholder="Tambahkan nama atau instansi yang ingin disamarkan (pisahkan dengan koma, contoh: Budi Santoso, PT Maju Bersama)"
             className="w-full rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-3 py-1.5 text-xs text-[#18181B] placeholder:text-[#71717A] focus:border-[#111827] focus:bg-white focus:outline-none"
           />
 

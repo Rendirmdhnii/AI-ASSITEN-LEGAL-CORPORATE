@@ -202,7 +202,9 @@ export function LbhIntakeStudio({
       setResult(parsed);
       onCaseProcessed(parsed.judul_kasus);
     } catch {
-      setErrorMessage("Gangguan jaringan saat menghubungi layanan Mode LBH.");
+      setErrorMessage(
+        "Permintaan belum dapat diselesaikan saat ini. Silakan periksa koneksi Anda dan coba kembali."
+      );
       setErrorRetryable(true);
     } finally {
       setIsProcessing(false);
@@ -223,7 +225,7 @@ export function LbhIntakeStudio({
   useEffect(() => {
     if (!pendingVoiceLbh) return;
     const nextInput: LbhIntakeInput = {
-      siapaMengalami: "Pemohon Bantuan Hukum (melalui Voice Note)",
+      siapaMengalami: "Pemohon Bantuan Hukum (melalui Pesan Suara)",
       ceritaKejadian: pendingVoiceLbh.prompt,
       pihakBermasalah: "",
       buktiDimiliki: "",
@@ -256,9 +258,9 @@ export function LbhIntakeStudio({
             Mode LBH — Penerimaan &amp; Kronologi Warga
           </h1>
           <p className="mt-1 text-sm text-[#52525B]">
-            Formulir berbahasa sehari-hari dengan dukungan dikte suara (Bahasa
+            Formulir berbahasa sehari-hari dengan dukungan rekam suara (Bahasa
             Indonesia) untuk menyusun kronologi rapi, hak hukum warga, dan
-            checklist penerimaan LBH (UU No. 16/2011).
+            daftar periksa penerimaan LBH (UU No. 16/2011).
           </p>
         </div>
 
@@ -307,12 +309,12 @@ export function LbhIntakeStudio({
         >
           <div className="rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-3">
             <p className="mb-2 text-[11px] font-medium text-[#52525B]">
-              Rekam atau unggah Voice Note WhatsApp (dukungan iOS &amp; Android):
+              Rekam suara secara langsung atau unggah rekaman suara:
             </p>
             <VoiceNoteTrigger
               institution="lbh"
               mode="lbh"
-              label="Rekam VN Warga"
+              label="Rekam Suara Warga"
               disabled={isProcessing}
               onResult={(vn) => {
                 setVoiceTranscript(vn.transkrip_asli);
@@ -330,7 +332,7 @@ export function LbhIntakeStudio({
           {voiceTranscript && (
             <div className="rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-3 py-2 text-[11px] text-[#52525B]">
               <strong className="text-[#18181B]">
-                Dibuat dari perintah suara (VN):
+                Disusun dari pesan suara:
               </strong>{" "}
               {voiceTranscript}
             </div>
@@ -567,7 +569,7 @@ export function LbhIntakeStudio({
                 {/* 3. Checklist Berkas Penerimaan LBH */}
                 <section className="space-y-2.5 border-t border-[#E5E5E3] pt-5">
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-[#71717A]">
-                    3. Checklist Berkas Penerimaan LBH (UU No. 16/2011)
+                    3. Daftar Periksa Berkas Penerimaan LBH (UU No. 16/2011)
                   </h3>
                   <div className="space-y-2">
                     {result.checklist_berkas_lbh.map((c, idx) => (
@@ -652,7 +654,7 @@ export function LbhIntakeStudio({
               <p className="mt-1 max-w-md text-xs leading-relaxed text-[#71717A]">
                 Ketik atau rekam cerita warga di sisi kiri untuk secara otomatis
                 menyusun kronologi terstruktur, penjelasan hak hukum, dan
-                checklist berkas bantuan hukum.
+                daftar periksa berkas bantuan hukum.
               </p>
             </div>
           )}

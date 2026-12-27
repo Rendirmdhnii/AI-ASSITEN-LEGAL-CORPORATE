@@ -222,7 +222,11 @@ export async function POST(request: Request) {
   const { client, error: keyError } = getGeminiClient();
   if (!client) {
     return NextResponse.json(
-      { error: keyError ?? "GEMINI_API_KEY tidak tersedia." },
+      {
+        error:
+          keyError ??
+          "Layanan analisis belum terkonfigurasi sepenuhnya. Silakan hubungi pengelola sistem.",
+      },
       { status: 503 }
     );
   }
@@ -299,7 +303,7 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             error:
-              "Ukuran berkas melebihi batas maksimal 4 MB untuk pemrosesan serverless.",
+              "Ukuran berkas melebihi batas maksimal 4 MB. Mohon kompres berkas lalu coba kembali.",
           },
           { status: 413 }
         );

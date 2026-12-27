@@ -162,7 +162,7 @@ export function LegalMemoStudio({
       onMemoCreated(newSession);
     } catch {
       setErrorMessage(
-        "Terjadi gangguan jaringan saat menghubungi layanan Legal Memorandum."
+        "Permintaan belum dapat diselesaikan saat ini. Silakan periksa koneksi Anda dan coba kembali."
       );
       setErrorRetryable(true);
     } finally {
@@ -408,12 +408,12 @@ export function LegalMemoStudio({
 
             <div className="rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-3">
               <p className="mb-2 text-[11px] font-medium text-[#52525B]">
-                Atau kirim Voice Note (VN) kronologi perkara:
+                Atau kirim pesan suara kronologi perkara:
               </p>
               <VoiceNoteTrigger
                 institution={institution}
                 mode="memo"
-                label="Rekam VN Perkara"
+                label="Rekam Suara Perkara"
                 disabled={isGenerating}
                 onResult={(vn) => {
                   const safe = anonymizeIndonesianPii(vn.instruksi_rapi).maskedText;
@@ -429,7 +429,7 @@ export function LegalMemoStudio({
             {voiceTranscript && (
               <div className="rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-3 py-2 text-[11px] text-[#52525B]">
                 <strong className="text-[#18181B]">
-                  Transkrip Voice Note:
+                  Salinan Pesan Suara:
                 </strong>{" "}
                 {voiceTranscript}
               </div>
