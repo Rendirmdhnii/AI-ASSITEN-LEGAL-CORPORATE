@@ -751,12 +751,14 @@ export async function exportLegalMemoDocx(
       })
   );
 
-  const counselLenses = [
-    memo.perspektif_empat_counsel.doktrin_regulasi,
-    memo.perspektif_empat_counsel.strategi_komersial,
-    memo.perspektif_empat_counsel.pembuktian_acara,
-    memo.perspektif_empat_counsel.skenario_krisis,
-  ];
+  const counselLenses = memo.perspektif_empat_counsel
+    ? [
+        memo.perspektif_empat_counsel.doktrin_regulasi,
+        memo.perspektif_empat_counsel.strategi_komersial,
+        memo.perspektif_empat_counsel.pembuktian_acara,
+        memo.perspektif_empat_counsel.skenario_krisis,
+      ]
+    : [];
 
   const counselParagraphs: InstanceType<typeof Paragraph>[] = [];
   counselLenses.forEach((lens, idx) => {
@@ -1093,20 +1095,22 @@ export async function exportLegalMemoPdf(
   addText(memo.irac.conclusion, 9.2);
   y += 4;
 
-  addText("3. BEDAH PANEL 4 PERSPEKTIF HUKUM", 11.5, { bold: true, lineGap: 6 });
-  [
-    memo.perspektif_empat_counsel.doktrin_regulasi,
-    memo.perspektif_empat_counsel.strategi_komersial,
-    memo.perspektif_empat_counsel.pembuktian_acara,
-    memo.perspektif_empat_counsel.skenario_krisis,
-  ].forEach((lens, idx) => {
-    ensureSpace(16);
-    addText(`3.${idx + 1}. ${lens.judul}`, 10, { bold: true });
-    addText(lens.ringkasan, 9);
-    lens.poin_kritis.forEach((pt) => addText(`- ${pt}`, 8.8, { indent: 3 }));
-    addText(`Rekomendasi: ${lens.rekomendasi}`, 8.8, { bold: true, color: [6, 95, 70] });
-    y += 2.5;
-  });
+  if (memo.perspektif_empat_counsel) {
+    addText("3. BEDAH PANEL 4 PERSPEKTIF HUKUM", 11.5, { bold: true, lineGap: 6 });
+    [
+      memo.perspektif_empat_counsel.doktrin_regulasi,
+      memo.perspektif_empat_counsel.strategi_komersial,
+      memo.perspektif_empat_counsel.pembuktian_acara,
+      memo.perspektif_empat_counsel.skenario_krisis,
+    ].forEach((lens, idx) => {
+      ensureSpace(16);
+      addText(`3.${idx + 1}. ${lens.judul}`, 10, { bold: true });
+      addText(lens.ringkasan, 9);
+      lens.poin_kritis.forEach((pt) => addText(`- ${pt}`, 8.8, { indent: 3 }));
+      addText(`Rekomendasi: ${lens.rekomendasi}`, 8.8, { bold: true, color: [6, 95, 70] });
+      y += 2.5;
+    });
+  }
 
   addText("4. MATRIKS MITIGASI RISIKO", 11.5, { bold: true, lineGap: 6 });
   memo.matriks_mitigasi.forEach((row, idx) => {

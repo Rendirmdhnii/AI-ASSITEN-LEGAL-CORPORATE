@@ -738,7 +738,7 @@ export function ModuleWorkspace({
                 }`}
               >
                 <Scale className="h-3.5 w-3.5" strokeWidth={1.75} />
-                Legal Memo (IRAC &amp; 4 Perspektif)
+                Memo Internal Manajemen / LO
               </button>
             )}
           </div>
@@ -760,13 +760,23 @@ export function ModuleWorkspace({
       {toolView === "directory" && (
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-[#18181B]">
-              Direktori Berkas — {activeModule.label}
-            </h2>
-            <p className="text-xs text-[#71717A]">
-              Pilih berkas untuk langsung menyusun draf, mengelola dokumen
-              resmi, atau memeriksa isi berkas.
-            </p>
+            <div>
+              <h2 className="text-sm font-semibold text-[#18181B]">
+                Direktori Berkas — {activeModule.label}
+              </h2>
+              <p className="mt-0.5 text-xs text-[#71717A]">
+                {institution === "perusahaan"
+                  ? "Daftar ini berisi dokumen standar yang paling umum dipakai. Gunakan 'Tulis / VN Perintah Bebas' atau '+ Berkas Kustom' untuk kebutuhan lain di luar daftar."
+                  : "Pilih berkas untuk langsung menyusun draf, mengelola dokumen resmi, atau memeriksa isi berkas."}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleOpenDraftForDoc(null)}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#111827] bg-white px-3 py-1.5 text-xs font-medium text-[#111827] transition hover:bg-[#111827] hover:text-white"
+            >
+              + Kebutuhan / Berkas Kustom
+            </button>
           </div>
 
           <div className="space-y-2.5">

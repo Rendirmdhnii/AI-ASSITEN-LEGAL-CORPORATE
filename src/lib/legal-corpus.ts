@@ -484,20 +484,104 @@ const RAW_STATUTE_CORPUS: RawStatuteEntry[] = [
   },
   {
     source_id: "SRC-KUHAP-184",
-    regulasi: "UU No. 8 Tahun 1981 tentang Hukum Acara Pidana (KUHAP)",
-    pasal: "Pasal 184",
-    judul: "Alat Bukti yang Sah dalam Perkara Pidana",
+    regulasi: "UU No. 8 Tahun 1981 tentang Hukum Acara Pidana (KUHAP Lama)",
+    pasal: "Pasal 183–184 (KUHAP Lama)",
+    judul: "Alat Bukti dalam Perkara Pidana (Aturan Lama — Cek Transisi)",
     kategori: "Hukum Acara & Pidana Korporasi",
+    status_berlaku: "Perlu Verifikasi Transisi",
+    keterangan_status:
+      "Hukum acara pidana lama (UU No. 8 Tahun 1981). Pastikan ketentuan yang dikutip tidak berubah/digantikan oleh KUHAP Baru dan aturan peralihannya di JDIH resmi sebelum digunakan.",
     teks_substansi:
-      "Alat bukti yang sah dalam perkara pidana ialah: (a) keterangan saksi; (b) keterangan ahli; (c) surat; (d) petunjuk; dan (e) keterangan terdakwa. Hakim tidak boleh menjatuhkan pidana kecuali dengan sekurang-kurangnya dua alat bukti yang sah yang menimbulkan keyakinan bahwa suatu tindak pidana benar terjadi dan terdakwalah yang bersalah melakukannya (Pasal 183 KUHAP).",
+      "Dalam KUHAP lama (UU No. 8 Tahun 1981), alat bukti mencakup keterangan saksi, keterangan ahli, surat, petunjuk, dan keterangan terdakwa dengan syarat minimum dua alat bukti sah (Pasal 183–184). Wajib dilakukan pengecekan silang terhadap ketentuan KUHAP Baru dan ketentuan peralihannya sebelum dijadikan satu-satunya dasar hukum.",
     url_resmi: "https://peraturan.bpk.go.id/Details/47041/uu-no-8-tahun-1981",
     kata_kunci: [
       "kuhap",
+      "kuhap lama",
       "alat bukti pidana",
       "pidana",
       "penyidikan",
       "saksi",
       "ahli",
+      "eksepsi",
+    ],
+  },
+  {
+    source_id: "SRC-KUHP-LAMA-WVS",
+    regulasi: "Kitab Undang-Undang Hukum Pidana Lama (Wetboek van Strafrecht / WvS)",
+    pasal: "KUHP Lama (WvS)",
+    judul: "Status Keberlakuan KUHP Lama (Digantikan UU No. 1 Tahun 2023)",
+    kategori: "Hukum Acara & Pidana Korporasi",
+    status_berlaku: "Dicabut / Digantikan",
+    keterangan_status:
+      "Dicabut dan digantikan oleh UU No. 1 Tahun 2023 tentang KUHP sesuai tanggal berlakunya serta ketentuan peralihan.",
+    teks_substansi:
+      "Ketentuan hukum pidana materiil dalam KUHP lama (WvS) telah digantikan oleh UU No. 1 Tahun 2023 tentang Kitab Undang-Undang Hukum Pidana. Perkara yang sedang berjalan wajib memperhatikan ketentuan peralihan (asas lex mitior / aturan yang paling meringankan).",
+    url_resmi: "https://peraturan.bpk.go.id/Details/234935/uu-no-1-tahun-2023",
+    kata_kunci: ["kuhp lama", "wvs", "dicabut", "pidana", "peralihan"],
+  },
+  {
+    source_id: "SRC-KUHP-BARU-2023",
+    regulasi: "UU No. 1 Tahun 2023 tentang Kitab Undang-Undang Hukum Pidana (KUHP Baru)",
+    pasal: "Hukum Pidana Materiil Nasional",
+    judul: "Pilar 1 Hukum Pidana Nasional — Hukum Pidana Materiil (KUHP Baru)",
+    kategori: "Hukum Acara & Pidana Korporasi",
+    status_berlaku: "Berlaku",
+    keterangan_status:
+      "Berlaku sebagai kodifikasi hukum pidana materiil nasional Indonesia (berbeda dari hukum acara pidana / KUHAP).",
+    teks_substansi:
+      "UU No. 1 Tahun 2023 mengatur hukum pidana materiil nasional, termasuk asas legalitas, pertanggungjawaban pidana individu dan korporasi, penyertaan (deelneming), serta jenis pidana dan tindakan. Untuk prosedur beracara di persidangan (dakwaan, eksepsi, tanggapan penuntut umum, putusan sela, alat bukti), rujuk KUHAP Baru dan ketentuan peralihannya.",
+    url_resmi: "https://peraturan.bpk.go.id/Details/234935/uu-no-1-tahun-2023",
+    kata_kunci: [
+      "kuhp baru",
+      "uu 1 2023",
+      "pidana materiil",
+      "deelneming",
+      "penyertaan",
+      "tindak pidana",
+    ],
+  },
+  {
+    source_id: "SRC-KUHAP-BARU",
+    regulasi: "KUHAP Baru (Hukum Acara Pidana Baru)",
+    pasal: "Hukum Acara Pidana (Verifikasi Pasal di JDIH)",
+    judul: "Pilar 2 Hukum Pidana Nasional — KUHAP Baru (Hukum Acara Pidana)",
+    kategori: "Hukum Acara & Pidana Korporasi",
+    status_berlaku: "Perlu Verifikasi Nomor & Pasal di JDIH",
+    keterangan_status:
+      "Wajib dicek nomor UU resmi, pasal spesifik (syarat dakwaan, eksepsi, tanggapan penuntut umum, alat bukti, putusan sela), dan ketentuan peralihan di JDIH resmi sebelum dikutip dalam dokumen final.",
+    teks_substansi:
+      "KUHAP Baru merupakan pilar hukum acara pidana (hukum pidana formil) yang mengatur penyelidikan, penyidikan, penuntutan, surat dakwaan, eksepsi (nota keberatan), tanggapan jaksa penuntut umum, putusan sela, pembuktian, dan upaya hukum. Jangan mengarang nomor pasal; wajib verifikasi nomor UU dan pasal resmi melalui JDIH.",
+    url_resmi: "https://jdih.setneg.go.id",
+    kata_kunci: [
+      "kuhap baru",
+      "hukum acara pidana",
+      "dakwaan",
+      "eksepsi",
+      "putusan sela",
+      "tanggapan penuntut umum",
+      "alat bukti",
+      "sidang pidana",
+    ],
+  },
+  {
+    source_id: "SRC-UU-PENYESUAIAN-PIDANA",
+    regulasi: "UU Penyesuaian Pidana",
+    pasal: "Penyesuaian Ketentuan Pidana (Verifikasi di JDIH)",
+    judul: "Pilar 3 Hukum Pidana Nasional — UU Penyesuaian Pidana",
+    kategori: "Hukum Acara & Pidana Korporasi",
+    status_berlaku: "Perlu Verifikasi Nomor & Pasal di JDIH",
+    keterangan_status:
+      "Salah satu dari 3 pilar hukum pidana nasional bersama KUHP Baru & KUHAP Baru. Wajib verifikasi nomor UU resmi dan pasal penyesuaian terkait melalui JDIH resmi.",
+    teks_substansi:
+      "UU Penyesuaian Pidana menyelaraskan ketentuan pidana dalam berbagai undang-undang sektoral dan peraturan daerah dengan sistem pemidanaan dan kategori denda pada KUHP Baru (UU No. 1 Tahun 2023). Wajib verifikasi nomor UU dan pasal penyesuaian spesifik di portal JDIH resmi sebelum dikutip.",
+    url_resmi: "https://jdih.setneg.go.id",
+    kata_kunci: [
+      "uu penyesuaian pidana",
+      "penyesuaian pidana",
+      "3 pilar pidana",
+      "kuhp baru",
+      "kuhap baru",
+      "pidana",
     ],
   },
   {

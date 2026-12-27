@@ -7,6 +7,8 @@ import {
   getGeminiClient,
 } from "@/lib/gemini";
 import {
+  CRIMINAL_LAW_3_PILLAR_RULES,
+  STRICT_FACT_GROUNDING_RULES,
   formatPlaybookRulesForPrompt,
   getInstitutionRubricPrompt,
   getSubContextFocusPrompt,
@@ -29,7 +31,7 @@ export const maxDuration = 60;
 
 const OUTPUT_FORMAT_GUIDE: Record<MeetingOutputType, string> = {
   legal_memo:
-    "Susun LEGAL MEMORANDUM formal berformat IRAC (Issue, Rule dengan sitasi terverifikasi, Application, Conclusion) ditambah bagian singkat 4 Perspektif Hukum (Doktrin Regulasi, Strategi Komersial, Pembuktian & Acara, Skenario Krisis) serta rekomendasi keputusan.",
+    "Susun MEMO INTERNAL MANAJEMEN yang ringkas, lugas, dan mudah dipahami manajemen non-hukum (jelaskan istilah hukum dalam tanda kurung seperti eksepsi (nota keberatan), putusan sela (putusan awal hakim)): Header Memo, Ringkasan Singkat (2-4 kalimat), Poin Utama dari Rapat/Berkas (ketat sesuai transkrip), Artinya bagi Keputusan/Proses Selanjutnya (netral & faktual, tanpa mengarang dampak korporasi jika tidak disebut), Catatan Dasar Hukum & Status Berlaku, dan Langkah Berikutnya.",
   notulen_keputusan:
     "Susun NOTULEN RAPAT & KEPUTUSAN formal (Header Rapat, Daftar Peserta, Agenda, Pembahasan Poin per Poin, Daftar Keputusan Mengikat, dan Matriks Rencana Tindak Lanjut lengkap PIC & Tenggat).",
   risalah_rapat:
@@ -110,6 +112,10 @@ ${getSubContextFocusPrompt(institution, body.subContext, Boolean(body.chiefCouns
 
 FORMAT KELUARAN DOKUMEN YANG DIMINTA (${outputType}):
 ${OUTPUT_FORMAT_GUIDE[outputType]}
+
+${STRICT_FACT_GROUNDING_RULES}
+
+${CRIMINAL_LAW_3_PILLAR_RULES}
 
 ATURAN ANTI-HALUSINASI & KUALITAS:
 1. Pertahankan 100% angka, persentase, nominal, tanggal, dan ketentuan penting dari transkrip. Jika transkrip sudah disamarkan dengan token seperti [NIK_1], [NAMA_1], [TELP_1], pertahankan token tersebut apa adanya.

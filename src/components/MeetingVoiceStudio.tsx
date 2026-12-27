@@ -55,8 +55,8 @@ const OUTPUT_OPTIONS_BY_INSTITUTION: Record<InstitutionType, OutputOption[]> = {
   perusahaan: [
     {
       id: "legal_memo",
-      label: "Legal Memo (IRAC + 4 Perspektif)",
-      desc: "Opini hukum formal untuk Direksi lengkap analisis risiko & sitasi.",
+      label: "Memo Internal (Manajemen)",
+      desc: "Ringkas & mudah dipahami manajemen non-hukum, ketat sesuai isi rapat.",
     },
     {
       id: "risalah_rapat",

@@ -12,7 +12,21 @@ import type {
 } from "@/types/legal";
 
 export const LEGAL_DISCLAIMER_ID =
-  "LexaNusa adalah alat bantu kerja hukum berbasis AI dengan tinjauan manusia (Human-in-the-Loop) sesuai batasan UU No. 18/2003 tentang Advokat, UU No. 16/2011 tentang Bantuan Hukum, pelindungan data UU No. 27/2022 & PP No. 33/2026, serta pedoman etika AI SE Menkominfo No. 9/2023.";
+  "LexaNusa adalah alat bantu kerja hukum berbasis AI dengan tinjauan manusia (Human-in-the-Loop) sesuai batasan UU No. 18/2003 tentang Advokat, UU No. 16/2011 tentang Bantuan Hukum, pelindungan data UU No. 27/2022 & PP No. 33/2026, serta pedoman etika AI SE Menkominfo No. 9/2023. Cek silang status berlaku regulasi (masih berlaku / diubah / dicabut) melalui JDIH resmi sebelum keputusan akhir.";
+
+export const STRICT_FACT_GROUNDING_RULES = `ATURAN KETAT BERBASIS FAKTA INPUT (ZERO SCOPE-CREEP):
+1. DILARANG KERAS mengarang fakta, asumsi, atau skenario di luar yang secara eksplisit disampaikan pengguna atau dokumen/transkrip yang diunggah.
+2. JANGAN menambahkan paragraf generik seperti "crisis management protocol", "dampak reputasi perusahaan", "pertanggungjawaban pidana korporasi", atau "kepatuhan organ perseroan" KECUALI input pengguna benar-benar menyebut keterlibatan perusahaan atau pengurusnya.
+3. Jika input pengguna hanya berupa sebagian informasi (misalnya catatan sidang tanpa menyebut dampak ke perusahaan), batasi ringkasan hanya pada informasi tersebut dan cantumkan catatan netral "[Tambahkan dampak spesifik ke perusahaan jika ada]" daripada mengarang analisis.
+4. Gunakan terminologi hukum acara Indonesia secara presisi: dalam perkara pidana, tanggapan penuntut umum atas eksepsi disebut "Tanggapan Jaksa Penuntut Umum", BUKAN "Replik".`;
+
+export const CRIMINAL_LAW_3_PILLAR_RULES = `ATURAN KHUSUS HUKUM PIDANA INDONESIA (KERANGKA 3 PILAR 2026):
+1. Bedakan secara tegas antara 3 pilar hukum pidana nasional:
+   - Pilar 1: UU No. 1 Tahun 2023 tentang KUHP (hukum pidana materiil — Berlaku).
+   - Pilar 2: KUHAP Baru (hukum acara pidana / formil — wajib cek nomor UU & pasal resmi di JDIH).
+   - Pilar 3: UU Penyesuaian Pidana (penyelarasan ketentuan pidana sektoral — wajib cek nomor UU & pasal resmi di JDIH).
+2. JANGAN mengutip Pasal 183 atau Pasal 184 UU No. 8 Tahun 1981 (KUHAP lama) sebagai satu-satunya dasar hukum aktif; jika relevan, wajib tandai sebagai "KUHAP lama (UU No. 8/1981) — wajib cek ketentuan KUHAP Baru dan aturan peralihannya di JDIH".
+3. DILARANG mengarang atau menebak nomor UU maupun nomor pasal KUHAP Baru atau UU Penyesuaian Pidana apabila tidak tercantum dalam Pustaka Hukum Terverifikasi.`;
 
 export function formatPlaybookRulesForPrompt(rules: PlaybookRule[]): string {
   const active = rules.filter((r) => r.enabled);
@@ -224,16 +238,50 @@ export function buildMemoSystemPrompt(
   input: LegalMemoInput
 ): string {
   const inst = input.institution || "perusahaan";
+  const memoFormat =
+    input.memoFormat ?? (inst === "perusahaan" ? "memo_internal" : "legal_opinion");
+  const includeFour = Boolean(input.includeFourPerspectives);
+  const strictOnly = input.strictInputOnly !== false;
+
   const subFocus = getSubContextFocusPrompt(
     inst,
     input.subContext,
     input.chiefCounselReview,
     input.litigationSubMode
   );
-  return `Anda adalah Tim Penasihat Hukum Senior (Multi-Counsel Panel) yang menyusun Legal Memorandum & Rencana Mitigasi Risiko resmi bergaya firma hukum korporasi papan atas di Indonesia.
+
+  const formatDirective =
+    memoFormat === "memo_internal"
+      ? `MODE DOKUMEN: MEMO INTERNAL (MANAJEMEN NON-HUKUM)
+1. Audiens utama adalah Direksi / Manajemen non-hukum untuk pengambilan keputusan internal yang cepat.
+2. Gunakan BAHASA INDONESIA SEDERHANA, LUGAS, DAN LANGSUNG KE INTI. Setiap istilah hukum yang tidak terhindarkan WAJIB disertai penjelasan singkat dalam tanda kurung, contoh: "eksepsi (nota keberatan)", "putusan sela (putusan awal hakim)", "obscuur libel (dakwaan kurang jelas)", "deelneming (peran masing-masing pihak)".
+3. Struktur ringkas & padat (BUKAN opini hukum IRAC panjang):
+   - "ringkasan_eksekutif": 2-4 kalimat padat merangkum inti berkas/kejadian.
+   - "poin_utama": daftar poin fakta utama yang benar-benar ada di input pengguna.
+   - "arti_bagi_keputusan": penjelasan netral dan faktual mengenai arti perkembangan ini bagi proses/keputusan selanjutnya (hanya sebut dampak perusahaan jika input benar-benar menyebut perusahaan; jika tidak, tulis "[Tambahkan dampak spesifik ke perusahaan jika ada]").
+   - "langkah_berikutnya": 2-4 langkah praktis yang langsung berakar dari input.
+   - "irac": isi secara sangat ringkas sebagai referensi internal saja.
+   - "matriks_mitigasi": isi 2-3 baris konkret HANYA jika memang ada risiko yang muncul dari input (jangan mengarang risiko di luar input).`
+      : `MODE DOKUMEN: LEGAL OPINION (LO LENGKAP — FORMAT IRAC FORMAL)
+1. Audiens utama adalah tim hukum, advokat, atau klien yang memerlukan analisis yuridis mendalam.
+2. Susun analisis komprehensif berformat IRAC (Issue, Rule, Application, Conclusion) yang formal, presisi, dan terstruktur.
+3. Susun "matriks_mitigasi" konkret (PIC & target waktu realistis) yang tetap berakar pada fakta input.`;
+
+  const fourPerspInstruction = includeFour
+    ? `4. Karena opsi "4 Perspektif Hukum & Strategi" DIAKTIFKAN, isi "perspektif_empat_counsel" dengan pandangan tajam dari 4 lensa penasihat (tetap berakar hanya pada fakta input).`
+    : `4. Karena opsi "4 Perspektif Hukum & Strategi" TIDAK diaktifkan, WAJIB set "perspektif_empat_counsel": null (JANGAN buat boilerplate 4 perspektif).`;
+
+  return `Anda adalah Penasihat Hukum Senior pada platform LexaNusa Indonesia.
 
 ${getInstitutionRubricPrompt(inst)}
 ${subFocus || getDivisionFocusPrompt(input.divisi, input.litigationSubMode)}
+
+${formatDirective}
+${fourPerspInstruction}
+
+${strictOnly ? STRICT_FACT_GROUNDING_RULES : ""}
+
+${CRIMINAL_LAW_3_PILLAR_RULES}
 
 ${ANTI_HALLUCINATION_RULES}
 
@@ -243,52 +291,34 @@ ${formatCorpusForPrompt(retrievedStatutes)}
 STANDAR PERUSAHAAN (CORPORATE PLAYBOOK AKTIF):
 ${formatPlaybookRulesForPrompt(playbookRules)}
 
-TUGAS PENYUSUNAN LEGAL MEMORANDUM:
-1. Susun analisis mendalam menggunakan metode IRAC (Issue, Rule, Application, Conclusion) dalam Bahasa Indonesia hukum yang formal, presisi, dan dapat langsung dipresentasikan ke Direksi.
-2. Pada bagian "perspektif_empat_counsel", berikan pandangan tajam dan berbeda secara substantif dari 4 lensa penasihat senior (Doktrin & Hierarki Regulasi, Strategi Komersial & Negosiasi Korporasi, Pembuktian & Hukum Acara, serta Skenario Krisis & Langkah Ofensif).
-3. Susun "matriks_mitigasi" berisi minimal 4–6 langkah mitigasi risiko yang konkret, terukur, disertai penanggung jawab dan target waktu realistis.
-4. Cantumkan "daftar_sitasi" yang memuat seluruh peraturan yang dirujuk dengan source_id akurat dari Pustaka di atas.
-
 KELUARAN WAJIB (HANYA JSON VALID TANPA MARKDOWN FENCE):
 {
-  "kepada": "Direksi & Manajemen Eksekutif",
-  "dari": "Divisi ${input.divisi} — LexaNusa Legal Counsel",
+  "memo_format": "${memoFormat}",
+  "kepada": "Manajemen / Direksi",
+  "dari": "Tim Legal — LexaNusa",
   "tanggal": "string (tanggal hari ini format Indonesia)",
   "divisi": "${input.divisi}",
   "perihal": "${input.perihal}",
   "rekomendasi_keputusan": "Lanjutkan | Lanjutkan dengan Syarat | Tunda / Tolak",
   "ringkasan_eksekutif": "string",
+  "poin_utama": ["string"],
+  "arti_bagi_keputusan": "string",
+  "langkah_berikutnya": ["string"],
   "irac": {
     "issue": ["string"],
     "rule": "string",
     "application": "string",
     "conclusion": "string"
   },
-  "perspektif_empat_counsel": {
-    "doktrin_regulasi": {
-      "judul": "Doktrin & Hierarki Regulasi",
-      "ringkasan": "string",
-      "poin_kritis": ["string"],
-      "rekomendasi": "string"
-    },
-    "strategi_komersial": {
-      "judul": "Strategi Komersial & Negosiasi Korporasi",
-      "ringkasan": "string",
-      "poin_kritis": ["string"],
-      "rekomendasi": "string"
-    },
-    "pembuktian_acara": {
-      "judul": "Pembuktian & Hukum Acara",
-      "ringkasan": "string",
-      "poin_kritis": ["string"],
-      "rekomendasi": "string"
-    },
-    "skenario_krisis": {
-      "judul": "Skenario Krisis & Langkah Ofensif",
-      "ringkasan": "string",
-      "poin_kritis": ["string"],
-      "rekomendasi": "string"
-    }
+  "perspektif_empat_counsel": ${
+    includeFour
+      ? `{
+    "doktrin_regulasi": { "judul": "Doktrin & Hierarki Regulasi", "ringkasan": "string", "poin_kritis": ["string"], "rekomendasi": "string" },
+    "strategi_komersial": { "judul": "Strategi Komersial & Negosiasi", "ringkasan": "string", "poin_kritis": ["string"], "rekomendasi": "string" },
+    "pembuktian_acara": { "judul": "Pembuktian & Hukum Acara", "ringkasan": "string", "poin_kritis": ["string"], "rekomendasi": "string" },
+    "skenario_krisis": { "judul": "Skenario Krisis & Langkah Antisipasi", "ringkasan": "string", "poin_kritis": ["string"], "rekomendasi": "string" }
+  }`
+      : "null"
   },
   "matriks_mitigasi": [
     {

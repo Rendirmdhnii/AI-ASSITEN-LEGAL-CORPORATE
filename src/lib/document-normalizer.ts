@@ -665,106 +665,181 @@ export function memoResultToDocumentAST(
   memo: LegalMemoResult,
   stylePreset: DocumentStylePreset = "korporat_modern"
 ): LegalDocumentAST {
+  const isInternal = memo.memo_format === "memo_internal";
   const blocks: DocumentBlock[] = [
     {
       type: "callout",
-      title: `REKOMENDASI KEPUTUSAN: ${memo.rekomendasi_keputusan.toUpperCase()}`,
+      title: isInternal
+        ? "RINGKASAN SINGKAT"
+        : `REKOMENDASI KEPUTUSAN: ${memo.rekomendasi_keputusan.toUpperCase()}`,
       text: sanitizeLegalText(memo.ringkasan_eksekutif),
       tone:
-        memo.rekomendasi_keputusan === "Tunda / Tolak"
+        !isInternal && memo.rekomendasi_keputusan === "Tunda / Tolak"
           ? "risk"
-          : memo.rekomendasi_keputusan === "Lanjutkan dengan Syarat"
-            ? "info"
-            : "neutral",
-    },
-    { type: "heading_section", text: "I. RUMUSAN ISU HUKUM (ISSUE)", level: 1 },
-    {
-      type: "numbered_list",
-      style: "arabic",
-      items: memo.irac.issue.map((it) => ({ text: sanitizeLegalText(it) })),
-    },
-    { type: "heading_section", text: "II. DASAR HUKUM & KETENTUAN BERLAKU (RULE)", level: 1 },
-    { type: "paragraph", text: sanitizeLegalText(memo.irac.rule), align: "justify" },
-    { type: "heading_section", text: "III. ANALISIS PENERAPAN HUKUM (APPLICATION)", level: 1 },
-    {
-      type: "paragraph",
-      text: sanitizeLegalText(memo.irac.application),
-      align: "justify",
-    },
-    { type: "heading_section", text: "IV. KESIMPULAN HUKUM (CONCLUSION)", level: 1 },
-    {
-      type: "paragraph",
-      text: sanitizeLegalText(memo.irac.conclusion),
-      align: "justify",
-    },
-    {
-      type: "heading_section",
-      text: "V. BEDAH PANEL 4 PERSPEKTIF HUKUM",
-      level: 1,
-    },
-    ...[
-      memo.perspektif_empat_counsel.doktrin_regulasi,
-      memo.perspektif_empat_counsel.strategi_komersial,
-      memo.perspektif_empat_counsel.pembuktian_acara,
-      memo.perspektif_empat_counsel.skenario_krisis,
-    ].flatMap((lens): DocumentBlock[] => [
-      {
-        type: "heading_section",
-        text: sanitizeLegalText(lens.judul),
-        level: 2,
-      },
-      {
-        type: "paragraph",
-        text: sanitizeLegalText(lens.ringkasan),
-        align: "justify",
-      },
-      ...(lens.poin_kritis.length > 0
-        ? [
-            {
-              type: "numbered_list" as const,
-              style: "bullet" as const,
-              items: lens.poin_kritis.map((p) => ({
-                text: sanitizeLegalText(p),
-              })),
-            },
-          ]
-        : []),
-      {
-        type: "paragraph",
-        boldLead: "Rekomendasi:",
-        text: sanitizeLegalText(lens.rekomendasi),
-        align: "justify",
-      },
-    ]),
-    {
-      type: "heading_section",
-      text: "VI. MATRIKS MITIGASI RISIKO & RENCANA AKSI",
-      level: 1,
-    },
-    {
-      type: "table",
-      headers: [
-        "Risiko",
-        "Dampak",
-        "Langkah Mitigasi Konkret",
-        "PIC",
-        "Target Waktu",
-      ],
-      rows: memo.matriks_mitigasi.map((row) => [
-        sanitizeLegalText(row.risiko),
-        sanitizeLegalText(row.tingkat_dampak),
-        sanitizeLegalText(row.langkah_mitigasi),
-        sanitizeLegalText(row.penanggung_jawab),
-        sanitizeLegalText(row.target_waktu),
-      ]),
-      columnWidthsPercent: [22, 12, 36, 15, 15],
+          : "info",
     },
   ];
+
+  if (isInternal) {
+    if (memo.poin_utama && memo.poin_utama.length > 0) {
+      blocks.push(
+        {
+          type: "heading_section",
+          text: "I. POIN UTAMA DARI BERKAS / SIDANG / RAPAT",
+          level: 1,
+        },
+        {
+          type: "numbered_list",
+          style: "arabic",
+          items: memo.poin_utama.map((p) => ({ text: sanitizeLegalText(p) })),
+        }
+      );
+    }
+    if (memo.arti_bagi_keputusan) {
+      blocks.push(
+        {
+          type: "heading_section",
+          text: "II. ARTINYA BAGI KEPUTUSAN / PROSES SELANJUTNYA",
+          level: 1,
+        },
+        {
+          type: "paragraph",
+          text: sanitizeLegalText(memo.arti_bagi_keputusan),
+          align: "justify",
+        }
+      );
+    }
+    if (memo.langkah_berikutnya && memo.langkah_berikutnya.length > 0) {
+      blocks.push(
+        { type: "heading_section", text: "III. LANGKAH BERIKUTNYA", level: 1 },
+        {
+          type: "numbered_list",
+          style: "arabic",
+          items: memo.langkah_berikutnya.map((l) => ({
+            text: sanitizeLegalText(l),
+          })),
+        }
+      );
+    }
+  } else {
+    blocks.push(
+      { type: "heading_section", text: "I. RUMUSAN ISU HUKUM (ISSUE)", level: 1 },
+      {
+        type: "numbered_list",
+        style: "arabic",
+        items: memo.irac.issue.map((it) => ({ text: sanitizeLegalText(it) })),
+      },
+      {
+        type: "heading_section",
+        text: "II. DASAR HUKUM & KETENTUAN BERLAKU (RULE)",
+        level: 1,
+      },
+      {
+        type: "paragraph",
+        text: sanitizeLegalText(memo.irac.rule),
+        align: "justify",
+      },
+      {
+        type: "heading_section",
+        text: "III. ANALISIS PENERAPAN HUKUM (APPLICATION)",
+        level: 1,
+      },
+      {
+        type: "paragraph",
+        text: sanitizeLegalText(memo.irac.application),
+        align: "justify",
+      },
+      {
+        type: "heading_section",
+        text: "IV. KESIMPULAN HUKUM (CONCLUSION)",
+        level: 1,
+      },
+      {
+        type: "paragraph",
+        text: sanitizeLegalText(memo.irac.conclusion),
+        align: "justify",
+      }
+    );
+  }
+
+  if (memo.perspektif_empat_counsel) {
+    blocks.push(
+      {
+        type: "heading_section",
+        text: "PANEL 4 PERSPEKTIF HUKUM & STRATEGI",
+        level: 1,
+      },
+      ...[
+        memo.perspektif_empat_counsel.doktrin_regulasi,
+        memo.perspektif_empat_counsel.strategi_komersial,
+        memo.perspektif_empat_counsel.pembuktian_acara,
+        memo.perspektif_empat_counsel.skenario_krisis,
+      ].flatMap((lens): DocumentBlock[] => [
+        {
+          type: "heading_section",
+          text: sanitizeLegalText(lens.judul),
+          level: 2,
+        },
+        {
+          type: "paragraph",
+          text: sanitizeLegalText(lens.ringkasan),
+          align: "justify",
+        },
+        ...(lens.poin_kritis.length > 0
+          ? [
+              {
+                type: "numbered_list" as const,
+                style: "bullet" as const,
+                items: lens.poin_kritis.map((p) => ({
+                  text: sanitizeLegalText(p),
+                })),
+              },
+            ]
+          : []),
+        {
+          type: "paragraph",
+          boldLead: "Rekomendasi:",
+          text: sanitizeLegalText(lens.rekomendasi),
+          align: "justify",
+        },
+      ])
+    );
+  }
+
+  if (memo.matriks_mitigasi.length > 0) {
+    blocks.push(
+      {
+        type: "heading_section",
+        text: "MATRIKS MITIGASI RISIKO & RENCANA AKSI",
+        level: 1,
+      },
+      {
+        type: "table",
+        headers: [
+          "Risiko",
+          "Dampak",
+          "Langkah Mitigasi Konkret",
+          "PIC",
+          "Target Waktu",
+        ],
+        rows: memo.matriks_mitigasi.map((row) => [
+          sanitizeLegalText(row.risiko),
+          sanitizeLegalText(row.tingkat_dampak),
+          sanitizeLegalText(row.langkah_mitigasi),
+          sanitizeLegalText(row.penanggung_jawab),
+          sanitizeLegalText(row.target_waktu),
+        ]),
+        columnWidthsPercent: [22, 12, 36, 15, 15],
+      }
+    );
+  }
 
   return {
     stylePreset,
     category: "memo",
-    title: "LEGAL MEMORANDUM & MITIGASI RISIKO",
+    title: isInternal
+      ? "MEMO INTERNAL MANAJEMEN"
+      : "LEGAL OPINION & MITIGASI RISIKO",
     subtitle: sanitizeLegalText(memo.perihal),
     metadataTable: [
       { label: "Kepada", value: sanitizeLegalText(memo.kepada) },
@@ -772,10 +847,14 @@ export function memoResultToDocumentAST(
       { label: "Tanggal", value: sanitizeLegalText(memo.tanggal) },
       { label: "Divisi / Peran", value: sanitizeLegalText(memo.divisi) },
       { label: "Perihal", value: sanitizeLegalText(memo.perihal) },
-      {
-        label: "Rekomendasi",
-        value: sanitizeLegalText(memo.rekomendasi_keputusan),
-      },
+      ...(!isInternal
+        ? [
+            {
+              label: "Rekomendasi",
+              value: sanitizeLegalText(memo.rekomendasi_keputusan),
+            },
+          ]
+        : []),
     ],
     blocks,
     signatures: [

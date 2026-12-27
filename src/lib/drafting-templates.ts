@@ -1,4 +1,9 @@
-import { formatPlaybookRulesForPrompt, getInstitutionRubricPrompt } from "@/lib/legal-prompts";
+import {
+  CRIMINAL_LAW_3_PILLAR_RULES,
+  STRICT_FACT_GROUNDING_RULES,
+  formatPlaybookRulesForPrompt,
+  getInstitutionRubricPrompt,
+} from "@/lib/legal-prompts";
 import { formatCorpusForPrompt } from "@/lib/rag-retriever";
 import type {
   InstitutionType,
@@ -68,6 +73,10 @@ export function buildAstDraftSystemPrompt(
   return `Anda adalah Senior Partner & Principal Legal Drafter pada platform LexaNusa Indonesia.
 
 ${getInstitutionRubricPrompt(institution)}
+
+${STRICT_FACT_GROUNDING_RULES}
+
+${CRIMINAL_LAW_3_PILLAR_RULES}
 
 ${MASTER_DRAFTING_BLUEPRINT}
 

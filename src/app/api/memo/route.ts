@@ -252,15 +252,21 @@ ${supportingText ? `\n- Ringkasan Dokumen Pendukung (${input.dokumenPendukungNam
       ? raw.matriks_mitigasi
       : [];
 
+    const memoFormat =
+      input.memoFormat ??
+      (input.institution === "perusahaan" ? "memo_internal" : "legal_opinion");
+    const includeFour = Boolean(input.includeFourPerspectives);
+
     const memo: LegalMemoResult = {
+      memo_format: memoFormat,
       kepada:
         typeof raw.kepada === "string" && raw.kepada.trim()
           ? raw.kepada.trim()
-          : "Direksi & Manajemen Eksekutif",
+          : "Manajemen / Direksi",
       dari:
         typeof raw.dari === "string" && raw.dari.trim()
           ? raw.dari.trim()
-          : `Divisi ${input.divisi} — Lexara`,
+          : `Divisi ${input.divisi} — LexaNusa`,
       tanggal:
         typeof raw.tanggal === "string" && raw.tanggal.trim()
           ? raw.tanggal.trim()
@@ -276,6 +282,17 @@ ${supportingText ? `\n- Ringkasan Dokumen Pendukung (${input.dokumenPendukungNam
         raw.ringkasan_eksekutif.trim()
           ? raw.ringkasan_eksekutif.trim()
           : "-",
+      poin_utama: Array.isArray(raw.poin_utama)
+        ? raw.poin_utama.map((p) => String(p)).filter(Boolean)
+        : [],
+      arti_bagi_keputusan:
+        typeof raw.arti_bagi_keputusan === "string" &&
+        raw.arti_bagi_keputusan.trim()
+          ? raw.arti_bagi_keputusan.trim()
+          : undefined,
+      langkah_berikutnya: Array.isArray(raw.langkah_berikutnya)
+        ? raw.langkah_berikutnya.map((p) => String(p)).filter(Boolean)
+        : [],
       irac: {
         issue: Array.isArray(iracObj.issue)
           ? iracObj.issue.map((i) => String(i)).filter(Boolean)
@@ -284,24 +301,26 @@ ${supportingText ? `\n- Ringkasan Dokumen Pendukung (${input.dokumenPendukungNam
         application: String(iracObj.application ?? "-"),
         conclusion: String(iracObj.conclusion ?? "-"),
       },
-      perspektif_empat_counsel: {
-        doktrin_regulasi: normalizeLens(
-          counselObj.doktrin_regulasi,
-          "Doktrin & Hierarki Regulasi"
-        ),
-        strategi_komersial: normalizeLens(
-          counselObj.strategi_komersial,
-          "Strategi Komersial & Negosiasi Korporasi"
-        ),
-        pembuktian_acara: normalizeLens(
-          counselObj.pembuktian_acara,
-          "Pembuktian & Hukum Acara"
-        ),
-        skenario_krisis: normalizeLens(
-          counselObj.skenario_krisis,
-          "Skenario Krisis & Langkah Ofensif"
-        ),
-      },
+      perspektif_empat_counsel: includeFour
+        ? {
+            doktrin_regulasi: normalizeLens(
+              counselObj.doktrin_regulasi,
+              "Doktrin & Hierarki Regulasi"
+            ),
+            strategi_komersial: normalizeLens(
+              counselObj.strategi_komersial,
+              "Strategi Komersial & Negosiasi Korporasi"
+            ),
+            pembuktian_acara: normalizeLens(
+              counselObj.pembuktian_acara,
+              "Pembuktian & Hukum Acara"
+            ),
+            skenario_krisis: normalizeLens(
+              counselObj.skenario_krisis,
+              "Skenario Krisis & Langkah Ofensif"
+            ),
+          }
+        : null,
       matriks_mitigasi: matrixRaw.map((row) => {
         const r = (row ?? {}) as Record<string, unknown>;
         return {

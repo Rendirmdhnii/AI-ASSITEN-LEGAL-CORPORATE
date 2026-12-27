@@ -31,6 +31,7 @@ import type {
   InstitutionType,
   LegalDivision,
   LegalMemoDecision,
+  LegalMemoFormat,
   LegalMemoInput,
   LegalMemoSession,
   LitigationSubMode,
@@ -85,6 +86,11 @@ export function LegalMemoStudio({
   const [chiefCounselReview, setChiefCounselReview] = useState(false);
   const [litigationSubMode, setLitigationSubMode] =
     useState<LitigationSubMode>("Perdata");
+  const [memoFormat, setMemoFormat] = useState<LegalMemoFormat>(
+    institution === "perusahaan" ? "memo_internal" : "legal_opinion"
+  );
+  const [includeFourPerspectives, setIncludeFourPerspectives] = useState(false);
+  const [strictInputOnly, setStrictInputOnly] = useState(true);
   const [perihal, setPerihal] = useState("");
   const [posisiKlien, setPosisiKlien] = useState("");
   const [kronologiFakta, setKronologiFakta] = useState("");
@@ -93,6 +99,9 @@ export function LegalMemoStudio({
 
   useEffect(() => {
     setSubContextId(getDefaultSubContext(institution));
+    setMemoFormat(
+      institution === "perusahaan" ? "memo_internal" : "legal_opinion"
+    );
     if (institution !== "perusahaan") setChiefCounselReview(false);
   }, [institution]);
 
@@ -185,6 +194,9 @@ export function LegalMemoStudio({
         subContext: getSubContextOption(institution, subContextId).label,
         chiefCounselReview:
           institution === "perusahaan" ? chiefCounselReview : false,
+        memoFormat,
+        includeFourPerspectives,
+        strictInputOnly,
         divisi: resolveDivisionFromContext(),
         litigationSubMode:
           institution === "perusahaan" && subContextId === "legal_litigasi"
@@ -208,6 +220,9 @@ export function LegalMemoStudio({
         subContext: getSubContextOption(institution, subContextId).label,
         chiefCounselReview:
           institution === "perusahaan" ? chiefCounselReview : false,
+        memoFormat,
+        includeFourPerspectives,
+        strictInputOnly,
         divisi: resolveDivisionFromContext(),
         litigationSubMode:
           institution === "perusahaan" && subContextId === "legal_litigasi"
@@ -245,6 +260,9 @@ export function LegalMemoStudio({
         subContext: getSubContextOption(institution, subContextId).label,
         chiefCounselReview:
           institution === "perusahaan" ? chiefCounselReview : false,
+        memoFormat,
+        includeFourPerspectives,
+        strictInputOnly,
       },
       null
     );
@@ -328,6 +346,65 @@ export function LegalMemoStudio({
                 onChangeLitigationSubMode={setLitigationSubMode}
               />
             )}
+
+            {/* Document Format Switcher: Memo Internal vs Legal Opinion */}
+            <div className="space-y-2 rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-3">
+              <p className="text-[11px] font-semibold text-[#18181B]">
+                Jenis Dokumen
+              </p>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setMemoFormat("memo_internal")}
+                  className={`rounded-md border px-2.5 py-2 text-left text-xs font-medium transition ${
+                    memoFormat === "memo_internal"
+                      ? "border-[#111827] bg-[#111827] text-white"
+                      : "border-[#E5E5E3] bg-white text-[#52525B] hover:border-[#111827]"
+                  }`}
+                >
+                  Memo Internal (Manajemen)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMemoFormat("legal_opinion")}
+                  className={`rounded-md border px-2.5 py-2 text-left text-xs font-medium transition ${
+                    memoFormat === "legal_opinion"
+                      ? "border-[#111827] bg-[#111827] text-white"
+                      : "border-[#E5E5E3] bg-white text-[#52525B] hover:border-[#111827]"
+                  }`}
+                >
+                  Legal Opinion (LO Lengkap)
+                </button>
+              </div>
+              <p className="text-[11px] leading-relaxed text-[#52525B]">
+                {memoFormat === "memo_internal"
+                  ? "Ringkas & bahasa mudah dipahami manajemen non-hukum. Hanya merangkum konteks yang Anda masukkan."
+                  : "Analisis hukum mendalam format formal (IRAC) untuk tim hukum / klien."}
+              </p>
+
+              <div className="space-y-1.5 border-t border-[#E5E5E3] pt-2">
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-[#18181B]">
+                  <input
+                    type="checkbox"
+                    checked={strictInputOnly}
+                    onChange={(e) => setStrictInputOnly(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-[#D4D4D0] accent-[#111827]"
+                  />
+                  <span>Ketat Sesuai Input (Tanpa Asumsi Tambahan)</span>
+                </label>
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-[#52525B]">
+                  <input
+                    type="checkbox"
+                    checked={includeFourPerspectives}
+                    onChange={(e) =>
+                      setIncludeFourPerspectives(e.target.checked)
+                    }
+                    className="h-3.5 w-3.5 rounded border-[#D4D4D0] accent-[#111827]"
+                  />
+                  <span>Sertakan 4 Perspektif Hukum &amp; Strategi</span>
+                </label>
+              </div>
+            </div>
 
             <div className="rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-3">
               <p className="mb-2 text-[11px] font-medium text-[#52525B]">
@@ -613,129 +690,211 @@ export function LegalMemoStudio({
                   </p>
                 </section>
 
-                {/* 2. Analisis Hukum IRAC */}
-                <section className="space-y-4 border-t border-[#E5E5E3] pt-6">
-                  <h2 className="text-xs font-semibold uppercase tracking-wider text-[#71717A]">
-                    2. Analisis Hukum (Metode IRAC)
-                  </h2>
+                {/* 2. Isi Utama: Memo Internal Ringkas vs IRAC Lengkap */}
+                {activeMemo.memo.memo_format === "memo_internal" ? (
+                  <section className="space-y-5 border-t border-[#E5E5E3] pt-6">
+                    {activeMemo.memo.poin_utama &&
+                      activeMemo.memo.poin_utama.length > 0 && (
+                        <div className="space-y-2">
+                          <h2 className="text-xs font-semibold uppercase tracking-wider text-[#71717A]">
+                            Poin Utama dari Berkas / Sidang / Rapat
+                          </h2>
+                          <ol className="list-decimal space-y-1.5 pl-5 font-legal-serif text-[15px] leading-[1.7] text-[#18181B]">
+                            {activeMemo.memo.poin_utama.map((pt, idx) => (
+                              <li key={idx}>{pt}</li>
+                            ))}
+                          </ol>
+                        </div>
+                      )}
 
-                  <div className="space-y-1.5">
-                    <h3 className="text-sm font-semibold text-[#18181B]">
-                      Issue (Pokok Permasalahan Hukum)
-                    </h3>
-                    <ol className="list-decimal space-y-1.5 pl-5 font-legal-serif text-[15px] leading-relaxed text-[#18181B]">
-                      {activeMemo.memo.irac.issue.map((iss, idx) => (
-                        <li key={idx}>{iss}</li>
-                      ))}
-                    </ol>
-                  </div>
-
-                  <div className="space-y-2">
-                    <h3 className="text-sm font-semibold text-[#18181B]">
-                      Rule (Dasar Hukum &amp; Norma Berlaku)
-                    </h3>
-                    <p className="font-legal-serif whitespace-pre-wrap text-[15px] leading-[1.8] text-[#18181B]">
-                      {activeMemo.memo.irac.rule}
-                    </p>
-                    {activeMemo.memo.daftar_sitasi.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 pt-1">
-                        {activeMemo.memo.daftar_sitasi.map((c, idx) => (
-                          <CitationPill
-                            key={`${c.source_id ?? c.regulasi}-${idx}`}
-                            citation={c}
-                            onClick={onInspectCitation}
-                          />
-                        ))}
+                    {activeMemo.memo.arti_bagi_keputusan && (
+                      <div className="space-y-1.5 rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-4">
+                        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#18181B]">
+                          Artinya bagi Keputusan / Proses Selanjutnya
+                        </h2>
+                        <p className="font-legal-serif whitespace-pre-wrap text-[15px] leading-[1.75] text-[#18181B]">
+                          {activeMemo.memo.arti_bagi_keputusan}
+                        </p>
                       </div>
                     )}
-                  </div>
 
-                  <div className="space-y-1.5">
-                    <h3 className="text-sm font-semibold text-[#18181B]">
-                      Application (Penerapan Hukum terhadap Fakta)
-                    </h3>
-                    <p className="font-legal-serif whitespace-pre-wrap text-[15px] leading-[1.8] text-[#18181B]">
-                      {activeMemo.memo.irac.application}
-                    </p>
-                  </div>
+                    {activeMemo.memo.langkah_berikutnya &&
+                      activeMemo.memo.langkah_berikutnya.length > 0 && (
+                        <div className="space-y-2">
+                          <h2 className="text-xs font-semibold uppercase tracking-wider text-[#71717A]">
+                            Langkah Berikutnya
+                          </h2>
+                          <ol className="list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-[#18181B]">
+                            {activeMemo.memo.langkah_berikutnya.map(
+                              (step, idx) => (
+                                <li key={idx}>{step}</li>
+                              )
+                            )}
+                          </ol>
+                        </div>
+                      )}
+                  </section>
+                ) : (
+                  <section className="space-y-4 border-t border-[#E5E5E3] pt-6">
+                    <h2 className="text-xs font-semibold uppercase tracking-wider text-[#71717A]">
+                      2. Analisis Hukum (Metode IRAC)
+                    </h2>
 
-                  <div className="space-y-1.5 rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-4">
-                    <h3 className="text-sm font-semibold text-[#18181B]">
-                      Conclusion (Kesimpulan Hukum)
-                    </h3>
-                    <p className="font-legal-serif whitespace-pre-wrap text-[15px] leading-[1.8] text-[#18181B]">
-                      {activeMemo.memo.irac.conclusion}
-                    </p>
-                  </div>
-                </section>
+                    <div className="space-y-1.5">
+                      <h3 className="text-sm font-semibold text-[#18181B]">
+                        Issue (Pokok Permasalahan Hukum)
+                      </h3>
+                      <ol className="list-decimal space-y-1.5 pl-5 font-legal-serif text-[15px] leading-relaxed text-[#18181B]">
+                        {activeMemo.memo.irac.issue.map((iss, idx) => (
+                          <li key={idx}>{iss}</li>
+                        ))}
+                      </ol>
+                    </div>
 
-                {/* 3. Bedah Panel 4 Perspektif Hukum */}
-                <section className="space-y-3 border-t border-[#E5E5E3] pt-6">
-                  <h2 className="text-xs font-semibold uppercase tracking-wider text-[#71717A]">
-                    3. Bedah Panel 4 Perspektif Hukum
-                  </h2>
-                  <FourPerspectivePanel
-                    perspectives={activeMemo.memo.perspektif_empat_counsel}
-                    compact
-                  />
-                </section>
+                    <div className="space-y-2">
+                      <h3 className="text-sm font-semibold text-[#18181B]">
+                        Rule (Dasar Hukum &amp; Norma Berlaku)
+                      </h3>
+                      <p className="font-legal-serif whitespace-pre-wrap text-[15px] leading-[1.8] text-[#18181B]">
+                        {activeMemo.memo.irac.rule}
+                      </p>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <h3 className="text-sm font-semibold text-[#18181B]">
+                        Application (Penerapan Hukum terhadap Fakta)
+                      </h3>
+                      <p className="font-legal-serif whitespace-pre-wrap text-[15px] leading-[1.8] text-[#18181B]">
+                        {activeMemo.memo.irac.application}
+                      </p>
+                    </div>
+
+                    <div className="space-y-1.5 rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-4">
+                      <h3 className="text-sm font-semibold text-[#18181B]">
+                        Conclusion (Kesimpulan Hukum)
+                      </h3>
+                      <p className="font-legal-serif whitespace-pre-wrap text-[15px] leading-[1.8] text-[#18181B]">
+                        {activeMemo.memo.irac.conclusion}
+                      </p>
+                    </div>
+                  </section>
+                )}
+
+                {/* 3. Bedah Panel 4 Perspektif Hukum (Hanya jika diaktifkan) */}
+                {activeMemo.memo.perspektif_empat_counsel && (
+                  <section className="space-y-3 border-t border-[#E5E5E3] pt-6">
+                    <h2 className="text-xs font-semibold uppercase tracking-wider text-[#71717A]">
+                      Bedah Panel 4 Perspektif Hukum &amp; Strategi
+                    </h2>
+                    <FourPerspectivePanel
+                      perspectives={activeMemo.memo.perspektif_empat_counsel}
+                      compact
+                    />
+                  </section>
+                )}
 
                 {/* 4. Matriks Mitigasi Risiko */}
-                <section className="space-y-3 border-t border-[#E5E5E3] pt-6">
-                  <h2 className="text-xs font-semibold uppercase tracking-wider text-[#71717A]">
-                    4. Matriks Mitigasi Risiko &amp; Rencana Aksi
-                  </h2>
-                  <div className="overflow-x-auto rounded-lg border border-[#E5E5E3]">
-                    <table className="w-full border-collapse text-left text-xs">
-                      <thead>
-                        <tr className="border-b border-[#E5E5E3] bg-[#F8F8F7] font-semibold text-[#52525B]">
-                          <th className="px-3.5 py-2.5">Risiko</th>
-                          <th className="px-3.5 py-2.5">Dampak</th>
-                          <th className="px-3.5 py-2.5">Langkah Mitigasi</th>
-                          <th className="px-3.5 py-2.5">Penanggung Jawab</th>
-                          <th className="px-3.5 py-2.5">Target</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#E5E5E3]">
-                        {activeMemo.memo.matriks_mitigasi.map((row, idx) => (
-                          <tr key={idx}>
-                            <td className="px-3.5 py-3 font-medium text-[#18181B]">
-                              {row.risiko}
-                            </td>
-                            <td className="px-3.5 py-3">
-                              <RiskPill level={row.tingkat_dampak} />
-                            </td>
-                            <td className="px-3.5 py-3 leading-relaxed text-[#52525B]">
-                              {row.langkah_mitigasi}
-                            </td>
-                            <td className="px-3.5 py-3 text-[#18181B]">
-                              {row.penanggung_jawab}
-                            </td>
-                            <td className="whitespace-nowrap px-3.5 py-3 text-[#52525B]">
-                              {row.target_waktu}
-                            </td>
+                {activeMemo.memo.matriks_mitigasi.length > 0 && (
+                  <section className="space-y-3 border-t border-[#E5E5E3] pt-6">
+                    <h2 className="text-xs font-semibold uppercase tracking-wider text-[#71717A]">
+                      Matriks Mitigasi Risiko &amp; Rencana Aksi
+                    </h2>
+                    <div className="overflow-x-auto rounded-lg border border-[#E5E5E3]">
+                      <table className="w-full border-collapse text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-[#E5E5E3] bg-[#F8F8F7] font-semibold text-[#52525B]">
+                            <th className="px-3.5 py-2.5">Risiko</th>
+                            <th className="px-3.5 py-2.5">Dampak</th>
+                            <th className="px-3.5 py-2.5">Langkah Mitigasi</th>
+                            <th className="px-3.5 py-2.5">Penanggung Jawab</th>
+                            <th className="px-3.5 py-2.5">Target</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
+                        </thead>
+                        <tbody className="divide-y divide-[#E5E5E3]">
+                          {activeMemo.memo.matriks_mitigasi.map((row, idx) => (
+                            <tr key={idx}>
+                              <td className="px-3.5 py-3 font-medium text-[#18181B]">
+                                {row.risiko}
+                              </td>
+                              <td className="px-3.5 py-3">
+                                <RiskPill level={row.tingkat_dampak} />
+                              </td>
+                              <td className="px-3.5 py-3 leading-relaxed text-[#52525B]">
+                                {row.langkah_mitigasi}
+                              </td>
+                              <td className="px-3.5 py-3 text-[#18181B]">
+                                {row.penanggung_jawab}
+                              </td>
+                              <td className="whitespace-nowrap px-3.5 py-3 text-[#52525B]">
+                                {row.target_waktu}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+                )}
 
-                {/* 5. Lampiran Daftar Sitasi */}
+                {/* 5. Mandatory Citation Cross-Check Strip */}
                 <section className="space-y-3 border-t border-[#E5E5E3] pt-6">
-                  <h2 className="text-xs font-semibold uppercase tracking-wider text-[#71717A]">
-                    5. Lampiran Daftar Sitasi &amp; Sumber Hukum (Klik untuk
-                    Inspeksi / Verifikasi JDIH)
-                  </h2>
-                  <div className="flex flex-wrap gap-2">
-                    {activeMemo.memo.daftar_sitasi.map((c, idx) => (
-                      <CitationPill
-                        key={`${c.source_id ?? c.regulasi}-${idx}`}
-                        citation={c}
-                        onClick={onInspectCitation}
-                      />
-                    ))}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-xs font-semibold uppercase tracking-wider text-[#71717A]">
+                      Catatan Dasar Hukum &amp; Status Berlaku
+                    </h2>
+                    <span className="text-[11px] text-[#71717A]">
+                      Klik untuk cek bunyi asli / verifikasi live JDIH
+                    </span>
                   </div>
+                  {activeMemo.memo.daftar_sitasi.length > 0 ? (
+                    <div className="space-y-2">
+                      {activeMemo.memo.daftar_sitasi.map((c, idx) => {
+                        const statusText =
+                          c.status_berlaku ||
+                          (c.status_verifikasi === "Terverifikasi Pustaka"
+                            ? "Berlaku"
+                            : "Perlu Verifikasi Manual");
+                        const pillCls =
+                          statusText === "Berlaku"
+                            ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]"
+                            : statusText === "Dicabut / Digantikan"
+                              ? "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
+                              : "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]";
+                        return (
+                          <div
+                            key={`${c.source_id ?? c.regulasi}-${idx}`}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-3 py-2 text-xs"
+                          >
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-medium text-[#18181B]">
+                                {c.regulasi}
+                              </span>
+                              <span
+                                className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${pillCls}`}
+                              >
+                                {statusText}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => onInspectCitation(c)}
+                              className="rounded-md border border-[#111827] bg-white px-2.5 py-1 text-[11px] font-medium text-[#111827] hover:bg-[#111827] hover:text-white"
+                            >
+                              Cek Live JDIH
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-[#71717A]">
+                      Tidak ada pasal spesifik yang dikutip pada ringkasan ini.
+                    </p>
+                  )}
+                  <p className="text-[11px] text-[#71717A]">
+                    Cek silang status berlaku regulasi (masih berlaku / diubah /
+                    dicabut) melalui JDIH resmi sebelum keputusan akhir.
+                  </p>
                 </section>
               </article>
               )}

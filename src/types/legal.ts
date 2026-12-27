@@ -109,6 +109,8 @@ export type CitationVerificationStatus =
 export type StatuteValidityStatus =
   | "Berlaku"
   | "Berlaku Sebagian / Diubah"
+  | "Perlu Verifikasi Transisi"
+  | "Perlu Verifikasi Nomor & Pasal di JDIH"
   | "Dicabut / Digantikan";
 
 export interface VerifiedCitation {
@@ -436,10 +438,15 @@ export interface MitigationMatrixRow {
   target_waktu: string;
 }
 
+export type LegalMemoFormat = "memo_internal" | "legal_opinion";
+
 export interface LegalMemoInput {
   institution?: InstitutionType;
   subContext?: string;
   chiefCounselReview?: boolean;
+  memoFormat?: LegalMemoFormat;
+  includeFourPerspectives?: boolean;
+  strictInputOnly?: boolean;
   divisi: LegalDivision;
   litigationSubMode?: LitigationSubMode;
   perihal: string;
@@ -449,6 +456,7 @@ export interface LegalMemoInput {
 }
 
 export interface LegalMemoResult {
+  memo_format?: LegalMemoFormat;
   kepada: string;
   dari: string;
   tanggal: string;
@@ -456,13 +464,16 @@ export interface LegalMemoResult {
   perihal: string;
   rekomendasi_keputusan: LegalMemoDecision;
   ringkasan_eksekutif: string;
+  poin_utama?: string[];
+  arti_bagi_keputusan?: string;
+  langkah_berikutnya?: string[];
   irac: {
     issue: string[];
     rule: string;
     application: string;
     conclusion: string;
   };
-  perspektif_empat_counsel: FourPerspectiveAnalysis;
+  perspektif_empat_counsel?: FourPerspectiveAnalysis | null;
   matriks_mitigasi: MitigationMatrixRow[];
   daftar_sitasi: VerifiedCitation[];
 }
