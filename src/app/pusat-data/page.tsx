@@ -12,6 +12,13 @@ import {
 import { CitationInspectorDrawer } from "@/components/CitationInspectorDrawer";
 import { PortalFooter } from "@/components/PortalFooter";
 import { PortalHeader } from "@/components/PortalHeader";
+import {
+  RevealSection,
+  StaggerGroup,
+  StaggerItem,
+} from "@/components/motion/RevealSection";
+import { SlidingPillTabs } from "@/components/motion/SlidingPillTabs";
+import { TiltCard3D } from "@/components/motion/TiltCard3D";
 import { VERIFIED_STATUTE_CORPUS } from "@/lib/legal-corpus";
 import type { StatuteCorpusEntry, VerifiedCitation } from "@/types/legal";
 
@@ -136,81 +143,75 @@ export default function PusatDataPage() {
               />
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
-              {categories.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
-                    selectedCategory === cat
-                      ? "border-[#111827] bg-[#111827] text-white"
-                      : "border-[#E5E5E3] bg-white text-[#475569] hover:border-[#111827]"
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
+            <SlidingPillTabs
+              layoutId="pusat-data-category-pills"
+              value={selectedCategory}
+              onChange={setSelectedCategory}
+              options={categories.map((cat) => ({ id: cat, label: cat }))}
+            />
           </div>
 
           {/* All Matching Entries */}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <StaggerGroup className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {filtered.map((entry) => (
-              <div
-                key={entry.source_id}
-                className="flex flex-col justify-between rounded-xl border border-[#E5E5E3] bg-white p-5"
-              >
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="rounded bg-[#F8F8F7] px-2 py-0.5 text-[11px] font-semibold text-[#0F172A]">
-                      {entry.pasal} — {entry.kategori}
-                    </span>
-                    <span
-                      className={`rounded px-2 py-0.5 text-[10px] font-medium ${
-                        entry.status_berlaku === "Berlaku"
-                          ? "bg-[#ECFDF5] text-[#065F46]"
-                          : "bg-[#FFFBEB] text-[#92400E]"
-                      }`}
-                    >
-                      {entry.status_berlaku}
-                    </span>
-                  </div>
-                  <h3 className="text-sm font-semibold text-[#0F172A]">
-                    {entry.judul}
-                  </h3>
-                  <p className="text-xs font-medium text-[#475569]">
-                    {entry.regulasi}
-                  </p>
-                  <p className="text-xs leading-relaxed text-[#475569]">
-                    {entry.teks_substansi}
-                  </p>
-                  <p className="text-[11px] text-[#71717A]">
-                    Status: {entry.keterangan_status}
-                  </p>
-                </div>
+              <StaggerItem key={entry.source_id}>
+                <TiltCard3D maxTilt={3.5}>
+                  <div className="flex h-full flex-col justify-between p-5">
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="rounded bg-[#F7F6F3] px-2 py-0.5 text-[11px] font-semibold text-[#0F172A]">
+                          {entry.pasal} — {entry.kategori}
+                        </span>
+                        <span
+                          className={`rounded px-2 py-0.5 text-[10px] font-medium ${
+                            entry.status_berlaku === "Berlaku"
+                              ? "bg-[#ECFDF5] text-[#065F46]"
+                              : entry.status_berlaku === "Dicabut / Digantikan"
+                                ? "bg-[#FEF2F2] text-[#991B1B]"
+                                : "bg-[#FFFBEB] text-[#92400E]"
+                          }`}
+                        >
+                          {entry.status_berlaku}
+                        </span>
+                      </div>
+                      <h3 className="text-sm font-semibold text-[#0F172A]">
+                        {entry.judul}
+                      </h3>
+                      <p className="text-xs font-medium text-[#475569]">
+                        {entry.regulasi}
+                      </p>
+                      <p className="text-xs leading-relaxed text-[#475569]">
+                        {entry.teks_substansi}
+                      </p>
+                      <p className="text-[11px] text-[#71717A]">
+                        Status: {entry.keterangan_status}
+                      </p>
+                    </div>
 
-                <div className="mt-4 flex items-center justify-between border-t border-[#E5E5E3] pt-3">
-                  <button
-                    type="button"
-                    onClick={() => openInspector(entry)}
-                    className="text-xs font-semibold text-[#0F172A] hover:underline"
-                  >
-                    Buka Inspector &amp; Verifikasi Live JDIH
-                  </button>
-                  <a
-                    href={entry.url_resmi}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs text-[#475569] hover:text-[#0F172A]"
-                  >
-                    BPK / JDIH
-                    <ExternalLink className="h-3 w-3" strokeWidth={1.75} />
-                  </a>
-                </div>
-              </div>
+                    <div className="mt-4 flex items-center justify-between border-t border-[#E5E5E3] pt-3">
+                      <button
+                        type="button"
+                        onClick={() => openInspector(entry)}
+                        className="text-xs font-semibold text-[#0F172A] hover:underline"
+                      >
+                        Buka Inspector &amp; Verifikasi Live JDIH
+                      </button>
+                      <a
+                        href={entry.url_resmi}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs text-[#475569] hover:text-[#0F172A]"
+                      >
+                        BPK / JDIH
+                        <ExternalLink className="h-3 w-3" strokeWidth={1.75} />
+                      </a>
+                    </div>
+                  </div>
+                </TiltCard3D>
+              </StaggerItem>
             ))}
-          </div>
+          </StaggerGroup>
+          <RevealSection className="hidden">{null}</RevealSection>
         </div>
       </main>
 

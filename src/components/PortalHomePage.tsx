@@ -3,9 +3,9 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
-  BookOpen,
   Building2,
   Calendar,
   Check,
@@ -29,6 +29,13 @@ import { CitationInspectorDrawer } from "@/components/CitationInspectorDrawer";
 import { PortalFooter } from "@/components/PortalFooter";
 import { PortalHeader } from "@/components/PortalHeader";
 import { VoiceNoteTrigger } from "@/components/VoiceNoteTrigger";
+import { HeroDossier3D } from "@/components/motion/HeroDossier3D";
+import {
+  RevealSection,
+  StaggerGroup,
+  StaggerItem,
+} from "@/components/motion/RevealSection";
+import { TiltCard3D } from "@/components/motion/TiltCard3D";
 import { anonymizeIndonesianPii } from "@/lib/anonymizer";
 import { VERIFIED_STATUTE_CORPUS } from "@/lib/legal-corpus";
 import { writeUxMode } from "@/lib/ux-mode";
@@ -209,79 +216,117 @@ export function PortalHomePage() {
 
       <main className="flex-1">
         {/* ================================================================ */}
-        {/* HERO SECTION — ANTI-BINGUNG, ORANG AWAM PUN LANGSUNG BISA         */}
+        {/* HERO SECTION — ANTI-BINGUNG + 3D FLOATING LEGAL DOSSIER          */}
         {/* ================================================================ */}
-        <section className="border-b border-[#E5E5E3] bg-white px-4 py-12 sm:px-8 sm:py-16">
-          <div className="mx-auto max-w-5xl space-y-8">
-            <div className="mx-auto max-w-3xl text-center space-y-4">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E5E3] bg-[#F8F8F7] px-3 py-1 text-[11px] font-medium text-[#475569]">
-                <Scale className="h-3.5 w-3.5 text-[#0F172A]" strokeWidth={1.75} />
-                Platform Kerja Hukum All-in-One Indonesia
-              </span>
+        <section className="border-b border-[#E5E5E3]/80 bg-white/85 px-4 py-12 backdrop-blur-xs sm:px-8 sm:py-16">
+          <div className="mx-auto max-w-6xl space-y-10">
+            <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+              <div className="space-y-6 lg:col-span-7">
+                <div className="space-y-4">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E5E3] bg-[#F7F6F3] px-3 py-1 text-[11px] font-medium text-[#475569]">
+                    <Scale
+                      className="h-3.5 w-3.5 text-[#0F172A]"
+                      strokeWidth={1.75}
+                    />
+                    Platform Kerja Hukum All-in-One Indonesia
+                  </span>
 
-              <h1 className="font-legal-serif text-3xl font-bold tracking-tight text-[#0F172A] sm:text-5xl sm:leading-[1.15]">
-                Semua Urusan Hukum, Selesai di Satu Tempat.
-              </h1>
+                  <h1 className="font-legal-serif text-3xl font-bold tracking-tight text-[#0F172A] sm:text-5xl sm:leading-[1.12]">
+                    Semua Urusan Hukum, Selesai di Satu Tempat.
+                  </h1>
 
-              <p className="mx-auto max-w-2xl text-sm leading-relaxed text-[#475569] sm:text-base">
-                Buat kontrak, cek surat berbahaya, rekam rapat jadi laporan,
-                sampai pantau izin &amp; batas waktu. Cukup pilih kebutuhan atau
-                cerita pakai suara.
-              </p>
-            </div>
+                  <p className="max-w-2xl text-sm leading-relaxed text-[#475569] sm:text-base">
+                    Buat kontrak, cek surat berbahaya, rekam rapat jadi laporan,
+                    sampai pantau izin &amp; batas waktu. Cukup pilih kebutuhan
+                    atau cerita pakai suara.
+                  </p>
+                </div>
 
-            {/* Central Smart Command Box */}
-            <div className="mx-auto max-w-3xl space-y-3">
-              <form
-                onSubmit={handleCommandSubmit}
-                className="rounded-xl border border-[#D4D4D0] bg-[#F8F8F7] p-2 shadow-xs focus-within:border-[#111827] focus-within:bg-white"
-              >
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <input
-                    type="text"
-                    value={commandInput}
-                    onChange={(e) => setCommandInput(e.target.value)}
-                    placeholder="Ceritakan kebutuhanmu... Contoh: Buatkan perjanjian bagi hasil 70% dan 30%, atau tanya: kalau telat bayar gaji apakah ada denda?"
-                    className="flex-1 bg-transparent px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-[#71717A] focus:outline-none"
-                  />
-                  <div className="flex shrink-0 items-center gap-1.5">
+                {/* Central Smart Command Box */}
+                <div className="space-y-3">
+                  <form
+                    onSubmit={handleCommandSubmit}
+                    className="surface-porcelain rounded-xl border border-[#D4D4D0] bg-[#F7F6F3] p-2 transition duration-200 focus-within:border-[#0F172A]/45 focus-within:bg-white focus-within:ring-4 focus-within:ring-[#0F172A]/[0.06]"
+                  >
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <input
+                        type="text"
+                        value={commandInput}
+                        onChange={(e) => setCommandInput(e.target.value)}
+                        placeholder="Ceritakan kebutuhanmu... Contoh: Buatkan perjanjian bagi hasil 70% dan 30%, atau tanya soal pesangon PHK"
+                        className="flex-1 bg-transparent px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-[#71717A] focus:outline-none"
+                      />
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setShowVnBar((v) => !v)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E5E3] bg-white px-3 py-2.5 text-xs font-medium text-[#0F172A] transition hover:border-[#111827]"
+                        >
+                          <Mic className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          Rekam Suara (VN)
+                        </button>
+                        <button
+                          type="submit"
+                          className="btn-tactile inline-flex items-center gap-1.5 rounded-lg bg-[#111827] px-4 py-2.5 text-xs font-medium text-white hover:bg-[#1F2937]"
+                        >
+                          Kerjakan Sekarang
+                          <ArrowRight
+                            className="h-3.5 w-3.5"
+                            strokeWidth={1.75}
+                          />
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+
+                  <AnimatePresence>
+                    {showVnBar && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -6 }}
+                        transition={{ duration: 0.2 }}
+                        className="rounded-xl border border-[#E5E5E3] bg-white p-4 shadow-xs"
+                      >
+                        <p className="mb-2 text-xs text-[#475569]">
+                          Rekam perintah langsung atau unggah VN WhatsApp (data
+                          pribadi otomatis disamarkan):
+                        </p>
+                        <VoiceNoteTrigger
+                          institution="perusahaan"
+                          mode="auto"
+                          label="Mulai Rekam VN"
+                          onResult={handleVoiceCommand}
+                        />
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
+                  <div>
                     <button
                       type="button"
-                      onClick={() => setShowVnBar((v) => !v)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E5E3] bg-white px-3 py-2.5 text-xs font-medium text-[#0F172A] transition hover:border-[#111827]"
+                      onClick={() => {
+                        setGuideStep(1);
+                        setGuideRole(null);
+                        setGuideOpen(true);
+                      }}
+                      className="inline-flex items-center gap-2 rounded-lg border border-[#E5E5E3] bg-[#F7F6F3] px-3.5 py-2 text-xs font-medium text-[#0F172A] transition hover:border-[#111827] hover:bg-white"
                     >
-                      <Mic className="h-3.5 w-3.5" strokeWidth={1.75} />
-                      Rekam Suara (VN)
-                    </button>
-                    <button
-                      type="submit"
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#111827] px-4 py-2.5 text-xs font-medium text-white transition hover:bg-[#1F2937]"
-                    >
-                      Kerjakan Sekarang
-                      <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      <Compass className="h-4 w-4" strokeWidth={1.75} />
+                      Bingung mulai dari mana? Pandu Saya (2 Pertanyaan)
                     </button>
                   </div>
                 </div>
-              </form>
+              </div>
 
-              {showVnBar && (
-                <div className="rounded-xl border border-[#E5E5E3] bg-white p-4">
-                  <p className="mb-2 text-xs text-[#475569]">
-                    Rekam perintah langsung atau unggah VN WhatsApp (data pribadi
-                    otomatis disamarkan):
-                  </p>
-                  <VoiceNoteTrigger
-                    institution="perusahaan"
-                    mode="auto"
-                    label="Mulai Rekam VN"
-                    onResult={handleVoiceCommand}
-                  />
-                </div>
-              )}
+              {/* Right Column: Interactive 3D Floating Legal Dossier */}
+              <div className="lg:col-span-5">
+                <HeroDossier3D />
+              </div>
             </div>
 
-            {/* 6 Big Everyday Action Cards */}
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+            {/* 6 Big Everyday Action Cards with 3D Tilt */}
+            <StaggerGroup className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
               {[
                 {
                   title: "Buat Surat & Kontrak",
@@ -322,42 +367,29 @@ export function PortalHomePage() {
               ].map((card) => {
                 const Icon = card.icon;
                 return (
-                  <Link
-                    key={card.title}
-                    href={card.href}
-                    className="group flex items-start gap-3.5 rounded-xl border border-[#E5E5E3] bg-white p-4 transition hover:border-[#111827]"
-                  >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] text-[#0F172A] transition group-hover:bg-[#111827] group-hover:text-white">
-                      <Icon className="h-4 w-4" strokeWidth={1.75} />
-                    </div>
-                    <div className="space-y-1">
-                      <p className="text-sm font-semibold text-[#0F172A]">
-                        {card.title}
-                      </p>
-                      <p className="text-xs leading-relaxed text-[#475569]">
-                        {card.desc}
-                      </p>
-                    </div>
-                  </Link>
+                  <StaggerItem key={card.title}>
+                    <TiltCard3D maxTilt={4}>
+                      <Link
+                        href={card.href}
+                        className="group flex h-full items-start gap-3.5 p-4"
+                      >
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E5E5E3] bg-[#F7F6F3] text-[#0F172A] shadow-[inset_0_1px_2px_rgba(15,23,42,0.06)] transition group-hover:bg-[#111827] group-hover:text-white">
+                          <Icon className="h-4 w-4" strokeWidth={1.75} />
+                        </div>
+                        <div className="space-y-1">
+                          <p className="text-sm font-semibold text-[#0F172A]">
+                            {card.title}
+                          </p>
+                          <p className="text-xs leading-relaxed text-[#475569]">
+                            {card.desc}
+                          </p>
+                        </div>
+                      </Link>
+                    </TiltCard3D>
+                  </StaggerItem>
                 );
               })}
-            </div>
-
-            {/* Quiet Guided Helper CTA */}
-            <div className="text-center">
-              <button
-                type="button"
-                onClick={() => {
-                  setGuideStep(1);
-                  setGuideRole(null);
-                  setGuideOpen(true);
-                }}
-                className="inline-flex items-center gap-2 rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-4 py-2 text-xs font-medium text-[#0F172A] transition hover:border-[#111827] hover:bg-white"
-              >
-                <Compass className="h-4 w-4" strokeWidth={1.75} />
-                Bingung mulai dari mana? Pandu Saya (2 Pertanyaan)
-              </button>
-            </div>
+            </StaggerGroup>
           </div>
         </section>
 
@@ -379,7 +411,7 @@ export function PortalHomePage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <StaggerGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {[
                 {
                   title: "Pribadi, Mahasiswa & UMKM",
@@ -426,38 +458,41 @@ export function PortalHomePage() {
               ].map((role) => {
                 const Icon = role.icon;
                 return (
-                  <Link
-                    key={role.title}
-                    href={role.href}
-                    className="group flex flex-col justify-between rounded-xl border border-[#E5E5E3] bg-white p-5 transition hover:border-[#111827]"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] text-[#0F172A] transition group-hover:bg-[#111827] group-hover:text-white">
-                          <Icon className="h-4 w-4" strokeWidth={1.75} />
+                  <StaggerItem key={role.title}>
+                    <TiltCard3D maxTilt={4}>
+                      <Link
+                        href={role.href}
+                        className="group flex h-full flex-col justify-between p-5"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E5E5E3] bg-[#F7F6F3] text-[#0F172A] transition group-hover:bg-[#111827] group-hover:text-white">
+                              <Icon className="h-4 w-4" strokeWidth={1.75} />
+                            </div>
+                            <span className="rounded-md border border-[#E5E5E3] bg-[#F7F6F3] px-2 py-0.5 text-[11px] font-medium text-[#475569]">
+                              {role.badge}
+                            </span>
+                          </div>
+                          <h3 className="mt-4 text-base font-semibold text-[#0F172A]">
+                            {role.title}
+                          </h3>
+                          <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
+                            {role.desc}
+                          </p>
                         </div>
-                        <span className="rounded-md border border-[#E5E5E3] bg-[#F8F8F7] px-2 py-0.5 text-[11px] font-medium text-[#475569]">
-                          {role.badge}
-                        </span>
-                      </div>
-                      <h3 className="mt-4 text-base font-semibold text-[#0F172A]">
-                        {role.title}
-                      </h3>
-                      <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
-                        {role.desc}
-                      </p>
-                    </div>
-                    <div className="mt-4 flex items-center justify-between border-t border-[#E5E5E3] pt-3 text-xs font-medium text-[#0F172A]">
-                      <span>Masuk Ruang Kerja</span>
-                      <ArrowRight
-                        className="h-4 w-4 text-[#71717A] transition group-hover:translate-x-0.5 group-hover:text-[#0F172A]"
-                        strokeWidth={1.75}
-                      />
-                    </div>
-                  </Link>
+                        <div className="mt-4 flex items-center justify-between border-t border-[#E5E5E3] pt-3 text-xs font-medium text-[#0F172A]">
+                          <span>Masuk Ruang Kerja</span>
+                          <ArrowRight
+                            className="h-4 w-4 text-[#71717A] transition group-hover:translate-x-1 group-hover:text-[#0F172A]"
+                            strokeWidth={1.75}
+                          />
+                        </div>
+                      </Link>
+                    </TiltCard3D>
+                  </StaggerItem>
                 );
               })}
-            </div>
+            </StaggerGroup>
           </div>
         </section>
 
@@ -725,33 +760,34 @@ export function PortalHomePage() {
         </section>
 
         {/* ================================================================ */}
-        {/* SECTION: RENCANA PAKET & HARGA                                   */}
+        {/* SECTION: PILIHAN PAKET & AKSES (ZERO PRICING FIGURES)            */}
         {/* ================================================================ */}
         <section
-          id="harga"
-          className="scroll-mt-16 border-t border-[#E5E5E3] bg-white px-4 py-14 sm:px-8"
+          id="paket"
+          className="scroll-mt-16 border-t border-[#E5E5E3] bg-white/90 px-4 py-14 sm:px-8"
         >
-          <div className="mx-auto max-w-6xl space-y-6">
+          <RevealSection className="mx-auto max-w-6xl space-y-6">
             <div className="max-w-2xl space-y-1.5">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
-                Transparansi Paket
+                Skema Layanan
               </p>
               <h2 className="font-legal-serif text-2xl font-bold text-[#0F172A] sm:text-3xl">
-                Rencana Paket &amp; Harga
+                Pilihan Paket &amp; Akses
               </h2>
-              <p className="text-xs text-[#71717A]">
-                Asumsi harga awal untuk uji pasar. Seluruh fitur inti dapat
-                langsung diuji di Ruang Kerja.
+              <p className="text-xs leading-relaxed text-[#475569]">
+                Saat ini masih dalam tahap uji coba. Seluruh fitur inti dapat
+                langsung dicoba di Ruang Kerja — skema harga akan diumumkan
+                kemudian.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StaggerGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {[
                 {
                   name: "Dasar",
                   audience: "Mahasiswa, UMKM, Advokat Mandiri",
-                  price: "Rp99–199 ribu",
-                  unit: "/bulan",
+                  tierLabel: "Tahap Uji Coba",
+                  unit: "Biaya diumumkan kemudian",
                   features: [
                     "Klinik Tanya Hukum + Sitasi",
                     "Studio Draf Word & PDF (3 Template)",
@@ -763,12 +799,12 @@ export function PortalHomePage() {
                 {
                   name: "Tim & Profesional",
                   audience: "Kantor Hukum, Legal Perusahaan, Auditor",
-                  price: "Rp500 ribu–1,5 juta",
-                  unit: "/bulan per pengguna",
+                  tierLabel: "Skema Tim",
+                  unit: "Menyesuaikan kebutuhan tim",
                   features: [
                     "Seluruh 24 modul 5 instansi",
                     "Rekam Rapat hingga 50 MB & Bandingkan Dokumen",
-                    "Legal Memo 4 Perspektif & Mode Audit LHA",
+                    "Memo Internal, Legal Opinion & Mode Audit LHA",
                   ],
                   href: "/workspace?inst=perusahaan&mode=pro",
                   highlight: true,
@@ -776,7 +812,7 @@ export function PortalHomePage() {
                 {
                   name: "Enterprise & Instansi",
                   audience: "Korporasi Besar, Lembaga Pemerintahan",
-                  price: "Kontrak Tahunan",
+                  tierLabel: "Penawaran Khusus",
                   unit: "Lisensi & server khusus",
                   features: [
                     "Standar Playbook & Pustaka SOP internal khusus",
@@ -789,7 +825,7 @@ export function PortalHomePage() {
                 {
                   name: "LBH & Advokasi",
                   audience: "Lembaga Bantuan Hukum",
-                  price: "Gratis / Subsidi",
+                  tierLabel: "Skema Khusus",
                   unit: "Dukungan CSR atau hibah",
                   features: [
                     "Formulir bahasa sederhana & rekam suara warga",
@@ -800,52 +836,56 @@ export function PortalHomePage() {
                   highlight: false,
                 },
               ].map((tier) => (
-                <div
-                  key={tier.name}
-                  className={`flex flex-col justify-between rounded-xl border p-5 ${
-                    tier.highlight
-                      ? "border-[#111827] bg-[#F8F8F7]"
-                      : "border-[#E5E5E3] bg-white"
-                  }`}
-                >
-                  <div>
-                    <p className="text-sm font-semibold text-[#0F172A]">
-                      {tier.name}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-[#475569]">
-                      {tier.audience}
-                    </p>
-                    <p className="mt-4 text-lg font-bold text-[#0F172A]">
-                      {tier.price}
-                    </p>
-                    <p className="text-[11px] text-[#71717A]">{tier.unit}</p>
-                    <ul className="mt-4 space-y-2 border-t border-[#E5E5E3] pt-4 text-xs text-[#475569]">
-                      {tier.features.map((f) => (
-                        <li key={f} className="flex items-start gap-2">
-                          <Check
-                            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#065F46]"
-                            strokeWidth={2}
-                          />
-                          <span>{f}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <Link
-                    href={tier.href}
-                    className={`mt-5 block rounded-lg px-3.5 py-2 text-center text-xs font-medium transition ${
+                <StaggerItem key={tier.name}>
+                  <TiltCard3D
+                    maxTilt={3.5}
+                    className={
                       tier.highlight
-                        ? "bg-[#111827] text-white hover:bg-[#1F2937]"
-                        : "border border-[#E5E5E3] bg-white text-[#0F172A] hover:border-[#111827]"
-                    }`}
+                        ? "border-[#111827] bg-[#F7F6F3] shadow-[0_12px_30px_-14px_rgba(15,23,42,0.16)]"
+                        : ""
+                    }
                   >
-                    Coba Ruang Kerja
-                  </Link>
-                </div>
+                    <div className="flex h-full flex-col justify-between p-5">
+                      <div>
+                        <p className="text-sm font-semibold text-[#0F172A]">
+                          {tier.name}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[#475569]">
+                          {tier.audience}
+                        </p>
+                        <p className="mt-4 text-lg font-bold text-[#0F172A]">
+                          {tier.tierLabel}
+                        </p>
+                        <p className="text-[11px] text-[#71717A]">{tier.unit}</p>
+                        <ul className="mt-4 space-y-2 border-t border-[#E5E5E3] pt-4 text-xs text-[#475569]">
+                          {tier.features.map((f) => (
+                            <li key={f} className="flex items-start gap-2">
+                              <Check
+                                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#065F46]"
+                                strokeWidth={2}
+                              />
+                              <span>{f}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <Link
+                        href={tier.href}
+                        className={`mt-5 block rounded-lg px-3.5 py-2 text-center text-xs font-medium transition ${
+                          tier.highlight
+                            ? "btn-tactile bg-[#111827] text-white hover:bg-[#1F2937]"
+                            : "border border-[#E5E5E3] bg-white text-[#0F172A] hover:border-[#111827]"
+                        }`}
+                      >
+                        Coba Ruang Kerja
+                      </Link>
+                    </div>
+                  </TiltCard3D>
+                </StaggerItem>
               ))}
-            </div>
-          </div>
+            </StaggerGroup>
+          </RevealSection>
         </section>
       </main>
 

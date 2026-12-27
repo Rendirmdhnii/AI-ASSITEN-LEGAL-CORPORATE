@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Newsreader, Plus_Jakarta_Sans } from "next/font/google";
+import { AmbientBackdrop } from "@/components/motion/AmbientBackdrop";
+import { MotionProvider } from "@/components/motion/MotionProvider";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -30,8 +32,11 @@ export default function RootLayout({
       lang="id"
       className={`${plusJakartaSans.variable} ${newsreader.variable}`}
     >
-      <body className="min-h-screen bg-[#F8F8F7] text-[#18181B] antialiased selection:bg-[#111827]/10 selection:text-[#111827]">
-        {children}
+      <body className="min-h-screen overflow-x-clip bg-[#F7F6F3] text-[#18181B] antialiased selection:bg-[#111827]/10 selection:text-[#111827]">
+        <MotionProvider>
+          <AmbientBackdrop />
+          {children}
+        </MotionProvider>
       </body>
     </html>
   );

@@ -20,6 +20,12 @@ import {
 } from "lucide-react";
 import { PortalFooter } from "@/components/PortalFooter";
 import { PortalHeader } from "@/components/PortalHeader";
+import {
+  RevealSection,
+  StaggerGroup,
+  StaggerItem,
+} from "@/components/motion/RevealSection";
+import { TiltCard3D } from "@/components/motion/TiltCard3D";
 
 const LIVE_PRODUCTS = [
   {
@@ -149,38 +155,45 @@ export default function ProdukPage() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              <StaggerGroup className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {section.items.map((item) => {
                   const Icon = item.icon;
                   return (
-                    <Link
-                      key={item.title}
-                      href={item.href}
-                      className="group flex flex-col justify-between rounded-xl border border-[#E5E5E3] bg-white p-5 transition hover:border-[#111827]"
-                    >
-                      <div>
-                        <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] text-[#0F172A] transition group-hover:bg-[#111827] group-hover:text-white">
-                          <Icon className="h-4 w-4" strokeWidth={1.75} />
-                        </div>
-                        <h3 className="mt-4 text-sm font-semibold text-[#0F172A]">
-                          {item.title}
-                        </h3>
-                        <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
-                          {item.desc}
-                        </p>
-                      </div>
-                      <div className="mt-4 flex items-center gap-1 text-xs font-medium text-[#0F172A]">
-                        <span>Buka Fitur</span>
-                        <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
-                      </div>
-                    </Link>
+                    <StaggerItem key={item.title}>
+                      <TiltCard3D maxTilt={3.5}>
+                        <Link
+                          href={item.href}
+                          className="group flex h-full flex-col justify-between p-5"
+                        >
+                          <div>
+                            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E5E5E3] bg-[#F7F6F3] text-[#0F172A] transition group-hover:bg-[#111827] group-hover:text-white">
+                              <Icon className="h-4 w-4" strokeWidth={1.75} />
+                            </div>
+                            <h3 className="mt-4 text-sm font-semibold text-[#0F172A]">
+                              {item.title}
+                            </h3>
+                            <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
+                              {item.desc}
+                            </p>
+                          </div>
+                          <div className="mt-4 flex items-center gap-1 text-xs font-medium text-[#0F172A]">
+                            <span>Buka Fitur</span>
+                            <ArrowRight
+                              className="h-3.5 w-3.5 transition group-hover:translate-x-1"
+                              strokeWidth={1.75}
+                            />
+                          </div>
+                        </Link>
+                      </TiltCard3D>
+                    </StaggerItem>
                   );
                 })}
-              </div>
+              </StaggerGroup>
             </section>
           ))}
 
           {/* Honest Roadmap Section */}
+          <RevealSection>
           <section id="roadmap" className="scroll-mt-20 space-y-4 border-t border-[#E5E5E3] pt-10">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm font-semibold uppercase tracking-wider text-[#0F172A]">
@@ -224,6 +237,7 @@ export default function ProdukPage() {
               })}
             </div>
           </section>
+          </RevealSection>
         </div>
       </main>
 

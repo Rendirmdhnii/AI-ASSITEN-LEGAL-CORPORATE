@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
   BookOpen,
@@ -24,6 +25,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { ScrollProgressHairline } from "@/components/motion/ScrollProgressHairline";
 import { useUxMode } from "@/lib/ux-mode";
 
 type OpenMenu = "produk" | "instansi" | "pusat" | null;
@@ -59,7 +61,8 @@ export function PortalHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#E5E5E3] bg-white/95 backdrop-blur-xs">
+    <header className="sticky top-0 z-40 border-b border-[#E5E5E3]/80 bg-[#F7F6F3]/85 backdrop-blur-md">
+      <ScrollProgressHairline />
       <div
         ref={navRef}
         className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-8"
@@ -103,8 +106,15 @@ export function PortalHeader() {
               />
             </button>
 
+            <AnimatePresence>
             {openMenu === "produk" && (
-              <div className="absolute left-0 top-full mt-2 w-[760px] rounded-xl border border-[#E5E5E3] bg-white p-5 shadow-lg">
+              <motion.div
+                initial={{ opacity: 0, y: 8, scale: 0.985 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 6, scale: 0.985 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                className="surface-elevated absolute left-0 top-full mt-2 w-[760px] rounded-xl border border-[#E5E5E3] bg-white p-5"
+              >
                 <div className="grid grid-cols-3 gap-5">
                   {/* Col 1: LexaNusa Riset */}
                   <div className="space-y-2.5">
@@ -284,8 +294,9 @@ export function PortalHeader() {
                     <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
                   </Link>
                 </div>
-              </div>
+              </motion.div>
             )}
+            </AnimatePresence>
           </div>
 
           {/* 2. Solusi Instansi */}
@@ -306,8 +317,15 @@ export function PortalHeader() {
               />
             </button>
 
+            <AnimatePresence>
             {openMenu === "instansi" && (
-              <div className="absolute left-0 top-full mt-2 w-[520px] rounded-xl border border-[#E5E5E3] bg-white p-4 shadow-lg">
+              <motion.div
+                initial={{ opacity: 0, y: 8, scale: 0.985 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 6, scale: 0.985 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                className="surface-elevated absolute left-0 top-full mt-2 w-[520px] rounded-xl border border-[#E5E5E3] bg-white p-4"
+              >
                 <div className="grid grid-cols-2 gap-2">
                   {[
                     {
@@ -368,8 +386,9 @@ export function PortalHeader() {
                     );
                   })}
                 </div>
-              </div>
+              </motion.div>
             )}
+            </AnimatePresence>
           </div>
 
           {/* 3. Pusat Hukum */}
@@ -390,8 +409,15 @@ export function PortalHeader() {
               />
             </button>
 
+            <AnimatePresence>
             {openMenu === "pusat" && (
-              <div className="absolute left-0 top-full mt-2 w-[340px] rounded-xl border border-[#E5E5E3] bg-white p-3 shadow-lg space-y-1">
+              <motion.div
+                initial={{ opacity: 0, y: 8, scale: 0.985 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 6, scale: 0.985 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                className="surface-elevated absolute left-0 top-full mt-2 w-[340px] rounded-xl border border-[#E5E5E3] bg-white p-3 space-y-1"
+              >
                 <Link
                   href="/pusat-data"
                   onClick={() => setOpenMenu(null)}
@@ -452,17 +478,18 @@ export function PortalHeader() {
                     </p>
                   </div>
                 </Link>
-              </div>
+              </motion.div>
             )}
+            </AnimatePresence>
           </div>
 
-          {/* 4. Harga */}
+          {/* 4. Paket */}
           <Link
-            href="/#harga"
+            href="/#paket"
             onClick={() => setOpenMenu(null)}
             className="rounded-lg px-3 py-2 text-xs font-medium text-[#475569] transition hover:bg-[#F8F8F7] hover:text-[#0F172A]"
           >
-            Harga
+            Paket
           </Link>
         </nav>
 
@@ -499,7 +526,7 @@ export function PortalHeader() {
 
           <Link
             href="/workspace"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#111827] px-3.5 py-2 text-xs font-medium text-white transition hover:bg-[#1F2937]"
+            className="btn-tactile inline-flex items-center gap-1.5 rounded-lg bg-[#111827] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#1F2937]"
           >
             Buka Ruang Kerja
           </Link>
@@ -584,7 +611,7 @@ export function PortalHeader() {
                   { label: "Klinik Tanya Hukum Awam", href: "/klinik" },
                   { label: "Pusat Data Peraturan RI", href: "/pusat-data" },
                   { label: "Katalog Produk & Roadmap", href: "/produk" },
-                  { label: "Rencana Paket & Harga", href: "/#harga" },
+                  { label: "Pilihan Paket & Akses", href: "/#paket" },
                 ].map((link) => (
                   <Link
                     key={link.href}

@@ -21,6 +21,8 @@ import { PiiAnonymizerBar } from "@/components/PiiAnonymizerBar";
 import { PortalFooter } from "@/components/PortalFooter";
 import { PortalHeader } from "@/components/PortalHeader";
 import { VoiceNoteTrigger } from "@/components/VoiceNoteTrigger";
+import { PaperShimmer } from "@/components/motion/PaperShimmer";
+import { RevealSection } from "@/components/motion/RevealSection";
 import { anonymizeIndonesianPii } from "@/lib/anonymizer";
 import { PLAIN_LEGAL_GLOSSARY } from "@/lib/plain-terms";
 import { LegalStorageService } from "@/lib/storage";
@@ -241,8 +243,16 @@ function KlinikInner() {
           </div>
 
           {/* Structured Answer Card */}
+          {isLoading && !result && (
+            <PaperShimmer
+              title="Mencari dasar hukum & menyusun jawaban..."
+              subtitle="LexaNusa sedang mencocokkan pertanyaan dengan pustaka peraturan terverifikasi."
+              lines={5}
+            />
+          )}
+
           {result && (
-            <div className="space-y-4 rounded-xl border border-[#E5E5E3] bg-white p-6">
+            <RevealSection className="surface-elevated space-y-4 rounded-xl border border-[#E5E5E3] bg-white p-6">
               <div className="space-y-2 border-b border-[#E5E5E3] pb-4">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-[#065F46]">
                   Jawaban Singkat
@@ -326,13 +336,13 @@ function KlinikInner() {
                 </div>
                 <Link
                   href={result.saran_fitur_lanjutan.href}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#111827] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#1F2937]"
+                  className="btn-tactile inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#111827] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#1F2937]"
                 >
                   Buka di Ruang Kerja
                   <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
                 </Link>
               </div>
-            </div>
+            </RevealSection>
           )}
 
           {/* Mini Plain-Language Glossary Reference */}

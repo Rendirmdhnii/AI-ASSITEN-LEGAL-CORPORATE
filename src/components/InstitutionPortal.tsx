@@ -11,6 +11,8 @@ import {
   Scale,
 } from "lucide-react";
 import { VoiceNoteTrigger } from "@/components/VoiceNoteTrigger";
+import { StaggerGroup, StaggerItem } from "@/components/motion/RevealSection";
+import { TiltCard3D } from "@/components/motion/TiltCard3D";
 import {
   INSTITUTION_PROFILES,
   getModulesForInstitution,
@@ -87,55 +89,59 @@ export function InstitutionPortal({
             </p>
           </div>
 
-          {/* 5 Crisp Institution Cards */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {/* 5 Crisp Institution Cards with 3D Tilt */}
+          <StaggerGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {INSTITUTION_PROFILES.map((profile) => {
               const Icon = INSTITUTION_ICONS[profile.id];
               const modules = getModulesForInstitution(profile.id);
               const isCurrent = currentInstitution === profile.id;
 
               return (
-                <button
-                  key={profile.id}
-                  type="button"
-                  onClick={() => onSelectInstitution(profile.id)}
-                  className={`group flex flex-col justify-between rounded-xl border bg-white p-5 text-left transition ${
-                    isCurrent
-                      ? "border-[#111827] ring-1 ring-[#111827]"
-                      : "border-[#E5E5E3] hover:border-[#111827]"
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] text-[#111827] transition group-hover:bg-[#111827] group-hover:text-white">
-                        <Icon className="h-4 w-4" strokeWidth={1.75} />
+                <StaggerItem key={profile.id}>
+                  <TiltCard3D
+                    maxTilt={4.5}
+                    className={
+                      isCurrent ? "border-[#111827] ring-1 ring-[#111827]" : ""
+                    }
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onSelectInstitution(profile.id)}
+                      className="group flex h-full w-full flex-col justify-between p-5 text-left"
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E5E5E3] bg-[#F7F6F3] text-[#111827] transition group-hover:bg-[#111827] group-hover:text-white">
+                            <Icon className="h-4 w-4" strokeWidth={1.75} />
+                          </div>
+                          <span className="rounded-md border border-[#E5E5E3] bg-[#F7F6F3] px-2 py-0.5 text-[11px] font-medium text-[#52525B]">
+                            {modules.length} Modul
+                          </span>
+                        </div>
+
+                        <h2 className="mt-4 text-base font-semibold text-[#18181B]">
+                          {profile.label}
+                        </h2>
+                        <p className="mt-1.5 text-xs leading-relaxed text-[#52525B]">
+                          {profile.description}
+                        </p>
                       </div>
-                      <span className="rounded-md border border-[#E5E5E3] bg-[#F8F8F7] px-2 py-0.5 text-[11px] font-medium text-[#52525B]">
-                        {modules.length} Modul
-                      </span>
-                    </div>
 
-                    <h2 className="mt-4 text-base font-semibold text-[#18181B]">
-                      {profile.label}
-                    </h2>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#52525B]">
-                      {profile.description}
-                    </p>
-                  </div>
-
-                  <div className="mt-5 flex items-center justify-between border-t border-[#E5E5E3] pt-3">
-                    <span className="text-xs font-medium text-[#111827]">
-                      {isCurrent ? "Ruang Kerja Aktif" : "Masuk Ruang Kerja"}
-                    </span>
-                    <ArrowRight
-                      className="h-4 w-4 text-[#71717A] transition group-hover:translate-x-0.5 group-hover:text-[#111827]"
-                      strokeWidth={1.75}
-                    />
-                  </div>
-                </button>
+                      <div className="mt-5 flex items-center justify-between border-t border-[#E5E5E3] pt-3">
+                        <span className="text-xs font-medium text-[#111827]">
+                          {isCurrent ? "Ruang Kerja Aktif" : "Masuk Ruang Kerja"}
+                        </span>
+                        <ArrowRight
+                          className="h-4 w-4 text-[#71717A] transition group-hover:translate-x-1 group-hover:text-[#111827]"
+                          strokeWidth={1.75}
+                        />
+                      </div>
+                    </button>
+                  </TiltCard3D>
+                </StaggerItem>
               );
             })}
-          </div>
+          </StaggerGroup>
 
           {/* Subtle Compact VN Quick Action Bar */}
           <div className="rounded-xl border border-[#E5E5E3] bg-white p-5">

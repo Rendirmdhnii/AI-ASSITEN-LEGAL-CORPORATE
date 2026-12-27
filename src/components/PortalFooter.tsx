@@ -109,8 +109,8 @@ export function PortalFooter() {
                 </Link>
               </li>
               <li>
-                <Link href="/#harga" className="hover:text-[#0F172A]">
-                  Rencana Paket &amp; Harga
+                <Link href="/#paket" className="hover:text-[#0F172A]">
+                  Pilihan Paket &amp; Akses
                 </Link>
               </li>
             </ul>

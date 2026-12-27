@@ -10,6 +10,8 @@ import {
   PenLine,
   Printer,
 } from "lucide-react";
+import { PaperStackFrame } from "@/components/motion/PaperStackFrame";
+import { SlidingPillTabs } from "@/components/motion/SlidingPillTabs";
 import {
   documentASTToPlainText,
   plainTextToDocumentAST,
@@ -357,24 +359,19 @@ export function DocumentPaperPreview({
       {/* Top Controls Bar (Non-Printable) */}
       <div className="no-print flex flex-col gap-3 rounded-xl border border-[#E5E5E3] bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between">
         {/* 3 Visual Document Template Switcher */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-[11px] font-medium text-[#71717A]">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-medium text-[#71717A]">
             Gaya Template:
           </span>
-          {DOCUMENT_STYLE_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() => handleStyleChange(preset.id)}
-              className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition ${
-                ast.stylePreset === preset.id
-                  ? "border-[#111827] bg-[#111827] text-white"
-                  : "border-[#E5E5E3] bg-[#F8F8F7] text-[#52525B] hover:border-[#111827] hover:text-[#18181B]"
-              }`}
-            >
-              {preset.label}
-            </button>
-          ))}
+          <SlidingPillTabs
+            layoutId="doc-style-preset-pill"
+            value={ast.stylePreset}
+            onChange={(val) => handleStyleChange(val)}
+            options={DOCUMENT_STYLE_PRESETS.map((p) => ({
+              id: p.id,
+              label: p.label,
+            }))}
+          />
         </div>
 
         {/* Export & Print Buttons */}
@@ -485,10 +482,11 @@ export function DocumentPaperPreview({
           />
         </div>
       ) : (
-        <div className="print-paper-desk rounded-xl border border-[#E5E5E3] bg-[#ECECE9] p-3 sm:p-6">
-          <article
-            className={`print-paper-sheet mx-auto max-w-[794px] bg-white px-7 py-10 text-[#18181B] shadow-[0_1px_3px_rgba(0,0,0,0.06),0_8px_24px_rgba(0,0,0,0.04)] sm:px-14 sm:py-14 ${fontClass}`}
-          >
+        <div className="print-paper-desk rounded-xl border border-[#E5E5E3] bg-[#ECECE9] p-4 sm:p-8">
+          <PaperStackFrame>
+            <article
+              className={`bg-white px-7 py-10 text-[#18181B] sm:px-14 sm:py-14 ${fontClass}`}
+            >
             {/* Optional Kop Surat */}
             {ast.institutionHeader?.orgName && (
               <div
@@ -666,7 +664,8 @@ export function DocumentPaperPreview({
                   {renderBlocks(app.blocks)}
                 </section>
               ))}
-          </article>
+            </article>
+          </PaperStackFrame>
         </div>
       )}
     </div>

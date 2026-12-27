@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { motion } from "framer-motion";
 import {
   AlertCircle,
   ArrowLeft,
@@ -30,6 +31,8 @@ import { MeetingVoiceStudio } from "@/components/MeetingVoiceStudio";
 import { PiiAnonymizerBar } from "@/components/PiiAnonymizerBar";
 import { ReviewWorkspace } from "@/components/ReviewWorkspace";
 import { UniversalComparator } from "@/components/UniversalComparator";
+import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
+import { SlidingPillTabs } from "@/components/motion/SlidingPillTabs";
 import { getDocumentsForModule } from "@/lib/document-catalog";
 import type { SampleContract } from "@/lib/sample-contracts";
 import type {
@@ -457,13 +460,16 @@ export function ModuleWorkspace({
                 Kelengkapan Berkas
               </span>
               <span className="text-xs font-semibold text-[#18181B]">
-                {availableCount} / {moduleDocs.length} tersedia
+                <AnimatedCounter value={availableCount} /> / {moduleDocs.length}{" "}
+                tersedia
               </span>
             </div>
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E5E5E3]">
-              <div
-                className="h-full rounded-full bg-[#111827] transition-all"
-                style={{ width: `${progressPct}%` }}
+              <motion.div
+                className="h-full rounded-full bg-[#111827]"
+                initial={{ width: 0 }}
+                animate={{ width: `${progressPct}%` }}
+                transition={{ type: "spring", stiffness: 220, damping: 28 }}
               />
             </div>
             <div className="flex items-center justify-between gap-2 pt-0.5">
@@ -611,48 +617,27 @@ export function ModuleWorkspace({
       )}
 
       {/* 3. Universal 3-Pillar Workspace Switch (Available in EVERY module across ALL 5 institutions) */}
-      <div className="rounded-xl border border-[#E5E5E3] bg-white p-1.5">
-        <div className="grid grid-cols-1 gap-1 sm:grid-cols-3">
-          <button
-            type="button"
-            onClick={() => onChangeToolView("directory")}
-            className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition ${
-              toolView !== "meeting" && toolView !== "compare"
-                ? "bg-[#111827] text-white"
-                : "text-[#52525B] hover:bg-[#F8F8F7] hover:text-[#18181B]"
-            }`}
-          >
-            <FileText className="h-3.5 w-3.5" strokeWidth={1.75} />
-            <span>Kelola &amp; Draf</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onChangeToolView("meeting")}
-            className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition ${
-              toolView === "meeting"
-                ? "bg-[#111827] text-white"
-                : "text-[#52525B] hover:bg-[#F8F8F7] hover:text-[#18181B]"
-            }`}
-          >
-            <Mic className="h-3.5 w-3.5" strokeWidth={1.75} />
-            <span>Rekam / VN Rapat</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onChangeToolView("compare")}
-            className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition ${
-              toolView === "compare"
-                ? "bg-[#111827] text-white"
-                : "text-[#52525B] hover:bg-[#F8F8F7] hover:text-[#18181B]"
-            }`}
-          >
-            <GitCompareArrows className="h-3.5 w-3.5" strokeWidth={1.75} />
-            <span>Bandingkan Dokumen</span>
-          </button>
-        </div>
-      </div>
+      <SlidingPillTabs
+        layoutId="module-3pillar-tabs"
+        fullWidth
+        value={
+          toolView === "meeting"
+            ? "meeting"
+            : toolView === "compare"
+              ? "compare"
+              : "directory"
+        }
+        onChange={(next) => onChangeToolView(next)}
+        options={[
+          { id: "directory", label: "Kelola & Draf", icon: FileText },
+          { id: "meeting", label: "Rekam / VN Rapat", icon: Mic },
+          {
+            id: "compare",
+            label: "Bandingkan Dokumen",
+            icon: GitCompareArrows,
+          },
+        ]}
+      />
 
       {/* Sub-Action Bar inside Pillar 1 (Kelola & Draf) */}
       {toolView !== "meeting" && toolView !== "compare" && (
