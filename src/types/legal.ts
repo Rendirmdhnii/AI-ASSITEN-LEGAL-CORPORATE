@@ -473,11 +473,24 @@ export interface LegalMemoSession {
   memo: LegalMemoResult;
 }
 
-export type ActiveNavView =
-  | "completeness"
-  | "review"
-  | "drafting"
-  | "memo_audit"
-  | "lbh"
-  | "calendar"
-  | "library_history";
+export type ModuleDocStatus = "Belum Ada" | "Tersedia" | "Perlu Diperbarui";
+
+export interface ModuleDocRecord {
+  docId: string;
+  status: ModuleDocStatus;
+  fileName?: string;
+  note?: string;
+  expiryDate?: string; // YYYY-MM-DD optional
+  updatedAt: string;
+}
+
+export interface InstitutionModuleDef {
+  id: string;
+  institution: InstitutionType;
+  category: string;
+  label: string;
+  description: string;
+  shortcut?: "compare" | "lbh_intake" | "audit_lha" | "legal_memo";
+}
+
+export type ActiveNavView = "module" | "calendar" | "library" | "history";

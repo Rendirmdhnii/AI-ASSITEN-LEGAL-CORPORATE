@@ -7,6 +7,7 @@ import type {
   LegalAuditSession,
   LegalDeadlineItem,
   LegalMemoSession,
+  ModuleDocRecord,
   PlaybookRule,
   StatuteCorpusEntry,
 } from "@/types/legal";
@@ -23,6 +24,7 @@ const KEYS = {
   LEGAL_AUDIT_HISTORY: "lexanusa_legal_audit_history_v1",
   DEADLINES: "lexanusa_deadlines_v1",
   COMPLETENESS: "lexanusa_completeness_v1",
+  MODULE_DOCS: "lexanusa_module_docs_v1",
 } as const;
 
 function addDaysIso(daysFromNow: number): string {
@@ -125,6 +127,21 @@ function safeParse<T>(raw: string | null, fallback: T): T {
 }
 
 export const LegalStorageService = {
+  getSavedInstitutionOrNull(): InstitutionType | null {
+    if (!isBrowser()) return null;
+    const raw = window.localStorage.getItem(KEYS.INSTITUTION);
+    if (
+      raw === "perusahaan" ||
+      raw === "lawfirm" ||
+      raw === "lbh" ||
+      raw === "audit" ||
+      raw === "pemerintahan"
+    ) {
+      return raw;
+    }
+    return null;
+  },
+
   getInstitution(): InstitutionType {
     if (!isBrowser()) return "perusahaan";
     const raw =
@@ -145,6 +162,19 @@ export const LegalStorageService = {
   saveInstitution(institution: InstitutionType): void {
     if (!isBrowser()) return;
     window.localStorage.setItem(KEYS.INSTITUTION, institution);
+  },
+
+  getModuleDocRecords(): Record<string, ModuleDocRecord> {
+    if (!isBrowser()) return {};
+    return safeParse<Record<string, ModuleDocRecord>>(
+      window.localStorage.getItem(KEYS.MODULE_DOCS),
+      {}
+    );
+  },
+
+  saveModuleDocRecords(records: Record<string, ModuleDocRecord>): void {
+    if (!isBrowser()) return;
+    window.localStorage.setItem(KEYS.MODULE_DOCS, JSON.stringify(records));
   },
 
   getPlaybookRules(): PlaybookRule[] {

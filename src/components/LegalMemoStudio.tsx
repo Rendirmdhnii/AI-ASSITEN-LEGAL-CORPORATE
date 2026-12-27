@@ -37,6 +37,7 @@ import type {
 
 interface LegalMemoStudioProps {
   institution: InstitutionType;
+  hideDivisionSelector?: boolean;
   activeMemo: LegalMemoSession | null;
   playbookRules: PlaybookRule[];
   customCorpus: StatuteCorpusEntry[];
@@ -63,6 +64,7 @@ function decisionBadgeStyle(decision: LegalMemoDecision): string {
 
 export function LegalMemoStudio({
   institution,
+  hideDivisionSelector,
   activeMemo,
   playbookRules,
   customCorpus,
@@ -301,15 +303,17 @@ export function LegalMemoStudio({
             onSubmit={handleSubmit}
             className="space-y-4 rounded-xl border border-[#E5E5E3] bg-white p-6"
           >
-            <DivisionSelector
-              institution={institution}
-              subContextId={subContextId}
-              chiefCounselReview={chiefCounselReview}
-              litigationSubMode={litigationSubMode}
-              onChangeSubContext={setSubContextId}
-              onToggleChiefCounsel={setChiefCounselReview}
-              onChangeLitigationSubMode={setLitigationSubMode}
-            />
+            {!hideDivisionSelector && (
+              <DivisionSelector
+                institution={institution}
+                subContextId={subContextId}
+                chiefCounselReview={chiefCounselReview}
+                litigationSubMode={litigationSubMode}
+                onChangeSubContext={setSubContextId}
+                onToggleChiefCounsel={setChiefCounselReview}
+                onChangeLitigationSubMode={setLitigationSubMode}
+              />
+            )}
 
             <div className="rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-3">
               <p className="mb-2 text-[11px] font-medium text-[#52525B]">

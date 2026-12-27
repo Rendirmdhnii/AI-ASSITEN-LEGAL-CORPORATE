@@ -12,7 +12,7 @@ import type {
 } from "@/types/legal";
 
 export const LEGAL_DISCLAIMER_ID =
-  "LexaNusa adalah alat bantu kerja hukum berbasis AI dengan tinjauan manusia (Human-in-the-Loop) sesuai batasan UU No. 18/2003 tentang Advokat, UU No. 16/2011 tentang Bantuan Hukum, serta standar pelindungan data UU No. 27/2022 & PP No. 33/2026.";
+  "LexaNusa adalah alat bantu kerja hukum berbasis AI dengan tinjauan manusia (Human-in-the-Loop) sesuai batasan UU No. 18/2003 tentang Advokat, UU No. 16/2011 tentang Bantuan Hukum, pelindungan data UU No. 27/2022 & PP No. 33/2026, serta pedoman etika AI SE Menkominfo No. 9/2023.";
 
 export function formatPlaybookRulesForPrompt(rules: PlaybookRule[]): string {
   const active = rules.filter((r) => r.enabled);

@@ -60,6 +60,7 @@ type WorkspaceTab = "redline" | "perspectives" | "summary" | "qa";
 
 interface ReviewWorkspaceProps {
   institution: InstitutionType;
+  hideDivisionSelector?: boolean;
   activeSession: ActiveWorkspaceSession | null;
   playbookRules: PlaybookRule[];
   subContextId: string;
@@ -92,6 +93,7 @@ interface ReviewWorkspaceProps {
 
 export function ReviewWorkspace({
   institution,
+  hideDivisionSelector,
   activeSession,
   playbookRules,
   subContextId,
@@ -321,17 +323,19 @@ export function ReviewWorkspace({
         )}
 
         {/* Dynamic Institution Sub-Context & Corporate Hierarchy Selector */}
-        <div className="mt-6">
-          <DivisionSelector
-            institution={institution}
-            subContextId={subContextId}
-            chiefCounselReview={chiefCounselReview}
-            litigationSubMode={litigationSubMode}
-            onChangeSubContext={onChangeSubContext}
-            onToggleChiefCounsel={onToggleChiefCounsel}
-            onChangeLitigationSubMode={onChangeLitigationSubMode}
-          />
-        </div>
+        {!hideDivisionSelector && (
+          <div className="mt-6">
+            <DivisionSelector
+              institution={institution}
+              subContextId={subContextId}
+              chiefCounselReview={chiefCounselReview}
+              litigationSubMode={litigationSubMode}
+              onChangeSubContext={onChangeSubContext}
+              onToggleChiefCounsel={onToggleChiefCounsel}
+              onChangeLitigationSubMode={onChangeLitigationSubMode}
+            />
+          </div>
+        )}
 
         {/* Dropzone Card */}
         <div
