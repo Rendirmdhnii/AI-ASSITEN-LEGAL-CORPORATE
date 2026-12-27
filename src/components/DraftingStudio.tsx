@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   Check,
@@ -322,6 +322,7 @@ export function DraftingStudio({
   onDraftRevised,
   onExportLogged,
 }: DraftingStudioProps) {
+  const previewRef = useRef<HTMLDivElement | null>(null);
   const [studioMode, setStudioMode] = useState<"custom" | "structured">(
     "custom"
   );
@@ -423,9 +424,60 @@ export function DraftingStudio({
     setFields(initial);
   };
 
+  const scrollToPreviewOnMobile = () => {
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      window.setTimeout(() => {
+        previewRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      }, 100);
+    }
+  };
+
+  const parseDraftApiResponse = async (
+    res: Response,
+    fallbackMsg: string
+  ): Promise<{
+    ok: boolean;
+    data: Record<string, unknown> | null;
+    error: string | null;
+  }> => {
+    const rawText = await res.text();
+    let parsed: Record<string, unknown> | null = null;
+    if (rawText.trim()) {
+      try {
+        parsed = JSON.parse(rawText) as Record<string, unknown>;
+      } catch {
+        parsed = null;
+      }
+    }
+
+    if (!res.ok) {
+      const serverErr =
+        parsed && typeof parsed.error === "string" && parsed.error.trim()
+          ? parsed.error.trim()
+          : rawText.trim()
+            ? `HTTP ${res.status}: ${rawText.replace(/<[^>]*>/g, " ").trim().slice(0, 180)}`
+            : `HTTP ${res.status}: ${fallbackMsg}`;
+      return { ok: false, data: parsed, error: serverErr };
+    }
+
+    if (!parsed) {
+      return {
+        ok: false,
+        data: null,
+        error:
+          "Respons server tidak berformat JSON yang valid. Silakan coba kembali.",
+      };
+    }
+
+    return { ok: true, data: parsed, error: null };
+  };
+
   const handleGenerateCustom = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!customPrompt.trim()) return;
+    if (isGenerating || !customPrompt.trim()) return;
     setErrorMessage(null);
     setIsGenerating(true);
 
@@ -443,24 +495,51 @@ export function DraftingStudio({
           customCorpus,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
+      const parsed = await parseDraftApiResponse(
+        res,
+        "Gagal menyusun draf dokumen. Silakan coba kembali."
+      );
+      if (!parsed.ok || !parsed.data) {
+        console.error("[LexaNusa Studio Draf - custom]", {
+          status: res.status,
+          error: parsed.error,
+        });
         setErrorMessage(
-          data.error || "Gagal menyusun draf dokumen. Silakan coba kembali."
+          parsed.error || "Gagal menyusun draf dokumen. Silakan coba kembali."
         );
         return;
       }
 
-      const title = data.documentTitle || "Draf Dokumen Hukum";
+      const data = parsed.data;
+      const title =
+        typeof data.documentTitle === "string" && data.documentTitle.trim()
+          ? data.documentTitle.trim()
+          : "Draf Dokumen Hukum";
+      const nextDraft =
+        typeof data.draftText === "string" ? data.draftText : "";
+      if (!nextDraft.trim()) {
+        const msg =
+          "Server mengembalikan naskah kosong. Silakan perjelas instruksi lalu coba lagi.";
+        console.error("[LexaNusa Studio Draf - custom] Empty draftText", data);
+        setErrorMessage(msg);
+        return;
+      }
+
       setActiveDocTitle(title);
-      setDraftText(data.draftText || "");
+      setDraftText(nextDraft);
       setMissingFields(
-        Array.isArray(data.missingFields) ? data.missingFields : []
+        Array.isArray(data.missingFields)
+          ? data.missingFields.map((f) => String(f))
+          : []
       );
       onDraftGenerated(title, "Perintah Bebas");
-    } catch {
+      scrollToPreviewOnMobile();
+    } catch (err) {
+      console.error("[LexaNusa Studio Draf - custom] Network/Runtime error:", err);
       setErrorMessage(
-        "Terjadi gangguan jaringan saat menghubungi server penyusunan berkas."
+        err instanceof Error
+          ? `Gagal menghubungi server penyusunan berkas: ${err.message}`
+          : "Terjadi gangguan jaringan saat menghubungi server penyusunan berkas."
       );
     } finally {
       setIsGenerating(false);
@@ -469,7 +548,7 @@ export function DraftingStudio({
 
   const handleGenerateStructured = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedDoc) return;
+    if (isGenerating || !selectedDoc) return;
     setErrorMessage(null);
     setIsGenerating(true);
 
@@ -495,23 +574,54 @@ export function DraftingStudio({
           customCorpus,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
+      const parsed = await parseDraftApiResponse(
+        res,
+        "Gagal menyusun naskah berkas. Silakan coba kembali."
+      );
+      if (!parsed.ok || !parsed.data) {
+        console.error("[LexaNusa Studio Draf - structured]", {
+          status: res.status,
+          docId: selectedDoc.id,
+          error: parsed.error,
+        });
         setErrorMessage(
-          data.error || "Gagal menyusun naskah berkas. Silakan coba kembali."
+          parsed.error || "Gagal menyusun naskah berkas. Silakan coba kembali."
         );
         return;
       }
 
+      const data = parsed.data;
+      const nextDraft =
+        typeof data.draftText === "string" ? data.draftText : "";
+      if (!nextDraft.trim()) {
+        const msg =
+          "Server mengembalikan naskah kosong. Silakan lengkapi parameter lalu coba lagi.";
+        console.error(
+          "[LexaNusa Studio Draf - structured] Empty draftText",
+          data
+        );
+        setErrorMessage(msg);
+        return;
+      }
+
       setActiveDocTitle(selectedDoc.name);
-      setDraftText(data.draftText || "");
+      setDraftText(nextDraft);
       setMissingFields(
-        Array.isArray(data.missingFields) ? data.missingFields : []
+        Array.isArray(data.missingFields)
+          ? data.missingFields.map((f) => String(f))
+          : []
       );
       onDraftGenerated(selectedDoc.name, selectedDoc.category);
-    } catch {
+      scrollToPreviewOnMobile();
+    } catch (err) {
+      console.error(
+        "[LexaNusa Studio Draf - structured] Network/Runtime error:",
+        err
+      );
       setErrorMessage(
-        "Terjadi gangguan jaringan saat menghubungi server penyusunan berkas."
+        err instanceof Error
+          ? `Gagal menghubungi server penyusunan berkas: ${err.message}`
+          : "Terjadi gangguan jaringan saat menghubungi server penyusunan berkas."
       );
     } finally {
       setIsGenerating(false);
@@ -539,24 +649,42 @@ export function DraftingStudio({
           customCorpus,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
+      const parsed = await parseDraftApiResponse(
+        res,
+        "Gagal menerapkan revisi pada draf. Silakan coba lagi."
+      );
+      if (!parsed.ok || !parsed.data) {
+        console.error("[LexaNusa Studio Draf - revise]", {
+          status: res.status,
+          error: parsed.error,
+        });
         setErrorMessage(
-          data.error || "Gagal menerapkan revisi pada draf. Silakan coba lagi."
+          parsed.error ||
+            "Gagal menerapkan revisi pada draf. Silakan coba lagi."
         );
         return;
       }
 
-      setDraftText(data.draftText || draftText);
+      const data = parsed.data;
+      if (typeof data.draftText === "string" && data.draftText.trim()) {
+        setDraftText(data.draftText);
+      }
       setMissingFields(
-        Array.isArray(data.missingFields) ? data.missingFields : []
+        Array.isArray(data.missingFields)
+          ? data.missingFields.map((f) => String(f))
+          : []
       );
       setRevisionInput("");
       setRevisionSavedNotice(true);
       setTimeout(() => setRevisionSavedNotice(false), 2200);
       onDraftRevised(activeDocTitle, instruction);
-    } catch {
-      setErrorMessage("Gangguan jaringan saat menerapkan revisi draf.");
+    } catch (err) {
+      console.error("[LexaNusa Studio Draf - revise] Network/Runtime error:", err);
+      setErrorMessage(
+        err instanceof Error
+          ? `Gagal menerapkan revisi draf: ${err.message}`
+          : "Gangguan jaringan saat menerapkan revisi draf."
+      );
     } finally {
       setIsRevising(false);
     }
@@ -613,8 +741,19 @@ export function DraftingStudio({
     </div>
   );
 
+  const renderInlineErrorAlert = () =>
+    errorMessage ? (
+      <div
+        role="alert"
+        className="flex items-start gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs leading-relaxed text-[#991B1B]"
+      >
+        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
+        <span className="break-words">{errorMessage}</span>
+      </div>
+    ) : null;
+
   const renderPaperPreviewPanel = () => (
-    <div className="flex flex-col lg:col-span-7">
+    <div ref={previewRef} className="flex scroll-mt-20 flex-col lg:col-span-7">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs font-medium text-[#71717A]">
           Pratinjau Dokumen (dapat disunting langsung)
@@ -686,6 +825,7 @@ export function DraftingStudio({
 
       {/* A4 Legal Paper Sheet */}
       <div className="flex flex-1 flex-col rounded-xl border border-[#E5E5E3] bg-white p-6 shadow-xs sm:p-10">
+        {errorMessage && <div className="mb-4">{renderInlineErrorAlert()}</div>}
         {isGenerating ? (
           <div className="flex flex-1 flex-col items-center justify-center py-24 text-center">
             <Loader2
@@ -901,6 +1041,7 @@ export function DraftingStudio({
                 </>
               )}
             </button>
+            {renderInlineErrorAlert()}
           </form>
 
           {/* Right: Live A4 Paper Preview + Missing Placeholders + Inline Revision Bar */}
@@ -1185,6 +1326,7 @@ export function DraftingStudio({
               </>
             )}
           </button>
+          {renderInlineErrorAlert()}
         </form>
 
         {renderPaperPreviewPanel()}
