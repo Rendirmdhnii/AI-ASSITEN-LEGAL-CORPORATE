@@ -406,6 +406,8 @@ export function DraftingStudio({
   const [rawMarkdown, setRawMarkdown] = useState("");
   const [preferredTier, setPreferredTier] = useState<"pro" | "standard">("pro");
   const [naMultiChapter, setNaMultiChapter] = useState(true);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [mobilePane, setMobilePane] = useState<"input" | "preview">("input");
   const [isGenerating, setIsGenerating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [errorRetryable, setErrorRetryable] = useState(false);
@@ -486,6 +488,7 @@ export function DraftingStudio({
   };
 
   const scrollToPreviewOnMobile = () => {
+    setMobilePane("preview");
     if (typeof window !== "undefined" && window.innerWidth < 1024) {
       window.setTimeout(() => {
         previewRef.current?.scrollIntoView({
@@ -1106,18 +1109,37 @@ export function DraftingStudio({
       </div>
     ) : null;
 
+  const detectedFamily = detectBlueprintFamily(
+    institution,
+    "contract",
+    `${documentTypeHint} ${customPrompt}`
+  );
+  const detectedLayout = mapBlueprintFamilyToLayout(
+    detectedFamily,
+    `${documentTypeHint} ${customPrompt}`
+  );
+  const detectedLayoutMeta = getLayoutProfileMeta(detectedLayout);
+  const showPostureSelector =
+    detectedLayout === "contract_agreement" ||
+    detectedLayout === "notarial_deed";
+
   const renderPaperPreviewPanel = () => (
-    <div ref={previewRef} className="flex scroll-mt-20 flex-col lg:col-span-7">
+    <div
+      ref={previewRef}
+      className={`min-w-0 flex-1 flex-col overflow-hidden bg-[#EEF2F7] lg:flex lg:h-full ${
+        mobilePane === "preview" ? "flex min-h-[70vh]" : "hidden"
+      }`}
+    >
       {/* Quiet Collapsible Voice Note Transcript Strip */}
       {voiceTranscript && (
-        <div className="mb-3 rounded-xl border border-[#E5E5E3] bg-white px-3.5 py-2.5 text-xs">
+        <div className="shrink-0 border-b border-[#DCE4EF] bg-white px-4 py-2 text-xs">
           <button
             type="button"
             onClick={() => setShowTranscript((p) => !p)}
             className="flex w-full items-center justify-between gap-2 text-left text-[#52525B] hover:text-[#18181B]"
           >
             <span className="inline-flex items-center gap-1.5 font-medium">
-              <Mic className="h-3.5 w-3.5 text-[#111827]" strokeWidth={1.75} />
+              <Mic className="h-3.5 w-3.5 text-[#0F766E]" strokeWidth={1.75} />
               Disusun dari pesan suara
             </span>
             {showTranscript ? (
@@ -1127,14 +1149,16 @@ export function DraftingStudio({
             )}
           </button>
           {showTranscript && (
-            <p className="mt-2 border-t border-[#E5E5E3] pt-2 text-xs leading-relaxed text-[#52525B]">
+            <p className="mt-1.5 border-t border-[#E5E5E3] pt-1.5 text-xs leading-relaxed text-[#52525B]">
               &ldquo;{voiceTranscript}&rdquo;
             </p>
           )}
         </div>
       )}
 
-      {errorMessage && <div className="mb-3">{renderInlineErrorAlert()}</div>}
+      {errorMessage && (
+        <div className="shrink-0 p-3">{renderInlineErrorAlert()}</div>
+      )}
 
       {/* Multi-Page A4 Legal Paper Sheet */}
       {isGenerating || isRevising ? (
@@ -1142,10 +1166,12 @@ export function DraftingStudio({
           markdown={streamingMarkdown}
           statusText={streamStatusText}
           onStop={handleStopStream}
+          fillHeight
         />
       ) : draftAst ? (
         <DocumentPaperPreview
           ast={draftAst}
+          artifactMode
           onChangeAst={(nextAst) => {
             setDraftAst(nextAst);
             setDraftText(documentASTToPlainText(nextAst));
@@ -1154,26 +1180,28 @@ export function DraftingStudio({
           onExportLogged={onExportLogged}
         />
       ) : (
-        <div className="flex min-h-[520px] flex-1 flex-col items-center justify-center rounded-xl border border-[#E5E5E3] bg-white p-8 text-center">
-          <FileText className="h-8 w-8 text-[#D4D4D0]" strokeWidth={1.5} />
-          <p className="mt-3 text-sm font-medium text-[#18181B]">
+        <div className="flex min-h-[420px] flex-1 flex-col items-center justify-center p-8 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#DCE4EF] bg-white text-[#94A3B8] shadow-xs">
+            <FileText className="h-6 w-6" strokeWidth={1.5} />
+          </div>
+          <p className="mt-3 text-sm font-semibold text-[#0B2545]">
             Lembar Naskah A4 Siap Disusun
           </p>
-          <p className="mt-1 max-w-sm text-xs leading-relaxed text-[#71717A]">
+          <p className="mt-1 max-w-sm text-xs leading-relaxed text-[#64748B]">
             {studioMode === "custom"
-              ? "Tuliskan instruksi langsung atau rekam suara di sisi kiri lalu pilih Susun Draf Dokumen untuk menghasilkan naskah hukum lengkap siap cetak."
-              : "Lengkapi formulir di sisi kiri lalu pilih Susun Berkas untuk menampilkan naskah A4 lengkap siap ekspor Word & PDF."}
+              ? "Tulis instruksi di sisi kiri atau gunakan pesan suara, lalu klik Susun Draf Dokumen. Naskah akan mengalir langsung ke lembar A4 ini."
+              : "Lengkapi formulir di sisi kiri lalu klik Susun Berkas untuk menampilkan naskah A4 lengkap siap ekspor Word & PDF."}
           </p>
         </div>
       )}
 
-      {/* Inline Revision Bar directly below Paper Preview */}
+      {/* Slim Sticky Follow-Up Revision Bar (Pinned at bottom of Right Pane, Claude-style!) */}
       {draftText && !isGenerating && (
         <form
           onSubmit={handleApplyRevision}
-          className="mt-3 space-y-2.5 rounded-xl border border-[#DCE4EF] bg-white p-3.5"
+          className="no-print shrink-0 space-y-2 border-t border-[#DCE4EF] bg-white px-3.5 py-2.5"
         >
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
             {QUICK_REVISION_CHIPS.map((chip) => (
               <button
                 key={chip}
@@ -1183,16 +1211,16 @@ export function DraftingStudio({
                   setRevisionInput(chip);
                   void runApplyRevision(chip);
                 }}
-                className="rounded-full border border-[#DCE4EF] bg-[#F4F7FB] px-2.5 py-1 text-[11px] font-medium text-[#0B2545] transition hover:border-[#1D4ED8] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] disabled:opacity-50"
+                className="shrink-0 rounded-full border border-[#DCE4EF] bg-[#F4F7FB] px-2.5 py-0.5 text-[11px] font-medium text-[#0B2545] transition hover:border-[#1D4ED8] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] disabled:opacity-50"
               >
                 {chip}
               </button>
             ))}
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-1.5">
             <div className="relative flex-1">
               <PenLine
-                className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717A]"
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]"
                 strokeWidth={1.75}
               />
               <input
@@ -1200,50 +1228,40 @@ export function DraftingStudio({
                 value={revisionInput}
                 onChange={(e) => setRevisionInput(e.target.value)}
                 disabled={isRevising}
-                placeholder="Minta revisi cepat pada draf ini... (misal: ubah jadi 60:40, tambah klausul denda 1%/hari, perketat kerahasiaan)"
-                className="w-full rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] py-2 pl-8 pr-3 text-xs text-[#18181B] placeholder:text-[#71717A] focus:border-[#111827] focus:bg-white focus:outline-none disabled:opacity-50"
+                placeholder="Minta revisi lanjutan (contoh: tambah pasal denda, perluas dasar hukum)..."
+                className="w-full rounded-lg border border-[#DCE4EF] bg-[#F4F7FB] py-1.5 pl-8 pr-3 text-xs text-[#0B2545] placeholder:text-[#64748B] focus:border-[#1D4ED8] focus:bg-white focus:outline-none disabled:opacity-50"
               />
             </div>
-            <div className="flex shrink-0 items-center gap-1.5">
-              <VoiceNoteTrigger
-                institution={institution}
-                mode="revise"
-                variant="compact"
-                disabled={isRevising}
-                onResult={(vn) => {
-                  const safeRev = anonymizeIndonesianPii(
-                    vn.instruksi_rapi
-                  ).maskedText;
-                  setVoiceTranscript(vn.transkrip_asli);
-                  setRevisionInput(safeRev);
-                  void runApplyRevision(safeRev);
-                }}
-              />
-              <button
-                type="submit"
-                disabled={isRevising || !revisionInput.trim()}
-                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#111827] px-3.5 py-2 text-xs font-medium text-white transition hover:bg-[#1F2937] disabled:opacity-50"
-              >
+            <VoiceNoteTrigger
+              institution={institution}
+              mode="revise"
+              variant="compact"
+              disabled={isRevising}
+              onResult={(vn) => {
+                const safeRev = anonymizeIndonesianPii(
+                  vn.instruksi_rapi
+                ).maskedText;
+                setVoiceTranscript(vn.transkrip_asli);
+                setRevisionInput(safeRev);
+                void runApplyRevision(safeRev);
+              }}
+            />
+            <button
+              type="submit"
+              disabled={isRevising || !revisionInput.trim()}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#0B2545] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1D4ED8] disabled:opacity-50"
+            >
               {isRevising ? (
-                <>
-                  <Loader2
-                    className="h-3.5 w-3.5 animate-spin"
-                    strokeWidth={1.75}
-                  />
-                  Merevisi...
-                </>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.8} />
               ) : (
-                <>
-                  <Send className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  Terapkan Revisi
-                </>
+                <Send className="h-3.5 w-3.5" strokeWidth={1.8} />
               )}
-              </button>
-            </div>
+              Revisi
+            </button>
           </div>
           {revisionSavedNotice && (
-            <p className="mt-1.5 text-[11px] font-medium text-[#065F46]">
-              Revisi berhasil diterapkan pada naskah dan dicatat ke Log Audit.
+            <p className="text-[11px] font-medium text-[#047857]">
+              Revisi berhasil diterapkan pada naskah.
             </p>
           )}
         </form>
@@ -1251,48 +1269,97 @@ export function DraftingStudio({
     </div>
   );
 
-  // MODE A: PERINTAH BEBAS (Quick Custom Mode)
+  // MODE A: PERINTAH BEBAS — Locked 100dvh Claude-Artifacts Split-Screen!
   if (studioMode === "custom") {
     return (
-      <div className="mx-auto max-w-6xl space-y-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-[#18181B]">
-              Studio Berkas
-            </h1>
-            <p className="mt-1 text-sm text-[#52525B]">
-              Susun berkas hukum secara cepat dari satu instruksi langsung, atau
-              beralih ke Formulir Terstruktur untuk 90+ templat baku.
-            </p>
-          </div>
-          {renderModeSwitcher()}
+      <div className="flex flex-col gap-2">
+        {/* Mobile 2-Tab Switcher (< lg) */}
+        <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#DCE4EF] bg-white p-1 lg:hidden">
+          <button
+            type="button"
+            onClick={() => setMobilePane("input")}
+            className={`rounded-lg py-2 text-xs font-semibold transition ${
+              mobilePane === "input"
+                ? "bg-[#1D4ED8] text-white"
+                : "text-[#475569]"
+            }`}
+          >
+            1. Tulis Perintah
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobilePane("preview")}
+            className={`rounded-lg py-2 text-xs font-semibold transition ${
+              mobilePane === "preview"
+                ? "bg-[#1D4ED8] text-white"
+                : "text-[#475569]"
+            }`}
+          >
+            2. Hasil Dokumen A4
+          </button>
         </div>
 
-        {errorMessage && (
-          <div className="flex items-start gap-2.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-4 text-sm text-[#991B1B]">
-            <AlertCircle
-              className="mt-0.5 h-4 w-4 shrink-0"
-              strokeWidth={1.75}
-            />
-            <span>{errorMessage}</span>
-          </div>
-        )}
-
-        <div className="grid gap-6 lg:grid-cols-12">
-          {/* Left: Perintah Bebas Form */}
+        {/* Locked 100dvh Split-Screen Shell */}
+        <div className="flex flex-col overflow-hidden rounded-xl border border-[#DCE4EF] bg-white shadow-xs lg:h-[calc(100dvh-116px)] lg:flex-row">
+          {/* LEFT COLUMN: Fixed 390-410px with Sticky Top Bar + Scrollable Form + Pinned Bottom Submit */}
           <form
             onSubmit={handleGenerateCustom}
-            className="space-y-4 rounded-xl border border-[#E5E5E3] bg-white p-6 lg:col-span-5"
+            className={`flex h-full shrink-0 flex-col border-[#DCE4EF] bg-white lg:flex lg:w-[390px] lg:border-r xl:w-[410px] ${
+              mobilePane === "input" ? "flex" : "hidden"
+            }`}
           >
-            {/* Inline Voice Note Bar in Perintah Bebas */}
-            <div className="rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-3">
-              <p className="mb-2 text-[11px] font-medium text-[#52525B]">
-                Pesan suara untuk langsung menyusun draf tanpa mengetik:
-              </p>
+            {/* Compact Top Bar (1 tight row) */}
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#DCE4EF] px-3.5 py-2.5">
+              <div className="inline-flex rounded-lg border border-[#DCE4EF] bg-[#F4F7FB] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setStudioMode("custom")}
+                  className="rounded-md bg-[#0B2545] px-2.5 py-1 text-[11px] font-semibold text-white"
+                >
+                  Langsung
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStudioMode("structured")}
+                  className="rounded-md px-2.5 py-1 text-[11px] font-medium text-[#475569] hover:text-[#0B2545]"
+                >
+                  Terstruktur
+                </button>
+              </div>
+
+              <div className="inline-flex rounded-lg border border-[#DCE4EF] bg-[#F4F7FB] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setPreferredTier("pro")}
+                  className={`rounded-md px-2 py-1 text-[11px] font-semibold transition ${
+                    preferredTier === "pro"
+                      ? "bg-[#1D4ED8] text-white"
+                      : "text-[#475569] hover:text-[#0B2545]"
+                  }`}
+                >
+                  Presisi
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreferredTier("standard")}
+                  className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
+                    preferredTier === "standard"
+                      ? "bg-[#1D4ED8] text-white"
+                      : "text-[#475569] hover:text-[#0B2545]"
+                  }`}
+                >
+                  Cepat
+                </button>
+              </div>
+            </div>
+
+            {/* Scrollable Middle Form */}
+            <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3">
+              {/* Compact Inline Voice Row */}
               <VoiceNoteTrigger
                 institution={institution}
                 mode="draft"
-                label="Rekam Suara Draf"
+                label="Rekam Suara"
                 disabled={isGenerating}
                 onResult={(vn) => {
                   const safePrompt = anonymizeIndonesianPii(
@@ -1306,126 +1373,171 @@ export function DraftingStudio({
                   );
                 }}
               />
-            </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-[#18181B]">
-                Instruksi Penyusunan Dokumen
-              </label>
-              <textarea
-                rows={7}
-                required
-                value={customPrompt}
-                onChange={(e) => setCustomPrompt(e.target.value)}
-                placeholder="Tulis instruksi bebas... Contoh: Buatkan perjanjian kerja sama bagi hasil dengan pembagian Pihak 1 sebesar 70% dan Pihak 2 sebesar 30%, jangka waktu 2 tahun, penyelesaian sengketa di PN Surabaya."
-                className="mt-2 w-full rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-3 text-sm leading-relaxed text-[#18181B] placeholder:text-[#71717A] focus:border-[#111827] focus:bg-white focus:outline-none"
-              />
-              {(customPrompt.trim() || documentTypeHint !== CUSTOM_DOC_TYPE_HINTS[0]) && (
-                <div className="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-1 text-[11px] font-medium text-[#1D4ED8]">
-                  <span>Format Otomatis:</span>
-                  <strong className="font-semibold text-[#0B2545]">
-                    {
-                      getLayoutProfileMeta(
-                        mapBlueprintFamilyToLayout(
-                          detectBlueprintFamily(
-                            institution,
-                            "contract",
-                            `${documentTypeHint} ${customPrompt}`
-                          ),
-                          `${documentTypeHint} ${customPrompt}`
-                        )
-                      ).shortBadge
-                    }
-                  </strong>
-                </div>
-              )}
-            </div>
-
-            {/* 3 Subtle 1-Click Quick-Fill Chips */}
-            <div className="space-y-1.5">
-              <p className="text-[11px] font-medium text-[#71717A]">
-                Contoh cepat (klik untuk isi):
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {QUICK_CUSTOM_CHIPS.map((chip) => (
-                  <button
-                    key={chip}
-                    type="button"
-                    onClick={() => setCustomPrompt(chip)}
-                    className="rounded-md border border-[#E5E5E3] bg-[#F8F8F7] px-2.5 py-1 text-left text-xs text-[#52525B] transition hover:border-[#111827]/40 hover:bg-white hover:text-[#18181B]"
-                  >
-                    {chip}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Optional Compact Selectors */}
-            <div className="space-y-3 border-t border-[#E5E5E3] pt-4">
+              {/* Main Prompt Textarea */}
               <div>
-                <label className="block text-xs font-medium text-[#18181B]">
-                  Jenis Berkas (Opsional)
+                <label className="block text-xs font-semibold text-[#0B2545]">
+                  Instruksi Penyusunan Dokumen
                 </label>
-                <select
-                  value={documentTypeHint}
-                  onChange={(e) => setDocumentTypeHint(e.target.value)}
-                  className="mt-1.5 w-full rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-3 py-2 text-xs text-[#18181B] focus:border-[#111827] focus:bg-white focus:outline-none"
-                >
-                  {CUSTOM_DOC_TYPE_HINTS.map((hint) => (
-                    <option key={hint} value={hint}>
-                      {hint}
-                    </option>
-                  ))}
-                </select>
+                <textarea
+                  rows={5}
+                  required
+                  value={customPrompt}
+                  onChange={(e) => setCustomPrompt(e.target.value)}
+                  placeholder="Contoh: Buatkan perjanjian kerja sama bagi hasil Pihak 1 70% dan Pihak 2 30%, jangka waktu 2 tahun, domisili PN Surabaya..."
+                  className="mt-1.5 w-full resize-none rounded-lg border border-[#DCE4EF] bg-[#F4F7FB] p-3 text-xs leading-relaxed text-[#0B2545] placeholder:text-[#64748B] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                />
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-[#18181B]">
-                  Posisi Negosiasi
-                </label>
-                <div className="mt-1.5 grid grid-cols-3 gap-2">
-                  {CUSTOM_POSTURES.map((posture) => (
+              {/* Single-Row Horizontal Scrollable Quick Chips */}
+              <div className="space-y-1">
+                <p className="text-[11px] font-medium text-[#64748B]">
+                  Contoh cepat:
+                </p>
+                <div className="flex gap-1.5 overflow-x-auto pb-1">
+                  {QUICK_CUSTOM_CHIPS.map((chip) => (
                     <button
-                      key={posture}
+                      key={chip}
                       type="button"
-                      onClick={() => setCustomPosture(posture)}
-                      className={`rounded-lg border px-2 py-2 text-xs font-medium transition ${
-                        customPosture === posture
-                          ? "border-[#111827] bg-[#111827] text-white"
-                          : "border-[#E5E5E3] bg-[#F8F8F7] text-[#52525B] hover:text-[#18181B]"
-                      }`}
+                      onClick={() => setCustomPrompt(chip)}
+                      className="shrink-0 rounded-full border border-[#DCE4EF] bg-[#F4F7FB] px-2.5 py-1 text-[11px] text-[#475569] transition hover:border-[#1D4ED8] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
                     >
-                      {posture}
+                      {chip}
                     </button>
                   ))}
                 </div>
               </div>
+
+              {/* Compact NA Multi-Chapter Toggle (only when NA detected) */}
+              {isNaskahAkademikPrompt(`${documentTypeHint} ${customPrompt}`) && (
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-2 text-[11px]">
+                  <span className="font-semibold text-[#0B2545]">
+                    Naskah Akademik BPHN:
+                  </span>
+                  <div className="inline-flex rounded-md bg-white p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setNaMultiChapter(true)}
+                      className={`rounded px-2 py-0.5 font-semibold ${
+                        naMultiChapter
+                          ? "bg-[#0B2545] text-white"
+                          : "text-[#475569]"
+                      }`}
+                    >
+                      Multi-Bab
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNaMultiChapter(false)}
+                      className={`rounded px-2 py-0.5 font-medium ${
+                        !naMultiChapter
+                          ? "bg-[#0B2545] text-white"
+                          : "text-[#475569]"
+                      }`}
+                    >
+                      Ringkas
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Opsi Lanjutan Accordion (COLLAPSED by default!) */}
+              <div className="rounded-lg border border-[#DCE4EF] bg-[#F8FAFC]">
+                <button
+                  type="button"
+                  onClick={() => setAdvancedOpen((v) => !v)}
+                  className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[11px]"
+                >
+                  <div className="min-w-0">
+                    <span className="font-semibold text-[#0B2545]">
+                      Opsi Lanjutan
+                    </span>
+                    <span className="ml-1.5 truncate text-[#475569]">
+                      · {detectedLayoutMeta.shortBadge}
+                      {showPostureSelector ? ` · ${customPosture}` : ""}
+                    </span>
+                  </div>
+                  {advancedOpen ? (
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#475569]" />
+                  ) : (
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#475569]" />
+                  )}
+                </button>
+
+                {advancedOpen && (
+                  <div className="space-y-3 border-t border-[#DCE4EF] p-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#0B2545]">
+                        Jenis Berkas (Opsional)
+                      </label>
+                      <select
+                        value={documentTypeHint}
+                        onChange={(e) => setDocumentTypeHint(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-[#DCE4EF] bg-white px-2.5 py-1.5 text-xs text-[#0B2545] focus:border-[#1D4ED8] focus:outline-none"
+                      >
+                        {CUSTOM_DOC_TYPE_HINTS.map((hint) => (
+                          <option key={hint} value={hint}>
+                            {hint}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {showPostureSelector && (
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#0B2545]">
+                          Posisi Negosiasi
+                        </label>
+                        <div className="mt-1 grid grid-cols-3 gap-1.5">
+                          {CUSTOM_POSTURES.map((posture) => (
+                            <button
+                              key={posture}
+                              type="button"
+                              onClick={() => setCustomPosture(posture)}
+                              className={`rounded-md border px-2 py-1.5 text-[11px] font-medium transition ${
+                                customPosture === posture
+                                  ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                                  : "border-[#DCE4EF] bg-white text-[#475569] hover:text-[#0B2545]"
+                              }`}
+                            >
+                              {posture}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {renderInlineErrorAlert()}
             </div>
 
-            <button
-              type="submit"
-              disabled={isGenerating || !customPrompt.trim()}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#111827] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#1F2937] disabled:opacity-50"
-            >
+            {/* PINNED STICKY FOOTER — Always Visible with ZERO Scrolling! */}
+            <div className="shrink-0 border-t border-[#DCE4EF] bg-white px-4 py-3">
               {isGenerating ? (
-                <>
-                  <Loader2
-                    className="h-4 w-4 animate-spin"
-                    strokeWidth={1.75}
-                  />
-                  Menyusun Draf Dokumen...
-                </>
+                <button
+                  type="button"
+                  onClick={handleStopStream}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#FECDD3] bg-[#FFF1F2] px-4 py-2.5 text-xs font-semibold text-[#BE123C] transition hover:bg-[#FFE4E6]"
+                >
+                  <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.8} />
+                  Hentikan Penyusunan
+                </button>
               ) : (
-                <>
-                  <FileText className="h-4 w-4" strokeWidth={1.75} />
+                <button
+                  type="submit"
+                  disabled={!customPrompt.trim()}
+                  className="btn-tactile flex w-full items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#1E40AF] disabled:opacity-50"
+                >
+                  <FileText className="h-4 w-4" strokeWidth={1.8} />
                   Susun Draf Dokumen
-                </>
+                </button>
               )}
-            </button>
-            {renderInlineErrorAlert()}
+            </div>
           </form>
 
-          {/* Right: Live A4 Paper Preview + Missing Placeholders + Inline Revision Bar */}
+          {/* RIGHT COLUMN: Independent Scrollable A4 Artifact Stage + Sticky Toolbar + Sticky Revision Bar */}
           {renderPaperPreviewPanel()}
         </div>
       </div>
@@ -1621,11 +1733,14 @@ export function DraftingStudio({
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="flex flex-col overflow-hidden rounded-xl border border-[#DCE4EF] bg-white shadow-xs lg:h-[calc(100dvh-160px)] lg:flex-row">
         <form
           onSubmit={handleGenerateStructured}
-          className="space-y-4 rounded-xl border border-[#E5E5E3] bg-white p-6 lg:col-span-5"
+          className={`flex h-full shrink-0 flex-col border-[#DCE4EF] bg-white lg:flex lg:w-[390px] lg:border-r xl:w-[410px] ${
+            mobilePane === "input" ? "flex" : "hidden"
+          }`}
         >
+          <div className="flex-1 space-y-3 overflow-y-auto p-4">
           <div className="rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-3 text-xs leading-relaxed text-[#52525B]">
             <span className="font-semibold text-[#18181B]">
               Struktur Resmi:{" "}
@@ -1650,8 +1765,8 @@ export function DraftingStudio({
                       }
                       className={`rounded-lg border px-2 py-2 text-xs font-medium transition ${
                         fields[field.key] === opt
-                          ? "border-[#111827] bg-[#111827] text-white"
-                          : "border-[#E5E5E3] bg-[#F8F8F7] text-[#52525B] hover:text-[#18181B]"
+                          ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                          : "border-[#DCE4EF] bg-[#F4F7FB] text-[#475569] hover:text-[#0B2545]"
                       }`}
                     >
                       {opt}
@@ -1670,7 +1785,7 @@ export function DraftingStudio({
                     }))
                   }
                   placeholder={field.placeholder}
-                  className="mt-1.5 w-full rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-3 py-2 text-sm text-[#18181B] placeholder:text-[#71717A] focus:border-[#111827] focus:bg-white focus:outline-none"
+                  className="mt-1.5 w-full rounded-lg border border-[#DCE4EF] bg-[#F4F7FB] px-3 py-2 text-xs text-[#0B2545] placeholder:text-[#64748B] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
                 />
               ) : (
                 <input
@@ -1684,30 +1799,33 @@ export function DraftingStudio({
                     }))
                   }
                   placeholder={field.placeholder}
-                  className="mt-1.5 w-full rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] px-3 py-2 text-sm text-[#18181B] placeholder:text-[#71717A] focus:border-[#111827] focus:bg-white focus:outline-none"
+                  className="mt-1.5 w-full rounded-lg border border-[#DCE4EF] bg-[#F4F7FB] px-3 py-2 text-xs text-[#0B2545] placeholder:text-[#64748B] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
                 />
               )}
             </div>
           ))}
-
-          <button
-            type="submit"
-            disabled={isGenerating}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#111827] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#1F2937] disabled:opacity-50"
-          >
-            {isGenerating ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
-                Menyusun Naskah Resmi...
-              </>
-            ) : (
-              <>
-                <FileText className="h-4 w-4" strokeWidth={1.75} />
-                Susun Berkas
-              </>
-            )}
-          </button>
           {renderInlineErrorAlert()}
+          </div>
+
+          <div className="shrink-0 border-t border-[#DCE4EF] bg-white p-4">
+            <button
+              type="submit"
+              disabled={isGenerating}
+              className="btn-tactile flex w-full items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#1E40AF] disabled:opacity-50"
+            >
+              {isGenerating ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
+                  Menyusun Naskah Resmi...
+                </>
+              ) : (
+                <>
+                  <FileText className="h-4 w-4" strokeWidth={1.75} />
+                  Susun Berkas
+                </>
+              )}
+            </button>
+          </div>
         </form>
 
         {renderPaperPreviewPanel()}

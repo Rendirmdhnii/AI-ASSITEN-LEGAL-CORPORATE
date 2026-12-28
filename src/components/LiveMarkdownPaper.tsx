@@ -7,6 +7,7 @@ interface LiveMarkdownPaperProps {
   markdown: string;
   statusText: string;
   onStop?: () => void;
+  fillHeight?: boolean;
 }
 
 function cleanInline(text: string): string {
@@ -26,6 +27,7 @@ export function LiveMarkdownPaper({
   markdown,
   statusText,
   onStop,
+  fillHeight = false,
 }: LiveMarkdownPaperProps) {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const userScrolledUpRef = useRef(false);
@@ -50,9 +52,17 @@ export function LiveMarkdownPaper({
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
 
   return (
-    <div className="space-y-3">
+    <div
+      className={
+        fillHeight ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "space-y-3"
+      }
+    >
       {/* Live Status Pill + Stop Button */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-2.5 text-xs">
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2 border-[#BFDBFE] bg-[#EFF6FF] px-4 py-2.5 text-xs ${
+          fillHeight ? "h-12 shrink-0 border-b" : "rounded-xl border"
+        }`}
+      >
         <div className="flex items-center gap-2 font-semibold text-[#1D4ED8]">
           <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" strokeWidth={2} />
           <span>{statusText || "Menyusun naskah dokumen..."}</span>
@@ -80,9 +90,13 @@ export function LiveMarkdownPaper({
       <div
         ref={scrollContainerRef}
         onScroll={handleScroll}
-        className="max-h-[72vh] overflow-y-auto rounded-xl border border-[#DCE4EF] bg-[#ECECE9] p-4 sm:p-6"
+        className={
+          fillHeight
+            ? "min-h-0 flex-1 overflow-y-auto bg-[#EEF2F7] p-4 lg:p-6"
+            : "max-h-[72vh] overflow-y-auto rounded-xl border border-[#DCE4EF] bg-[#ECECE9] p-4 sm:p-6"
+        }
       >
-        <article className="font-legal-serif min-h-[460px] rounded-lg border border-[#E5E5E3] bg-white px-6 py-9 text-[#18181B] shadow-sm sm:px-12 sm:py-11">
+        <article className="font-legal-serif mx-auto min-h-[460px] max-w-[780px] rounded-lg border border-[#E5E5E3] bg-white px-6 py-9 text-[#18181B] shadow-sm sm:px-12 sm:py-11">
           {!markdown.trim() ? (
             <div className="flex min-h-[360px] flex-col items-center justify-center text-center font-sans">
               <Loader2

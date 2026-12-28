@@ -37,6 +37,7 @@ interface DocumentPaperPreviewProps {
   onChangeAst: (next: LegalDocumentAST) => void;
   onExportLogged?: (format: "DOCX" | "PDF", title: string) => void;
   allowManualEdit?: boolean;
+  artifactMode?: boolean;
 }
 
 function renderInlineRich(raw: string): React.ReactNode {
@@ -88,6 +89,7 @@ export function DocumentPaperPreview({
   onChangeAst,
   onExportLogged,
   allowManualEdit = true,
+  artifactMode = false,
 }: DocumentPaperPreviewProps) {
   const [isExportingDocx, setIsExportingDocx] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
@@ -97,6 +99,7 @@ export function DocumentPaperPreview({
   const [manualMode, setManualMode] = useState(false);
   const [manualBuffer, setManualBuffer] = useState("");
   const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [quickFillOpen, setQuickFillOpen] = useState(false);
   const [teamFilledNotice, setTeamFilledNotice] = useState(false);
   const inAppBrowser = isEmbeddedInAppBrowser();
 
@@ -457,114 +460,264 @@ export function DocumentPaperPreview({
       }
     });
 
-  return (
-    <div className="space-y-3">
-      {/* Top Controls Bar (Non-Printable) */}
-      <div className="no-print flex flex-col gap-3 rounded-xl border border-[#E5E5E3] bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between">
-        {/* 3 Visual Document Template Switcher */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-medium text-[#71717A]">
-            Gaya Template:
-          </span>
-          <SlidingPillTabs
-            layoutId="doc-style-preset-pill"
-            value={ast.stylePreset}
-            onChange={(val) => handleStyleChange(val)}
-            options={DOCUMENT_STYLE_PRESETS.map((p) => ({
-              id: p.id,
-              label: p.label,
-            }))}
-          />
-        </div>
+  const missingCount = ast.missingPlaceholders?.length ?? 0;
 
-        {/* Export & Print Buttons */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setCustomizeOpen((v) => !v)}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
-              customizeOpen
-                ? "border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8]"
-                : "border-[#E5E5E3] bg-white text-[#18181B] hover:border-[#111827]"
-            }`}
-          >
-            <Building2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Kop &amp; Penandatangan
-          </button>
-          {allowManualEdit && (
+  return (
+    <div
+      className={
+        artifactMode
+          ? "flex min-h-0 flex-1 flex-col overflow-hidden"
+          : "space-y-3"
+      }
+    >
+      {/* Top Controls Bar (Non-Printable) */}
+      {artifactMode ? (
+        <div className="no-print flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[#DCE4EF] bg-white px-3 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              title={sanitizeLegalText(ast.title)}
+              className="truncate text-xs font-semibold text-[#0B2545]"
+            >
+              {sanitizeLegalText(ast.title)}
+            </span>
+            <span className="hidden shrink-0 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-semibold text-[#047857] sm:inline-block">
+              Siap Diunduh
+            </span>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1">
+            {missingCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuickFillOpen((v) => !v);
+                  setCustomizeOpen(false);
+                }}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
+                  quickFillOpen
+                    ? "border-[#B45309] bg-[#FEF3C7] text-[#92400E]"
+                    : "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E] hover:border-[#B45309]"
+                }`}
+              >
+                <PenLine className="h-3 w-3" strokeWidth={1.8} />
+                Isi Cepat ({missingCount})
+              </button>
+            )}
             <button
               type="button"
-              onClick={handleToggleManualEdit}
+              onClick={() => {
+                setCustomizeOpen((v) => !v);
+                setQuickFillOpen(false);
+              }}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition ${
+                customizeOpen
+                  ? "border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8]"
+                  : "border-[#DCE4EF] bg-white text-[#0B2545] hover:border-[#1D4ED8]"
+              }`}
+            >
+              <Building2 className="h-3 w-3" strokeWidth={1.75} />
+              <span className="hidden xl:inline">Kop &amp; Gaya</span>
+            </button>
+            {allowManualEdit && (
+              <button
+                type="button"
+                onClick={handleToggleManualEdit}
+                title={manualMode ? "Simpan ke Pratinjau A4" : "Edit Teks Manual"}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition ${
+                  manualMode
+                    ? "border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8]"
+                    : "border-[#DCE4EF] bg-white text-[#0B2545] hover:border-[#1D4ED8]"
+                }`}
+              >
+                {manualMode ? (
+                  <Eye className="h-3 w-3" strokeWidth={1.75} />
+                ) : (
+                  <PenLine className="h-3 w-3" strokeWidth={1.75} />
+                )}
+                <span className="hidden sm:inline">
+                  {manualMode ? "Pratinjau" : "Edit"}
+                </span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleCopyPlain}
+              title="Salin Teks"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#DCE4EF] bg-white px-2 py-1 text-[11px] font-medium text-[#0B2545] hover:border-[#1D4ED8]"
+            >
+              {copied ? (
+                <Check className="h-3 w-3 text-[#047857]" strokeWidth={2} />
+              ) : (
+                <Copy className="h-3 w-3" strokeWidth={1.75} />
+              )}
+              <span className="hidden xl:inline">
+                {copied ? "Tersalin" : "Salin"}
+              </span>
+            </button>
+            <button
+              type="button"
+              disabled={isExportingDocx}
+              onClick={handleExportDocx}
+              className="inline-flex items-center gap-1 rounded-lg border border-[#DCE4EF] bg-white px-2 py-1 text-[11px] font-semibold text-[#0B2545] hover:border-[#1D4ED8] disabled:opacity-50"
+            >
+              {isExportingDocx ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <Download className="h-3 w-3" strokeWidth={1.8} />
+              )}
+              Word
+            </button>
+            <button
+              type="button"
+              disabled={isExportingPdf}
+              onClick={handleExportPdf}
+              className="inline-flex items-center gap-1 rounded-lg bg-[#1D4ED8] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50"
+            >
+              {isExportingPdf ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <Download className="h-3 w-3" strokeWidth={1.8} />
+              )}
+              PDF
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="no-print flex flex-col gap-3 rounded-xl border border-[#E5E5E3] bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between">
+          {/* 3 Visual Document Template Switcher */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-medium text-[#71717A]">
+              Gaya Template:
+            </span>
+            <SlidingPillTabs
+              layoutId="doc-style-preset-pill"
+              value={ast.stylePreset}
+              onChange={(val) => handleStyleChange(val)}
+              options={DOCUMENT_STYLE_PRESETS.map((p) => ({
+                id: p.id,
+                label: p.label,
+              }))}
+            />
+          </div>
+
+          {/* Export & Print Buttons */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setCustomizeOpen((v) => !v)}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                customizeOpen
+                  ? "border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8]"
+                  : "border-[#E5E5E3] bg-white text-[#18181B] hover:border-[#111827]"
+              }`}
+            >
+              <Building2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+              Kop &amp; Penandatangan
+            </button>
+            {allowManualEdit && (
+              <button
+                type="button"
+                onClick={handleToggleManualEdit}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#E5E5E3] bg-white px-2.5 py-1.5 text-xs font-medium text-[#18181B] hover:border-[#111827]"
+              >
+                {manualMode ? (
+                  <>
+                    <Eye className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    Simpan ke Pratinjau A4
+                  </>
+                ) : (
+                  <>
+                    <PenLine className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    Edit Teks
+                  </>
+                )}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleCopyPlain}
               className="inline-flex items-center gap-1 rounded-lg border border-[#E5E5E3] bg-white px-2.5 py-1.5 text-xs font-medium text-[#18181B] hover:border-[#111827]"
             >
-              {manualMode ? (
-                <>
-                  <Eye className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  Simpan ke Pratinjau A4
-                </>
+              {copied ? (
+                <Check
+                  className="h-3.5 w-3.5 text-[#065F46]"
+                  strokeWidth={2}
+                />
               ) : (
-                <>
-                  <PenLine className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  Edit Teks
-                </>
+                <Copy className="h-3.5 w-3.5" strokeWidth={1.75} />
               )}
+              {copied ? "Tersalin" : "Salin Teks"}
             </button>
-          )}
-          <button
-            type="button"
-            onClick={handleCopyPlain}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#E5E5E3] bg-white px-2.5 py-1.5 text-xs font-medium text-[#18181B] hover:border-[#111827]"
-          >
-            {copied ? (
-              <Check
-                className="h-3.5 w-3.5 text-[#065F46]"
-                strokeWidth={2}
-              />
-            ) : (
-              <Copy className="h-3.5 w-3.5" strokeWidth={1.75} />
-            )}
-            {copied ? "Tersalin" : "Salin Teks"}
-          </button>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#E5E5E3] bg-white px-2.5 py-1.5 text-xs font-medium text-[#18181B] hover:border-[#111827]"
-          >
-            <Printer className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Cetak Resmi
-          </button>
-          <button
-            type="button"
-            disabled={isExportingDocx}
-            onClick={handleExportDocx}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#DCE4EF] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0B2545] hover:border-[#1D4ED8] disabled:opacity-50"
-          >
-            {isExportingDocx ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
-            ) : (
-              <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
-            )}
-            {isExportingDocx ? "Menyiapkan Word..." : "Word (.docx)"}
-          </button>
-          <button
-            type="button"
-            disabled={isExportingPdf}
-            onClick={handleExportPdf}
-            className="inline-flex items-center gap-1 rounded-lg bg-[#1D4ED8] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[#1E40AF] disabled:opacity-50"
-          >
-            {isExportingPdf ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
-            ) : (
-              <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
-            )}
-            {isExportingPdf ? "Menyiapkan PDF..." : "PDF (.pdf)"}
-          </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1 rounded-lg border border-[#E5E5E3] bg-white px-2.5 py-1.5 text-xs font-medium text-[#18181B] hover:border-[#111827]"
+            >
+              <Printer className="h-3.5 w-3.5" strokeWidth={1.75} />
+              Cetak Resmi
+            </button>
+            <button
+              type="button"
+              disabled={isExportingDocx}
+              onClick={handleExportDocx}
+              className="inline-flex items-center gap-1 rounded-lg border border-[#DCE4EF] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0B2545] hover:border-[#1D4ED8] disabled:opacity-50"
+            >
+              {isExportingDocx ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+              ) : (
+                <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+              )}
+              {isExportingDocx ? "Menyiapkan Word..." : "Word (.docx)"}
+            </button>
+            <button
+              type="button"
+              disabled={isExportingPdf}
+              onClick={handleExportPdf}
+              className="inline-flex items-center gap-1 rounded-lg bg-[#1D4ED8] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[#1E40AF] disabled:opacity-50"
+            >
+              {isExportingPdf ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} />
+              ) : (
+                <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+              )}
+              {isExportingPdf ? "Menyiapkan PDF..." : "PDF (.pdf)"}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* Optional Kop Surat & Signer Customizer */}
+      {/* Collapsible Slide-Down Drawer for QuickFill in Artifact Mode */}
+      {artifactMode && quickFillOpen && (
+        <div className="no-print shrink-0 border-b border-[#FDE68A] bg-[#FFFBEB] px-4 py-3">
+          <QuickFillPanel ast={ast} onChangeAst={onChangeAst} />
+        </div>
+      )}
+
+      {/* Optional Kop Surat, Style Preset & Signer Customizer Drawer */}
       {customizeOpen && (
-        <div className="no-print space-y-3 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF]/60 p-4">
+        <div
+          className={`no-print space-y-3 border-[#BFDBFE] bg-[#EFF6FF]/75 p-4 ${
+            artifactMode
+              ? "shrink-0 border-b"
+              : "rounded-xl border"
+          }`}
+        >
+          {artifactMode && (
+            <div className="flex flex-wrap items-center gap-2 border-b border-[#BFDBFE] pb-2.5">
+              <span className="text-[11px] font-semibold text-[#0B2545]">
+                Gaya Template:
+              </span>
+              <SlidingPillTabs
+                layoutId="doc-style-preset-artifact"
+                value={ast.stylePreset}
+                onChange={(val) => handleStyleChange(val)}
+                options={DOCUMENT_STYLE_PRESETS.map((p) => ({
+                  id: p.id,
+                  label: p.label,
+                }))}
+              />
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-semibold text-[#0B2545]">
               Sesuaikan Kop Surat &amp; Penandatangan (Langsung Tampil di PDF &amp; Word)
@@ -686,41 +839,60 @@ export function DocumentPaperPreview({
         </div>
       )}
 
-      {/* Interactive QuickFill Panel (Replaces static placeholder chips!) */}
-      <QuickFillPanel ast={ast} onChangeAst={onChangeAst} />
+      {/* Non-Artifact Mode: Inline QuickFill & Next-Steps above A4 */}
+      {!artifactMode && (
+        <>
+          <QuickFillPanel ast={ast} onChangeAst={onChangeAst} />
+          <div className="no-print rounded-xl border border-[#DCE4EF] bg-[#F8FAFC] px-4 py-3 text-xs">
+            <p className="font-semibold text-[#0B2545]">
+              Langkah Praktis Selanjutnya —{" "}
+              <span className="text-[#1D4ED8]">
+                {getLayoutProfileMeta(ast.documentLayout).shortBadge}
+              </span>
+            </p>
+            <ul className="mt-1.5 space-y-1 text-[11.5px] leading-relaxed text-[#475569]">
+              {getLayoutProfileMeta(ast.documentLayout).nextSteps.map(
+                (tip, i) => (
+                  <li key={i}>• {tip}</li>
+                )
+              )}
+            </ul>
+          </div>
+        </>
+      )}
 
-      {/* Practical Next-Steps Helper Strip (Web UI ONLY — NEVER printed in PDF/DOCX) */}
-      <div className="no-print rounded-xl border border-[#DCE4EF] bg-[#F8FAFC] px-4 py-3 text-xs">
-        <p className="font-semibold text-[#0B2545]">
-          Langkah Praktis Selanjutnya —{" "}
-          <span className="text-[#1D4ED8]">
-            {getLayoutProfileMeta(ast.documentLayout).shortBadge}
-          </span>
-        </p>
-        <ul className="mt-1.5 space-y-1 text-[11.5px] leading-relaxed text-[#475569]">
-          {getLayoutProfileMeta(ast.documentLayout).nextSteps.map((tip, i) => (
-            <li key={i}>• {tip}</li>
-          ))}
-        </ul>
-      </div>
-
-      {/* Manual Text Edit Mode OR Multi-Page A4 Paper Desk */}
+      {/* Manual Text Edit Mode OR Independent Scrollable A4 Paper Desk */}
       {manualMode ? (
-        <div className="rounded-xl border border-[#E5E5E3] bg-white p-4">
-          <p className="mb-2 text-xs text-[#52525B]">
-            Sunting teks secara manual di bawah ini, lalu klik{" "}
-            <strong>Simpan ke Pratinjau A4</strong> untuk memperbarui tampilan
-            cetak dan ekspor Word/PDF.
-          </p>
-          <textarea
-            rows={22}
-            value={manualBuffer}
-            onChange={(e) => setManualBuffer(e.target.value)}
-            className="w-full rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-4 font-legal-serif text-sm leading-relaxed text-[#18181B] focus:border-[#111827] focus:bg-white focus:outline-none"
-          />
+        <div
+          className={
+            artifactMode
+              ? "flex-1 overflow-y-auto bg-[#EEF2F7] p-4"
+              : "rounded-xl border border-[#E5E5E3] bg-white p-4"
+          }
+        >
+          <div className="mx-auto max-w-[780px] rounded-xl border border-[#DCE4EF] bg-white p-4">
+            <p className="mb-2 text-xs text-[#52525B]">
+              Sunting teks secara manual di bawah ini, lalu klik{" "}
+              <strong>Pratinjau</strong> untuk memperbarui tampilan cetak dan
+              ekspor Word/PDF.
+            </p>
+            <textarea
+              rows={22}
+              value={manualBuffer}
+              onChange={(e) => setManualBuffer(e.target.value)}
+              className="w-full rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-4 font-legal-serif text-sm leading-relaxed text-[#18181B] focus:border-[#111827] focus:bg-white focus:outline-none"
+            />
+          </div>
         </div>
       ) : (
-        <div className="print-paper-desk rounded-xl border border-[#E5E5E3] bg-[#ECECE9] p-4 sm:p-8">
+        <div
+          className={`print-paper-desk ${
+            artifactMode
+              ? "min-h-0 flex-1 overflow-y-auto bg-[#EEF2F7] p-4 lg:p-6"
+              : "rounded-xl border border-[#E5E5E3] bg-[#ECECE9] p-4 sm:p-8"
+          }`}
+        >
+          <div className={artifactMode ? "mx-auto max-w-[780px] space-y-4" : ""}>
           <PaperStackFrame>
             <article
               className={`bg-white px-7 py-10 text-[#18181B] sm:px-14 sm:py-14 ${fontClass}`}
@@ -1007,6 +1179,26 @@ export function DocumentPaperPreview({
               ))}
             </article>
           </PaperStackFrame>
+
+          {/* Artifact Mode: Tucked Practical Next-Steps at bottom of scrollable A4 stage */}
+          {artifactMode && (
+            <div className="no-print rounded-xl border border-[#DCE4EF] bg-white/90 px-4 py-3 text-xs">
+              <p className="font-semibold text-[#0B2545]">
+                Langkah Praktis Selanjutnya —{" "}
+                <span className="text-[#1D4ED8]">
+                  {getLayoutProfileMeta(ast.documentLayout).shortBadge}
+                </span>
+              </p>
+              <ul className="mt-1.5 space-y-1 text-[11.5px] leading-relaxed text-[#475569]">
+                {getLayoutProfileMeta(ast.documentLayout).nextSteps.map(
+                  (tip, i) => (
+                    <li key={i}>• {tip}</li>
+                  )
+                )}
+              </ul>
+            </div>
+          )}
+          </div>
         </div>
       )}
     </div>
