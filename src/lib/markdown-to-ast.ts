@@ -7,6 +7,7 @@ import {
   defaultStylePresetForCategory,
   type DocumentBlock,
   type DocumentCategoryAST,
+  type DocumentLayoutMode,
   type DocumentStylePreset,
   type LegalBasisItem,
   type LegalDocumentAST,
@@ -19,8 +20,21 @@ export interface MarkdownToAstMeta {
   stylePreset?: DocumentStylePreset;
 }
 
-function stripMdInline(s: string): string {
-  return sanitizeLegalText(s);
+/**
+ * Strips markdown heading/code fences while PRESERVING valid inline *italic* and **bold**
+ * pairs so export-pdf.ts, export-docx.ts, and DocumentPaperPreview render true rich typography!
+ */
+function cleanBodyPreserveInline(raw: string): string {
+  return String(raw ?? "")
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "")
+    .replace(/```[\s\S]*?```/g, (m) => m.replace(/```[a-zA-Z]*\n?/g, ""))
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/^\s*#{1,6}\s+/gm, "")
+    .trim();
+}
+
+function cleanHeadingPlain(raw: string): string {
+  return sanitizeLegalText(raw);
 }
 
 function parseTableLines(lines: string[]): DocumentBlock | null {
@@ -31,7 +45,7 @@ function parseTableLines(lines: string[]): DocumentBlock | null {
         .replace(/^\|/, "")
         .replace(/\|$/, "")
         .split("|")
-        .map((c) => stripMdInline(c.trim()))
+        .map((c) => cleanBodyPreserveInline(c.trim()))
     )
     .filter((cells) => cells.length > 0 && cells.some((c) => c.length > 0));
 
@@ -44,10 +58,10 @@ function parseTableLines(lines: string[]): DocumentBlock | null {
   let bodyRows: string[][] = [];
 
   if (isSeparator(cleanedRows[1])) {
-    headers = cleanedRows[0];
+    headers = cleanedRows[0].map(cleanHeadingPlain);
     bodyRows = cleanedRows.slice(2).filter((r) => !isSeparator(r));
   } else {
-    headers = cleanedRows[0];
+    headers = cleanedRows[0].map(cleanHeadingPlain);
     bodyRows = cleanedRows.slice(1).filter((r) => !isSeparator(r));
   }
 
@@ -60,12 +74,11 @@ function parseTableLines(lines: string[]): DocumentBlock | null {
 }
 
 function parseLegalBasisLine(line: string): LegalBasisItem | null {
-  const cleaned = stripMdInline(
+  const cleaned = cleanHeadingPlain(
     line.replace(/^\s*(?:\d+\.|[a-z]\.|[-•])\s*/, "")
   );
   if (!cleaned) return null;
 
-  // Format: Regulation (Article) — Relevance  OR  Regulation — Relevance
   const dashSplit = cleaned.split(/\s+[—–-]\s+/);
   const left = dashSplit[0]?.trim() || cleaned;
   const relevance = dashSplit.slice(1).join(" — ").trim() || undefined;
@@ -85,16 +98,18 @@ function parseLegalBasisLine(line: string): LegalBasisItem | null {
 }
 
 function parseSignatureLine(line: string): SignatureParty | null {
-  const cleaned = line
-    .replace(/^\s*(?:\d+\.|[-•])\s*/, "")
-    .trim();
+  const cleaned = line.replace(/^\s*(?:\d+\.|[-•])\s*/, "").trim();
   if (!cleaned) return null;
+  // Ignore pure separator or decorative lines
+  if (/^[-_=.\s|]+$/.test(cleaned)) return null;
 
   const hasMaterai = /m[ae]terai/i.test(cleaned);
   const parts = cleaned
     .split("|")
-    .map((p) => stripMdInline(p.trim()))
+    .map((p) => cleanHeadingPlain(p.trim()))
     .filter((p) => p && !/^m[ae]terai/i.test(p));
+
+  if (parts.length === 0) return null;
 
   if (parts.length >= 4) {
     return {
@@ -122,16 +137,37 @@ function parseSignatureLine(line: string): SignatureParty | null {
       showMaterai: hasMaterai,
     };
   }
-  return {
-    roleLabel: parts[0] || "PIHAK",
-    name: "[Nama Lengkap]",
-    title: "[Jabatan]",
-    showMaterai: hasMaterai,
-  };
+  // Only accept single-token line if it looks like a role/party label
+  if (
+    /pihak|kuasa|pengurus|notaris|penjual|pembeli|ketua|kepala|direktur|sekretaris/i.test(
+      parts[0]
+    )
+  ) {
+    return {
+      roleLabel: parts[0],
+      name: "[Nama Lengkap]",
+      title: "[Jabatan]",
+      showMaterai: hasMaterai,
+    };
+  }
+  return null;
+}
+
+function deduplicateSignatures(sigs: SignatureParty[]): SignatureParty[] {
+  const seen = new Set<string>();
+  const out: SignatureParty[] = [];
+  for (const s of sigs) {
+    const key = `${s.roleLabel.toLowerCase()}|${s.name.toLowerCase()}|${s.title.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(s);
+  }
+  return out.slice(0, 4);
 }
 
 type ActiveSection =
   | "body"
+  | "preface"
   | "menimbang"
   | "mengingat"
   | "dasar_hukum"
@@ -139,6 +175,7 @@ type ActiveSection =
   | "tanda_tangan"
   | "saksi"
   | "tembusan"
+  | "bibliography"
   | "lampiran";
 
 const METADATA_LABEL_RE =
@@ -146,27 +183,48 @@ const METADATA_LABEL_RE =
 
 /**
  * Deterministic, ultra-fast (<5ms) Indonesian Legal Markdown -> LegalDocumentAST parser.
- * Zero LLM JSON overhead; safe for real-time streaming and immediate A4 PDF/DOCX export.
+ * Supports Standard Legal Documents, Government Decrees, and BPHN-Standard Academic Books
+ * (Naskah Akademik with Cover Page, Kata Pengantar, Auto-TOC, BAB I-VI, and Daftar Pustaka).
  */
 export function parseLegalMarkdownToAST(
   markdown: string,
   meta?: MarkdownToAstMeta
 ): LegalDocumentAST {
-  const category = meta?.category ?? "contract";
-  const stylePreset =
-    meta?.stylePreset ?? defaultStylePresetForCategory(category);
-
   const normalizedRaw = String(markdown || "")
     .replace(/\r\n/g, "\n")
     .replace(/^```(?:markdown|md)?\n?/i, "")
     .replace(/\n?```\s*$/i, "")
     .trim();
 
+  const looksLikeNA =
+    meta?.category === "naskah_akademik" ||
+    /naskah\s+akademik/i.test(meta?.fallbackTitle ?? "") ||
+    /^#\s*NASKAH\s+AKADEMIK/im.test(normalizedRaw) ||
+    (/BAB\s+I\b/i.test(normalizedRaw) &&
+      /BAB\s+IV\b/i.test(normalizedRaw) &&
+      /DAFTAR\s+PUSTAKA/i.test(normalizedRaw));
+
+  const category: DocumentCategoryAST = looksLikeNA
+    ? "naskah_akademik"
+    : meta?.category ?? "contract";
+  const stylePreset: DocumentStylePreset =
+    meta?.stylePreset ?? defaultStylePresetForCategory(category);
+  const documentLayout: DocumentLayoutMode = looksLikeNA
+    ? "academic_book"
+    : category === "government"
+      ? "government_decree"
+      : "standard_legal";
+
   const lines = normalizedRaw.split("\n");
 
-  let title = meta?.fallbackTitle
-    ? stripMdInline(meta.fallbackTitle)
-    : "DOKUMEN HUKUM";
+  const safeFallback =
+    meta?.fallbackTitle && !/deteksi otomatis/i.test(meta.fallbackTitle)
+      ? cleanHeadingPlain(meta.fallbackTitle)
+      : looksLikeNA
+        ? "NASKAH AKADEMIK RANCANGAN PERATURAN PERUNDANG-UNDANGAN"
+        : "DOKUMEN HUKUM";
+
+  let title = safeFallback;
   let subtitle: string | undefined;
   let documentNumber: string | undefined;
   let datePlaceLine: string | undefined;
@@ -174,7 +232,9 @@ export function parseLegalMarkdownToAST(
   const menimbang: string[] = [];
   const mengingat: string[] = [];
   const legalBasis: LegalBasisItem[] = [];
+  const prefaceBlocks: DocumentBlock[] = [];
   const blocks: DocumentBlock[] = [];
+  const bibliographyBlocks: DocumentBlock[] = [];
   const closingLines: string[] = [];
   let signaturePlaceDate: string | undefined;
   const signatures: SignatureParty[] = [];
@@ -192,10 +252,14 @@ export function parseLegalMarkdownToAST(
     items: { label?: string; text: string; subItems?: string[] }[];
   } | null = null;
 
-  const targetBlocks = () =>
-    activeSection === "lampiran" && currentAppendix
-      ? currentAppendix.blocks
-      : blocks;
+  const targetBlocks = (): DocumentBlock[] => {
+    if (activeSection === "preface") return prefaceBlocks;
+    if (activeSection === "bibliography") return bibliographyBlocks;
+    if (activeSection === "lampiran" && currentAppendix) {
+      return currentAppendix.blocks;
+    }
+    return blocks;
+  };
 
   const flushList = () => {
     if (currentList && currentList.items.length > 0) {
@@ -217,7 +281,6 @@ export function parseLegalMarkdownToAST(
       continue;
     }
 
-    // Horizontal rule
     if (/^[-*_]{3,}$/.test(line)) {
       flushList();
       if (activeSection === "body" || activeSection === "lampiran") {
@@ -226,54 +289,86 @@ export function parseLegalMarkdownToAST(
       continue;
     }
 
-    // Main H1 Title
+    // H1 Heading (# ...)
     const h1Match = line.match(/^#\s+(.+)$/);
-    if (h1Match && !titleCaptured) {
+    if (h1Match) {
       flushList();
-      title = stripMdInline(h1Match[1]);
-      titleCaptured = true;
+      const h1Text = cleanHeadingPlain(h1Match[1]);
+      const upper = h1Text.toUpperCase();
+
+      if (/^BAB\s+[IVXLC]+/i.test(upper)) {
+        inHeaderZone = false;
+        activeSection = "body";
+        blocks.push({ type: "heading_section", text: h1Text, level: 1 });
+        continue;
+      }
+      if (/^DAFTAR\s+PUSTAKA\b/i.test(upper)) {
+        inHeaderZone = false;
+        activeSection = "bibliography";
+        continue;
+      }
+      if (/^KATA\s+PENGANTAR\b/i.test(upper)) {
+        inHeaderZone = false;
+        activeSection = "preface";
+        continue;
+      }
+      if (/^LAMPIRAN\b/i.test(upper)) {
+        inHeaderZone = false;
+        activeSection = "lampiran";
+        currentAppendix = { title: h1Text, blocks: [] };
+        appendices.push(currentAppendix);
+        continue;
+      }
+      if (!titleCaptured && !/deteksi otomatis/i.test(h1Text)) {
+        title = h1Text;
+        titleCaptured = true;
+        continue;
+      }
+      inHeaderZone = false;
+      activeSection = "body";
+      blocks.push({ type: "heading_section", text: h1Text, level: 1 });
       continue;
     }
 
-    // Blockquote metadata / Nomor / Tanggal in header zone
+    // Blockquote metadata / Nomor
     if (line.startsWith(">")) {
-      const inner = stripMdInline(line.replace(/^>\s*/, ""));
+      const inner = cleanHeadingPlain(line.replace(/^>\s*/, ""));
       if (/^nomor\s*:/i.test(inner) && !documentNumber) {
         documentNumber = inner;
         continue;
       }
       const metaM = inner.match(METADATA_LABEL_RE);
-      if (metaM && inHeaderZone) {
+      if (metaM && inHeaderZone && !looksLikeNA) {
         metadataTable.push({
-          label: stripMdInline(metaM[1]),
-          value: stripMdInline(metaM[2]),
+          label: cleanHeadingPlain(metaM[1]),
+          value: cleanHeadingPlain(metaM[2]),
         });
         continue;
       }
-      if (inHeaderZone && inner.length <= 80 && !subtitle) {
+      if (inHeaderZone && inner.length <= 100 && !subtitle) {
         subtitle = inner;
         continue;
       }
       flushList();
       targetBlocks().push({
         type: "callout",
-        text: inner,
+        text: cleanBodyPreserveInline(line.replace(/^>\s*/, "")),
         tone: "info",
       });
       continue;
     }
 
-    // Header zone metadata lines (before first ## heading)
-    if (inHeaderZone) {
+    // Header zone metadata lines (for standard legal documents, not NA prose)
+    if (inHeaderZone && !looksLikeNA) {
       if (/^nomor\s*:/i.test(line) && !documentNumber) {
-        documentNumber = stripMdInline(line);
+        documentNumber = cleanHeadingPlain(line);
         continue;
       }
       const metaM = line.match(METADATA_LABEL_RE);
       if (metaM) {
         metadataTable.push({
-          label: stripMdInline(metaM[1]),
-          value: stripMdInline(metaM[2]),
+          label: cleanHeadingPlain(metaM[1]),
+          value: cleanHeadingPlain(metaM[2]),
         });
         continue;
       }
@@ -291,24 +386,29 @@ export function parseLegalMarkdownToAST(
         i++;
         tableLines.push(lines[i].trim());
       }
-      if (activeSection === "tanda_tangan") {
-        // Parse signature table (either columns = parties OR rows = Role | Org | Name | Title)
+      if (activeSection === "tanda_tangan" && !looksLikeNA) {
         const tbl = parseTableLines(tableLines);
         if (tbl && tbl.type === "table") {
           const allHeadersLookLikeRoles =
             tbl.headers.length >= 2 &&
-            tbl.headers.some((h) => /pihak|kuasa|pengurus|notaris|penjual|pembeli/i.test(h));
+            tbl.headers.some((h) =>
+              /pihak|kuasa|pengurus|notaris|penjual|pembeli/i.test(h)
+            );
           if (allHeadersLookLikeRoles) {
             tbl.headers.forEach((role, colIdx) => {
               const colVals = tbl.rows
-                .map((r) => (r[colIdx] ?? "").trim())
+                .map((r) => cleanHeadingPlain(r[colIdx] ?? ""))
                 .filter(Boolean);
               const hasMaterai = colVals.some((v) => /m[ae]terai/i.test(v));
               const nonMaterai = colVals.filter((v) => !/m[ae]terai/i.test(v));
               signatures.push({
                 roleLabel: role,
-                organization: nonMaterai.length >= 3 ? nonMaterai[0] : undefined,
-                name: nonMaterai[nonMaterai.length - 2] || nonMaterai[0] || "[Nama Lengkap]",
+                organization:
+                  nonMaterai.length >= 3 ? nonMaterai[0] : undefined,
+                name:
+                  nonMaterai[nonMaterai.length - 2] ||
+                  nonMaterai[0] ||
+                  "[Nama Lengkap]",
                 title: nonMaterai[nonMaterai.length - 1] || "[Jabatan]",
                 showMaterai: hasMaterai,
               });
@@ -334,37 +434,21 @@ export function parseLegalMarkdownToAST(
     if (headingMatch) {
       flushList();
       inHeaderZone = false;
-      const level = headingMatch[1].length === 2 ? 1 : 2;
-      const headingText = stripMdInline(headingMatch[2]);
+      const hashCount = headingMatch[1].length;
+      const headingText = cleanHeadingPlain(headingMatch[2]);
       const upper = headingText.toUpperCase();
 
-      // Special top-level sections
-      if (/^MENIMBANG\b/.test(upper)) {
-        activeSection = "menimbang";
+      if (/^KATA\s+PENGANTAR\b/.test(upper)) {
+        activeSection = "preface";
         continue;
       }
-      if (/^MENGINGAT\b/.test(upper)) {
-        activeSection = "mengingat";
+      if (/^DAFTAR\s+PUSTAKA\b/.test(upper)) {
+        activeSection = "bibliography";
         continue;
       }
-      if (/^(?:[IVX]+\.\s*)?DASAR\s+HUKUM\b/.test(upper)) {
-        activeSection = "dasar_hukum";
-        continue;
-      }
-      if (/^PENUTUP\b/.test(upper)) {
-        activeSection = "penutup";
-        continue;
-      }
-      if (/^(?:BLOK\s+)?TANDA\s+TANGAN\b|^PENGESAHAN\b/.test(upper)) {
-        activeSection = "tanda_tangan";
-        continue;
-      }
-      if (/^SAKSI[- ]?SAKSI\b/.test(upper)) {
-        activeSection = "saksi";
-        continue;
-      }
-      if (/^TEMBUSAN\b/.test(upper)) {
-        activeSection = "tembusan";
+      if (/^BAB\s+[IVXLC]+/.test(upper)) {
+        activeSection = "body";
+        blocks.push({ type: "heading_section", text: headingText, level: 1 });
         continue;
       }
       if (/^LAMPIRAN\b/.test(upper)) {
@@ -374,23 +458,63 @@ export function parseLegalMarkdownToAST(
         continue;
       }
 
-      // If we were in a special section, return to body unless in lampiran
-      if (activeSection !== "lampiran") {
+      if (!looksLikeNA) {
+        if (/^MENIMBANG\b/.test(upper)) {
+          activeSection = "menimbang";
+          continue;
+        }
+        if (/^MENGINGAT\b/.test(upper)) {
+          activeSection = "mengingat";
+          continue;
+        }
+        if (/^(?:[IVX]+\.\s*)?DASAR\s+HUKUM\b/.test(upper)) {
+          activeSection = "dasar_hukum";
+          continue;
+        }
+        if (/^PENUTUP\b/.test(upper)) {
+          activeSection = "penutup";
+          continue;
+        }
+        if (/^(?:BLOK\s+)?TANDA\s+TANGAN\b|^PENGESAHAN\b/.test(upper)) {
+          activeSection = "tanda_tangan";
+          continue;
+        }
+        if (/^SAKSI[- ]?SAKSI\b/.test(upper)) {
+          activeSection = "saksi";
+          continue;
+        }
+        if (/^TEMBUSAN\b/.test(upper)) {
+          activeSection = "tembusan";
+          continue;
+        }
+      }
+
+      if (activeSection !== "lampiran" && activeSection !== "bibliography") {
         activeSection = "body";
       }
 
-      // Detect PASAL X — Judul Pasal
-      const pasalM = headingText.match(
-        /^(PASAL\s+\d+[A-Z]?)(?:\s*[—–\-:.]\s*(.+))?$/i
-      );
-      if (pasalM) {
-        targetBlocks().push({
-          type: "heading_pasal",
-          numberLabel: pasalM[1].toUpperCase(),
-          title: (pasalM[2] ?? "").trim().toUpperCase(),
-        });
-        continue;
+      // Detect PASAL X — Judul Pasal (only for non-NA legal docs)
+      if (!looksLikeNA) {
+        const pasalM = headingText.match(
+          /^(PASAL\s+\d+[A-Z]?)(?:\s*[—–\-:.]\s*(.+))?$/i
+        );
+        if (pasalM) {
+          targetBlocks().push({
+            type: "heading_pasal",
+            numberLabel: pasalM[1].toUpperCase(),
+            title: (pasalM[2] ?? "").trim().toUpperCase(),
+          });
+          continue;
+        }
       }
+
+      const level: 1 | 2 | 3 = looksLikeNA
+        ? hashCount === 2
+          ? 2
+          : 3
+        : hashCount === 2
+          ? 1
+          : 2;
 
       targetBlocks().push({
         type: "heading_section",
@@ -400,14 +524,18 @@ export function parseLegalMarkdownToAST(
       continue;
     }
 
-    // Handle active special sections
+    // Handle active special sections (non-NA)
     if (activeSection === "menimbang") {
-      const cleaned = stripMdInline(line.replace(/^\s*(?:[a-z]\.|\d+\.|[-•])\s*/, ""));
+      const cleaned = cleanBodyPreserveInline(
+        line.replace(/^\s*(?:[a-z]\.|\d+\.|[-•])\s*/, "")
+      );
       if (cleaned) menimbang.push(cleaned);
       continue;
     }
     if (activeSection === "mengingat") {
-      const cleaned = stripMdInline(line.replace(/^\s*(?:\d+\.|[a-z]\.|[-•])\s*/, ""));
+      const cleaned = cleanBodyPreserveInline(
+        line.replace(/^\s*(?:\d+\.|[a-z]\.|[-•])\s*/, "")
+      );
       if (cleaned) mengingat.push(cleaned);
       continue;
     }
@@ -422,18 +550,18 @@ export function parseLegalMarkdownToAST(
       continue;
     }
     if (activeSection === "penutup") {
-      closingLines.push(stripMdInline(line));
+      closingLines.push(cleanBodyPreserveInline(line));
       continue;
     }
     if (activeSection === "tanda_tangan") {
       if (
         !signaturePlaceDate &&
         !line.includes("|") &&
-        /(?:\d{4}|tanggal|\[kota\]|jakarta|surabaya|bandung|medan|semarang|makassar|yogyakarta)/i.test(
+        /(?:\d{4}|tanggal|\[kota\]|jakarta|surabaya|bandung|medan|semarang|makassar|yogyakarta|malang)/i.test(
           line
         )
       ) {
-        signaturePlaceDate = stripMdInline(line);
+        signaturePlaceDate = cleanHeadingPlain(line);
         continue;
       }
       const sig = parseSignatureLine(line);
@@ -441,7 +569,9 @@ export function parseLegalMarkdownToAST(
       continue;
     }
     if (activeSection === "saksi") {
-      const cleaned = stripMdInline(line.replace(/^\s*(?:\d+\.|[-•])\s*/, ""));
+      const cleaned = cleanHeadingPlain(
+        line.replace(/^\s*(?:\d+\.|[-•])\s*/, "")
+      );
       const parts = cleaned.split("|").map((p) => p.trim());
       if (parts.length >= 2) {
         witnesses.push({ roleLabel: parts[0], name: parts[1] });
@@ -454,40 +584,43 @@ export function parseLegalMarkdownToAST(
       continue;
     }
     if (activeSection === "tembusan") {
-      const cleaned = stripMdInline(line.replace(/^\s*(?:\d+\.|[-•])\s*/, ""));
+      const cleaned = cleanHeadingPlain(
+        line.replace(/^\s*(?:\d+\.|[-•])\s*/, "")
+      );
       if (cleaned) tembusan.push(cleaned);
       continue;
     }
 
-    // Body / Lampiran parsing
+    // Body / Preface / Bibliography / Lampiran parsing
     inHeaderZone = false;
 
-    // Detect standalone PASAL X without ##
-    const plainPasal = line.match(
-      /^(?:\*\*)?(PASAL\s+\d+[A-Z]?)(?:\s*[—–\-:.]\s*(.+?))?(?:\*\*)?$/i
-    );
-    if (plainPasal && line.length <= 105) {
-      flushList();
-      targetBlocks().push({
-        type: "heading_pasal",
-        numberLabel: plainPasal[1].toUpperCase(),
-        title: stripMdInline(plainPasal[2] ?? "").toUpperCase(),
-      });
-      continue;
-    }
+    // Detect standalone PASAL X (non-NA)
+    if (!looksLikeNA) {
+      const plainPasal = line.match(
+        /^(?:\*\*)?(PASAL\s+\d+[A-Z]?)(?:\s*[—–\-:.]\s*(.+?))?(?:\*\*)?$/i
+      );
+      if (plainPasal && line.length <= 105) {
+        flushList();
+        targetBlocks().push({
+          type: "heading_pasal",
+          numberLabel: plainPasal[1].toUpperCase(),
+          title: cleanHeadingPlain(plainPasal[2] ?? "").toUpperCase(),
+        });
+        continue;
+      }
 
-    // Detect DIKTUM (KESATU :, KEDUA :, dst.)
-    const diktumM = line.match(
-      /^(KESATU|KEDUA|KETIGA|KEEMPAT|KELIMA|KEENAM|KETUJUH|KEDELAPAN)\s*[:–—-]\s*(.+)$/i
-    );
-    if (diktumM) {
-      flushList();
-      targetBlocks().push({
-        type: "diktum",
-        label: diktumM[1].toUpperCase(),
-        text: stripMdInline(diktumM[2]),
-      });
-      continue;
+      const diktumM = line.match(
+        /^(KESATU|KEDUA|KETIGA|KEEMPAT|KELIMA|KEENAM|KETUJUH|KEDELAPAN)\s*[:–—-]\s*(.+)$/i
+      );
+      if (diktumM) {
+        flushList();
+        targetBlocks().push({
+          type: "diktum",
+          label: diktumM[1].toUpperCase(),
+          text: cleanBodyPreserveInline(diktumM[2]),
+        });
+        continue;
+      }
     }
 
     // Detect (1) Ayat
@@ -499,12 +632,12 @@ export function parseLegalMarkdownToAST(
       }
       currentList.items.push({
         label: `(${parensM[1]})`,
-        text: stripMdInline(parensM[2]),
+        text: cleanBodyPreserveInline(parensM[2]),
       });
       continue;
     }
 
-    // Detect a. lettered list (or sub-item under parens_arabic)
+    // Detect a. lettered list
     const alphaM = line.match(/^([a-z])\.\s+(.+)$/);
     if (alphaM) {
       if (
@@ -515,7 +648,7 @@ export function parseLegalMarkdownToAST(
       ) {
         const last = currentList.items[currentList.items.length - 1];
         last.subItems = last.subItems ?? [];
-        last.subItems.push(stripMdInline(alphaM[2]));
+        last.subItems.push(cleanBodyPreserveInline(alphaM[2]));
         continue;
       }
       if (!currentList || currentList.style !== "alpha_lower") {
@@ -524,7 +657,7 @@ export function parseLegalMarkdownToAST(
       }
       currentList.items.push({
         label: `${alphaM[1]}.`,
-        text: stripMdInline(alphaM[2]),
+        text: cleanBodyPreserveInline(alphaM[2]),
       });
       continue;
     }
@@ -538,19 +671,19 @@ export function parseLegalMarkdownToAST(
       }
       currentList.items.push({
         label: `${numM[1]}.`,
-        text: stripMdInline(numM[2]),
+        text: cleanBodyPreserveInline(numM[2]),
       });
       continue;
     }
 
-    // Detect - or * bullet list
-    const bulletM = line.match(/^[-*•]\s+(.+)$/);
+    // Detect - or * bullet list (careful: do not confuse *italic* at start of line with bullet!)
+    const bulletM = line.match(/^[-•]\s+(.+)$/) || line.match(/^\*\s+(.+)$/);
     if (bulletM) {
       if (!currentList || currentList.style !== "bullet") {
         flushList();
         currentList = { style: "bullet", items: [] };
       }
-      currentList.items.push({ text: stripMdInline(bulletM[1]) });
+      currentList.items.push({ text: cleanBodyPreserveInline(bulletM[1]) });
       continue;
     }
 
@@ -558,16 +691,31 @@ export function parseLegalMarkdownToAST(
     flushList();
     targetBlocks().push({
       type: "paragraph",
-      text: stripMdInline(line),
+      text: cleanBodyPreserveInline(line),
       align: "justify",
     });
   }
 
   flushList();
 
+  const dedupedSignatures = looksLikeNA ? [] : deduplicateSignatures(signatures);
+
   const ast: LegalDocumentAST = {
     stylePreset,
+    documentLayout,
     category,
+    ...(looksLikeNA
+      ? {
+          includeCover: true,
+          includeToc: true,
+          coverYear: String(new Date().getFullYear()),
+          prefaceSignature: {
+            roleLabel: "Tim Penyusun Naskah Akademik",
+            name: "[Nama Pimpinan / Ketua Tim Penyusun]",
+            title: "[Jabatan / Instansi Penyusun]",
+          },
+        }
+      : {}),
     title,
     ...(subtitle ? { subtitle } : {}),
     ...(documentNumber ? { documentNumber } : {}),
@@ -577,12 +725,14 @@ export function parseLegalMarkdownToAST(
       ? { konsiderans: { menimbang, mengingat } }
       : {}),
     ...(legalBasis.length > 0 ? { legalBasis } : {}),
+    ...(prefaceBlocks.length > 0 ? { prefaceBlocks } : {}),
     blocks,
+    ...(bibliographyBlocks.length > 0 ? { bibliographyBlocks } : {}),
     ...(closingLines.length > 0 ? { closingText: closingLines.join(" ") } : {}),
     ...(signaturePlaceDate ? { signaturePlaceDate } : {}),
-    signatures,
-    ...(witnesses.length > 0 ? { witnesses } : {}),
-    ...(tembusan.length > 0 ? { tembusan } : {}),
+    signatures: dedupedSignatures,
+    ...(witnesses.length > 0 && !looksLikeNA ? { witnesses } : {}),
+    ...(tembusan.length > 0 && !looksLikeNA ? { tembusan } : {}),
     ...(appendices.length > 0 ? { appendices } : {}),
     missingPlaceholders: extractBracketPlaceholders(normalizedRaw),
   };

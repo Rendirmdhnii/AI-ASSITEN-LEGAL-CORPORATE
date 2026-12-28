@@ -1,6 +1,6 @@
 "use client";
 
-import { sanitizeLegalText } from "@/lib/document-normalizer";
+import { parseInlineSegments, stripUnmatchedAsterisks } from "@/lib/inline-markdown";
 import {
   sanitizeDownloadFilename,
   sanitizePdfText,
@@ -12,8 +12,8 @@ import type {
   SignatureParty,
 } from "@/types/document-ast";
 
-function cleanPdf(value: unknown): string {
-  return sanitizePdfText(sanitizeLegalText(String(value ?? "")));
+function cleanPlainPdf(value: unknown): string {
+  return sanitizePdfText(stripUnmatchedAsterisks(String(value ?? ""))).trim();
 }
 
 function getListMarker(
@@ -21,15 +21,39 @@ function getListMarker(
   idx: number,
   explicitLabel?: string
 ): string {
-  if (explicitLabel) return explicitLabel;
+  if (explicitLabel) return cleanPlainPdf(explicitLabel);
   if (style === "parens_arabic") return `(${idx + 1})`;
   if (style === "alpha_lower") return `${String.fromCharCode(97 + (idx % 26))}.`;
   if (style === "roman_lower") {
-    const romans = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii"];
+    const romans = [
+      "i",
+      "ii",
+      "iii",
+      "iv",
+      "v",
+      "vi",
+      "vii",
+      "viii",
+      "ix",
+      "x",
+      "xi",
+      "xii",
+    ];
     return `${romans[idx] ?? String(idx + 1)}.`;
   }
   if (style === "bullet") return "•";
   return `${idx + 1}.`;
+}
+
+interface StyledWord {
+  text: string;
+  fontStyle: "normal" | "bold" | "italic" | "bolditalic";
+}
+
+interface TocEntry {
+  title: string;
+  level: 1 | 2 | 3;
+  pageNumber: number;
 }
 
 export async function buildLegalPdfBlob(
@@ -40,35 +64,43 @@ export async function buildLegalPdfBlob(
     import("jspdf-autotable"),
   ]);
   const autoTable =
-    (autoTableMod as unknown as {
-      default?: typeof import("jspdf-autotable").default;
-      autoTable?: typeof import("jspdf-autotable").default;
-    }).default ??
-    (autoTableMod as unknown as {
-      autoTable?: typeof import("jspdf-autotable").default;
-    }).autoTable;
+    (
+      autoTableMod as unknown as {
+        default?: typeof import("jspdf-autotable").default;
+        autoTable?: typeof import("jspdf-autotable").default;
+      }
+    ).default ??
+    (
+      autoTableMod as unknown as {
+        autoTable?: typeof import("jspdf-autotable").default;
+      }
+    ).autoTable;
 
   if (typeof autoTable !== "function") {
     throw new Error("Komponen tabel PDF tidak tersedia.");
   }
 
+  const isAcademicBook =
+    ast.documentLayout === "academic_book" ||
+    ast.category === "naskah_akademik";
+
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const pageWidth = 210;
   const pageHeight = 297;
-  const marginX = 28; // Left binding margin (28mm)
+  const marginX = 28; // 28mm left binding margin
   const marginRight = 24;
   const marginTop = 24;
   const marginBottom = 24;
   const maxWidth = pageWidth - marginX - marginRight; // 158mm
   const bottomLimit = pageHeight - marginBottom;
 
-  const isModern = ast.stylePreset === "korporat_modern";
-  const isDinas = ast.stylePreset === "naskah_dinas";
+  const isModern = !isAcademicBook && ast.stylePreset === "korporat_modern";
   const fontFamily = isModern ? "helvetica" : "times";
-  const bodySize = isModern ? 10 : 10.5;
-  const lineH = isModern ? 4.8 : 5.1;
+  const bodySize = isAcademicBook ? 11.5 : isModern ? 10 : 10.5;
+  const lineH = isAcademicBook ? 6.0 : isModern ? 4.8 : 5.1;
 
   let y = marginTop;
+  const tocEntries: TocEntry[] = [];
 
   const ensureSpace = (neededMm: number) => {
     if (y + neededMm > bottomLimit) {
@@ -78,299 +110,146 @@ export async function buildLegalPdfBlob(
   };
 
   /**
-   * Renders wrapped paragraph lines cleanly, applying subtle word-spacing
-   * justification on full lines only (NEVER stretching the last line!).
+   * Renders rich inline-formatted paragraphs (**bold**, *italic*, ***bold italic***)
+   * with true word wrapping and clean full-line justification (ZERO raw asterisks!).
    */
-  const drawParagraph = (
-    text: string,
+  const drawRichParagraph = (
+    rawText: string,
     opts?: {
       x?: number;
       width?: number;
       size?: number;
-      bold?: boolean;
-      italic?: boolean;
+      forceBold?: boolean;
+      forceItalic?: boolean;
       align?: "left" | "center" | "right" | "justify";
       color?: [number, number, number];
       spaceAfter?: number;
+      lineHeightMm?: number;
     }
   ) => {
     const x = opts?.x ?? marginX;
-    const w = opts?.width ?? maxWidth;
+    const w = Math.max(24, opts?.width ?? maxWidth);
     const size = opts?.size ?? bodySize;
-    const style =
-      opts?.bold && opts?.italic
-        ? "bolditalic"
-        : opts?.bold
-          ? "bold"
-          : opts?.italic
-            ? "italic"
-            : "normal";
     const align = opts?.align ?? "justify";
     const [r, g, b] = opts?.color ?? [24, 24, 27];
-    const lh = size * 0.48;
+    const lh = opts?.lineHeightMm ?? (isAcademicBook ? size * 0.52 : size * 0.48);
 
-    doc.setFont(fontFamily, style);
+    const segments = parseInlineSegments(sanitizePdfText(String(rawText ?? "")));
+    const words: StyledWord[] = [];
+
+    for (const seg of segments) {
+      const isBold = Boolean(opts?.forceBold || seg.bold);
+      const isItalic = Boolean(opts?.forceItalic || seg.italic);
+      const fontStyle: StyledWord["fontStyle"] =
+        isBold && isItalic
+          ? "bolditalic"
+          : isBold
+            ? "bold"
+            : isItalic
+              ? "italic"
+              : "normal";
+
+      const parts = seg.text.split(/\s+/).filter(Boolean);
+      for (const p of parts) {
+        words.push({ text: p, fontStyle });
+      }
+    }
+
+    if (words.length === 0) return;
+
+    // Build wrapped lines accurately measuring each styled word
+    const lines: StyledWord[][] = [];
+    let currentLine: StyledWord[] = [];
+    let currentLineW = 0;
+
     doc.setFontSize(size);
+    const spaceW = doc.getTextWidth(" ");
+
+    for (const word of words) {
+      doc.setFont(fontFamily, word.fontStyle);
+      const ww = doc.getTextWidth(word.text);
+      const needed = currentLine.length === 0 ? ww : spaceW + ww;
+
+      if (currentLine.length > 0 && currentLineW + needed > w) {
+        lines.push(currentLine);
+        currentLine = [word];
+        currentLineW = ww;
+      } else {
+        currentLine.push(word);
+        currentLineW += needed;
+      }
+    }
+    if (currentLine.length > 0) {
+      lines.push(currentLine);
+    }
+
     doc.setTextColor(r, g, b);
 
-    const lines = doc.splitTextToSize(cleanPdf(text) || "-", Math.max(20, w)) as string[];
+    lines.forEach((lineWords, lIdx) => {
+      ensureSpace(lh + 0.8);
+      const isLast = lIdx === lines.length - 1;
 
-    lines.forEach((line, idx) => {
-      ensureSpace(lh + 1);
-      const isLast = idx === lines.length - 1;
-      if (align === "center") {
-        doc.text(line, x + w / 2, y, { align: "center" });
-      } else if (align === "right") {
-        doc.text(line, x + w, y, { align: "right" });
-      } else if (align === "justify" && !isLast) {
-        const words = line.trim().split(/\s+/);
-        if (words.length > 2) {
-          const textW = doc.getTextWidth(words.join(" "));
-          const extraSpace = w - textW;
-          // Guard against ugly huge gaps on short lines
-          if (extraSpace > 0 && extraSpace < w * 0.28) {
-            const spaceW = doc.getTextWidth(" ") + extraSpace / (words.length - 1);
-            let cursorX = x;
-            words.forEach((word) => {
-              doc.text(word, cursorX, y);
-              cursorX += doc.getTextWidth(word) + spaceW;
-            });
-          } else {
-            doc.text(line, x, y);
-          }
-        } else {
-          doc.text(line, x, y);
-        }
-      } else {
-        doc.text(line, x, y);
+      // Calculate total pure word width
+      let wordsOnlyW = 0;
+      const widths: number[] = [];
+      for (const wd of lineWords) {
+        doc.setFont(fontFamily, wd.fontStyle);
+        const ww = doc.getTextWidth(wd.text);
+        widths.push(ww);
+        wordsOnlyW += ww;
       }
+      const naturalW = wordsOnlyW + Math.max(0, lineWords.length - 1) * spaceW;
+
+      let cursorX = x;
+      let gapW = spaceW;
+
+      if (align === "center") {
+        cursorX = x + (w - naturalW) / 2;
+      } else if (align === "right") {
+        cursorX = x + (w - naturalW);
+      } else if (align === "justify" && !isLast && lineWords.length > 2) {
+        const extra = w - naturalW;
+        if (extra > 0 && extra < w * 0.28) {
+          gapW = spaceW + extra / (lineWords.length - 1);
+        }
+      }
+
+      lineWords.forEach((wd, wIdx) => {
+        doc.setFont(fontFamily, wd.fontStyle);
+        doc.setFontSize(size);
+        doc.text(wd.text, cursorX, y);
+        cursorX += widths[wIdx] + gapW;
+      });
+
       y += lh;
     });
 
-    y += opts?.spaceAfter ?? 2.2;
+    y += opts?.spaceAfter ?? (isAcademicBook ? 2.6 : 2.2);
   };
 
-  // 1. Institution Header (Kop Surat)
-  if (ast.institutionHeader?.orgName) {
-    drawParagraph(ast.institutionHeader.orgName.toUpperCase(), {
-      size: 13,
-      bold: true,
-      align: isModern ? "left" : "center",
-      color: [17, 24, 39],
-      spaceAfter: 1,
-    });
-    if (ast.institutionHeader.subLine) {
-      drawParagraph(ast.institutionHeader.subLine, {
-        size: 9.5,
-        align: isModern ? "left" : "center",
-        color: [82, 82, 91],
-        spaceAfter: 1,
-      });
-    }
-    if (ast.institutionHeader.addressLine) {
-      drawParagraph(ast.institutionHeader.addressLine, {
-        size: 8.5,
-        align: isModern ? "left" : "center",
-        color: [113, 113, 122],
-        spaceAfter: 2,
-      });
-    }
-    doc.setDrawColor(11, 37, 69);
-    doc.setLineWidth(0.75);
-    doc.line(marginX, y, marginX + maxWidth, y);
-    doc.setLineWidth(0.25);
-    doc.line(marginX, y + 1.1, marginX + maxWidth, y + 1.1);
-    y += 5;
-  }
-
-  // 2. Date/Place line
-  if (ast.datePlaceLine) {
-    drawParagraph(ast.datePlaceLine, { align: "right", spaceAfter: 4 });
-  }
-
-  // 3. Title + Subtitle + Nomor
-  drawParagraph(ast.title.toUpperCase(), {
-    size: isModern ? 14 : 13,
-    bold: true,
-    align: isModern ? "left" : "center",
-    color: [17, 24, 39],
-    spaceAfter: ast.subtitle || ast.documentNumber ? 1.5 : 3,
-  });
-
-  if (ast.subtitle) {
-    drawParagraph(ast.subtitle, {
-      size: 10.5,
-      bold: !isModern,
-      align: isModern ? "left" : "center",
-      color: [82, 82, 91],
-      spaceAfter: ast.documentNumber ? 1 : 3,
-    });
-  }
-
-  if (ast.documentNumber) {
-    drawParagraph(ast.documentNumber, {
-      size: 9.5,
-      align: isModern ? "left" : "center",
-      color: [82, 82, 91],
-      spaceAfter: 2,
-    });
-  }
-
-  // Title underline divider
-  doc.setDrawColor(17, 24, 39);
-  doc.setLineWidth(0.5);
-  doc.line(marginX, y, marginX + maxWidth, y);
-  if (!isModern) {
-    doc.setLineWidth(0.2);
-    doc.line(marginX, y + 1, marginX + maxWidth, y + 1);
-    y += 1.5;
-  }
-  y += 5;
-
-  // 4. Metadata Table
-  if (ast.metadataTable && ast.metadataTable.length > 0) {
-    autoTable(doc, {
-      startY: y,
-      margin: { left: marginX, right: marginRight },
-      theme: "grid",
-      styles: {
-        font: fontFamily,
-        fontSize: 9,
-        cellPadding: 2.5,
-        lineColor: [212, 212, 208],
-        lineWidth: 0.2,
-        textColor: [24, 24, 27],
-      },
-      columnStyles: {
-        0: {
-          cellWidth: 46,
-          fillColor: [241, 245, 249],
-          fontStyle: "bold",
-          textColor: [11, 37, 69],
-        },
-      },
-      body: ast.metadataTable.map((m) => [
-        cleanPdf(m.label),
-        cleanPdf(m.value),
-      ]),
-    });
-    const lastY = (doc as unknown as { lastAutoTable?: { finalY?: number } })
-      .lastAutoTable?.finalY;
-    y = (lastY ?? y + 16) + 5;
-  }
-
-  // 4b. Konsiderans (Menimbang / Mengingat) for Naskah Dinas & Keputusan
-  if (ast.konsiderans?.menimbang && ast.konsiderans.menimbang.length > 0) {
-    ensureSpace(26);
-    drawParagraph("MENIMBANG :", {
-      size: bodySize,
-      bold: true,
-      align: "left",
-      color: [11, 37, 69],
-      spaceAfter: 1.5,
-    });
-    ast.konsiderans.menimbang.forEach((item, idx) => {
-      const marker = `${String.fromCharCode(97 + (idx % 26))}.`;
-      ensureSpace(lineH * 1.5);
-      doc.setFont(fontFamily, "normal");
-      doc.setFontSize(bodySize);
-      doc.setTextColor(24, 24, 27);
-      doc.text(marker, marginX + 4, y);
-      drawParagraph(item, {
-        x: marginX + 12,
-        width: maxWidth - 12,
-        align: "justify",
-        spaceAfter: 1.6,
-      });
-    });
-    y += 1.5;
-  }
-
-  if (ast.konsiderans?.mengingat && ast.konsiderans.mengingat.length > 0) {
-    ensureSpace(26);
-    drawParagraph("MENGINGAT :", {
-      size: bodySize,
-      bold: true,
-      align: "left",
-      color: [11, 37, 69],
-      spaceAfter: 1.5,
-    });
-    ast.konsiderans.mengingat.forEach((item, idx) => {
-      const marker = `${idx + 1}.`;
-      ensureSpace(lineH * 1.5);
-      doc.setFont(fontFamily, "normal");
-      doc.setFontSize(bodySize);
-      doc.setTextColor(24, 24, 27);
-      doc.text(marker, marginX + 4, y);
-      drawParagraph(item, {
-        x: marginX + 12,
-        width: maxWidth - 12,
-        align: "justify",
-        spaceAfter: 1.6,
-      });
-    });
-    y += 2;
-  }
-
-  // 4c. Dedicated DASAR HUKUM section (when provided and not duplicated inside Mengingat)
-  if (
-    ast.legalBasis &&
-    ast.legalBasis.length > 0 &&
-    !(ast.konsiderans?.mengingat && ast.konsiderans.mengingat.length > 0)
-  ) {
-    ensureSpace(28);
-    drawParagraph("DASAR HUKUM", {
-      size: bodySize,
-      bold: true,
-      align: "left",
-      color: [11, 37, 69],
-      spaceAfter: 1.5,
-    });
-    ast.legalBasis.forEach((lb, idx) => {
-      const text = [
-        cleanPdf(lb.regulation),
-        lb.article ? `(${cleanPdf(lb.article)})` : "",
-        lb.relevance ? `— ${cleanPdf(lb.relevance)}` : "",
-      ]
-        .filter(Boolean)
-        .join(" ");
-      ensureSpace(lineH * 1.5);
-      doc.setFont(fontFamily, "bold");
-      doc.setFontSize(bodySize - 0.5);
-      doc.setTextColor(11, 37, 69);
-      doc.text(`${idx + 1}.`, marginX, y);
-      drawParagraph(text, {
-        x: marginX + 8,
-        width: maxWidth - 8,
-        size: bodySize - 0.5,
-        align: "justify",
-        spaceAfter: 1.5,
-      });
-    });
-    y += 2;
-  }
-
-  // Helper to render AST blocks
-  const renderBlocks = (blocks: DocumentBlock[]) => {
+  // Helper to draw a block list cleanly
+  const renderBlocks = (
+    blocks: DocumentBlock[],
+    recordToc = false
+  ) => {
     for (const block of blocks) {
       switch (block.type) {
         case "heading_pasal": {
-          // Reserve space for heading + at least 20mm of body text (no orphaned headings!)
           ensureSpace(32);
           y += 2;
-          drawParagraph(block.numberLabel.toUpperCase(), {
+          drawRichParagraph(cleanPlainPdf(block.numberLabel).toUpperCase(), {
             size: bodySize,
-            bold: true,
+            forceBold: true,
             align: isModern ? "left" : "center",
-            color: [17, 24, 39],
+            color: [11, 37, 69],
             spaceAfter: block.title ? 0.8 : 2.5,
           });
           if (block.title) {
-            drawParagraph(block.title.toUpperCase(), {
+            drawRichParagraph(cleanPlainPdf(block.title).toUpperCase(), {
               size: bodySize,
-              bold: true,
+              forceBold: true,
               align: isModern ? "left" : "center",
-              color: [17, 24, 39],
+              color: [11, 37, 69],
               spaceAfter: 2.8,
             });
           }
@@ -379,13 +258,63 @@ export async function buildLegalPdfBlob(
 
         case "heading_section": {
           const lvl = block.level ?? 2;
-          ensureSpace(26);
-          y += lvl === 1 ? 2.5 : 1.5;
-          drawParagraph(block.text, {
-            size: lvl === 1 ? bodySize + 1 : bodySize,
-            bold: true,
+          const cleanTitle = cleanPlainPdf(block.text);
+
+          if (isAcademicBook && lvl === 1) {
+            // Every major BAB starts on a fresh page!
+            if (y > marginTop + 5) {
+              doc.addPage();
+              y = marginTop;
+            }
+            if (recordToc) {
+              tocEntries.push({
+                title: cleanTitle,
+                level: 1,
+                pageNumber: doc.getCurrentPageInfo().pageNumber,
+              });
+            }
+            const babSplit = cleanTitle.match(/^(BAB\s+[IVXLC]+)\s*[-—:.]?\s*(.+)$/i);
+            if (babSplit) {
+              drawRichParagraph(babSplit[1].toUpperCase(), {
+                size: 13.5,
+                forceBold: true,
+                align: "center",
+                color: [11, 37, 69],
+                spaceAfter: 1.5,
+              });
+              drawRichParagraph(babSplit[2].toUpperCase(), {
+                size: 13,
+                forceBold: true,
+                align: "center",
+                color: [11, 37, 69],
+                spaceAfter: 5,
+              });
+            } else {
+              drawRichParagraph(cleanTitle.toUpperCase(), {
+                size: 13,
+                forceBold: true,
+                align: "center",
+                color: [11, 37, 69],
+                spaceAfter: 5,
+              });
+            }
+            break;
+          }
+
+          ensureSpace(28);
+          y += lvl === 1 ? 2.5 : 2;
+          if (recordToc && isAcademicBook) {
+            tocEntries.push({
+              title: cleanTitle,
+              level: lvl === 2 ? 2 : 3,
+              pageNumber: doc.getCurrentPageInfo().pageNumber,
+            });
+          }
+          drawRichParagraph(cleanTitle, {
+            size: lvl === 1 ? bodySize + 1 : lvl === 2 ? bodySize + 0.3 : bodySize,
+            forceBold: true,
             align: "left",
-            color: [17, 24, 39],
+            color: [11, 37, 69],
             spaceAfter: 2,
           });
           if (isModern && lvl === 1) {
@@ -399,11 +328,11 @@ export async function buildLegalPdfBlob(
 
         case "paragraph": {
           const full = block.boldLead
-            ? `${sanitizeLegalText(block.boldLead)} ${sanitizeLegalText(block.text)}`
-            : sanitizeLegalText(block.text);
-          drawParagraph(full, {
+            ? `**${block.boldLead}** ${block.text}`
+            : block.text;
+          drawRichParagraph(full, {
             align: block.align ?? "justify",
-            spaceAfter: 2.4,
+            spaceAfter: isAcademicBook ? 2.8 : 2.4,
           });
           break;
         }
@@ -411,13 +340,13 @@ export async function buildLegalPdfBlob(
         case "parties_block": {
           block.parties.forEach((p, idx) => {
             const marker = `${idx + 1}.`;
-            const body = `${sanitizeLegalText(p.name)}, ${sanitizeLegalText(p.details)}. ${sanitizeLegalText(p.capacity)} (untuk selanjutnya disebut sebagai "${sanitizeLegalText(p.role)}").`;
-            ensureSpace(lineH * 2);
+            const body = `**${p.name}**, ${p.details}. ${p.capacity} (untuk selanjutnya disebut sebagai "**${p.role}**").`;
+            ensureSpace(lineH * 1.6);
             doc.setFont(fontFamily, "bold");
             doc.setFontSize(bodySize);
             doc.setTextColor(24, 24, 27);
             doc.text(marker, marginX, y);
-            drawParagraph(body, {
+            drawRichParagraph(body, {
               x: marginX + 8,
               width: maxWidth - 8,
               align: "justify",
@@ -430,13 +359,13 @@ export async function buildLegalPdfBlob(
         case "definition_list": {
           block.items.forEach((item, idx) => {
             const marker = `${idx + 1}.`;
-            const body = `"${sanitizeLegalText(item.term)}" berarti ${sanitizeLegalText(item.definition)}`;
-            ensureSpace(lineH * 2);
+            const body = `"**${item.term}**" berarti ${item.definition}`;
+            ensureSpace(lineH * 1.6);
             doc.setFont(fontFamily, "normal");
             doc.setFontSize(bodySize);
             doc.setTextColor(24, 24, 27);
             doc.text(marker, marginX, y);
-            drawParagraph(body, {
+            drawRichParagraph(body, {
               x: marginX + 8,
               width: maxWidth - 8,
               align: "justify",
@@ -447,6 +376,8 @@ export async function buildLegalPdfBlob(
         }
 
         case "numbered_list": {
+          // Deterministic hanging-indent list renderer: NEVER misaligns markers or stacks a./b./c.
+          const markerWidth = block.style === "parens_arabic" ? 10 : 8.5;
           block.items.forEach((item, idx) => {
             const marker = getListMarker(block.style, idx, item.label);
             ensureSpace(lineH * 1.5);
@@ -457,20 +388,25 @@ export async function buildLegalPdfBlob(
             doc.setFontSize(bodySize);
             doc.setTextColor(24, 24, 27);
             doc.text(marker, marginX, y);
-            drawParagraph(item.text, {
-              x: marginX + 9,
-              width: maxWidth - 9,
+
+            drawRichParagraph(item.text, {
+              x: marginX + markerWidth,
+              width: maxWidth - markerWidth,
               align: "justify",
               spaceAfter: 1.8,
             });
+
             item.subItems?.forEach((sub, sIdx) => {
               const subMarker = `${String.fromCharCode(97 + (sIdx % 26))}.`;
-              ensureSpace(lineH);
+              ensureSpace(lineH * 1.4);
               doc.setFont(fontFamily, "normal");
-              doc.text(subMarker, marginX + 9, y);
-              drawParagraph(sub, {
-                x: marginX + 16,
-                width: maxWidth - 16,
+              doc.setFontSize(bodySize);
+              doc.setTextColor(24, 24, 27);
+              doc.text(subMarker, marginX + markerWidth, y);
+
+              drawRichParagraph(sub, {
+                x: marginX + markerWidth + 7.5,
+                width: maxWidth - markerWidth - 7.5,
                 align: "justify",
                 spaceAfter: 1.4,
               });
@@ -481,28 +417,27 @@ export async function buildLegalPdfBlob(
 
         case "table": {
           const safeHeaders = Array.isArray(block.headers)
-            ? block.headers.map(cleanPdf)
+            ? block.headers.map(cleanPlainPdf)
             : [];
           const safeRows = Array.isArray(block.rows)
             ? block.rows.map((r) =>
-                Array.isArray(r) ? r.map(cleanPdf) : [cleanPdf(r)]
+                Array.isArray(r) ? r.map(cleanPlainPdf) : [cleanPlainPdf(r)]
               )
             : [];
 
-          if (safeHeaders.length === 0 && safeRows.length === 0) {
-            break;
-          }
+          if (safeHeaders.length === 0 && safeRows.length === 0) break;
 
           if (block.caption) {
             ensureSpace(22);
-            drawParagraph(block.caption, {
+            drawRichParagraph(block.caption, {
               size: 9.5,
-              bold: true,
+              forceBold: true,
               align: "left",
-              color: [17, 24, 39],
+              color: [11, 37, 69],
               spaceAfter: 1.5,
             });
           }
+
           autoTable(doc, {
             startY: y,
             margin: { left: marginX, right: marginRight },
@@ -527,9 +462,7 @@ export async function buildLegalPdfBlob(
               textColor: [24, 24, 27],
               overflow: "linebreak",
             },
-            alternateRowStyles: isModern
-              ? { fillColor: [248, 250, 252] }
-              : undefined,
+            alternateRowStyles: { fillColor: [248, 250, 252] },
           });
           const lastY = (
             doc as unknown as { lastAutoTable?: { finalY?: number } }
@@ -539,20 +472,17 @@ export async function buildLegalPdfBlob(
         }
 
         case "callout": {
-          const lines = doc.splitTextToSize(
-            sanitizeLegalText(block.text),
-            maxWidth - 10
-          ) as string[];
-          const boxH =
-            lines.length * (9.2 * 0.48) + (block.title ? 9 : 5) + 3;
+          const plainCallout = cleanPlainPdf(block.text);
+          const lines = doc.splitTextToSize(plainCallout, maxWidth - 10) as string[];
+          const boxH = lines.length * (9.2 * 0.48) + (block.title ? 9 : 5) + 3;
           ensureSpace(boxH + 4);
           const bg: [number, number, number] =
-            block.tone === "risk" ? [254, 242, 242] : [248, 248, 247];
+            block.tone === "risk" ? [254, 242, 242] : [248, 250, 252];
           const bar: [number, number, number] =
-            block.tone === "risk" ? [153, 27, 27] : [17, 24, 39];
+            block.tone === "risk" ? [153, 27, 27] : [11, 37, 69];
 
           doc.setFillColor(bg[0], bg[1], bg[2]);
-          doc.setDrawColor(212, 212, 208);
+          doc.setDrawColor(203, 213, 225);
           doc.setLineWidth(0.2);
           doc.rect(marginX, y - 2, maxWidth, boxH, "FD");
           doc.setFillColor(bar[0], bar[1], bar[2]);
@@ -560,17 +490,17 @@ export async function buildLegalPdfBlob(
 
           y += 2.5;
           if (block.title) {
-            drawParagraph(block.title, {
+            drawRichParagraph(block.title, {
               x: marginX + 5,
               width: maxWidth - 10,
               size: 9.2,
-              bold: true,
+              forceBold: true,
               align: "left",
               color: bar,
               spaceAfter: 1,
             });
           }
-          drawParagraph(block.text, {
+          drawRichParagraph(block.text, {
             x: marginX + 5,
             width: maxWidth - 10,
             size: 9.2,
@@ -585,9 +515,9 @@ export async function buildLegalPdfBlob(
           doc.setFont(fontFamily, "bold");
           doc.setFontSize(bodySize);
           doc.setTextColor(11, 37, 69);
-          doc.text(cleanPdf(block.label).toUpperCase(), marginX, y);
+          doc.text(cleanPlainPdf(block.label).toUpperCase(), marginX, y);
           doc.text(":", marginX + 28, y);
-          drawParagraph(block.text, {
+          drawRichParagraph(block.text, {
             x: marginX + 32,
             width: maxWidth - 32,
             align: "justify",
@@ -598,7 +528,7 @@ export async function buildLegalPdfBlob(
 
         case "divider": {
           ensureSpace(6);
-          doc.setDrawColor(212, 212, 208);
+          doc.setDrawColor(203, 213, 225);
           doc.setLineWidth(0.25);
           doc.line(marginX, y, marginX + maxWidth, y);
           y += 4;
@@ -614,19 +544,502 @@ export async function buildLegalPdfBlob(
     }
   };
 
-  renderBlocks(ast.blocks);
+  // =========================================================================
+  // PATH A: BPHN-STANDARD ACADEMIC BOOK (NASKAH AKADEMIK — 2-PASS EXACT TOC)
+  // =========================================================================
+  if (isAcademicBook) {
+    const cleanMainTitle = cleanPlainPdf(ast.title).toUpperCase();
+    const coverSubtitle = cleanMainTitle.replace(/^NASKAH\s+AKADEMIK\s*/i, "").trim();
+    const orgName =
+      cleanPlainPdf(ast.institutionHeader?.orgName) ||
+      "[NAMA INSTANSI / LEMBAGA PENYUSUN]";
+    const coverYear = ast.coverYear || String(new Date().getFullYear());
 
-  // 5. Closing Text + Unbreakable 2-Column Signature Block (~58mm guard)
+    // PAGE 1: FORMAL COVER PAGE (NO HEADER, NO PAGE NUMBER)
+    doc.setDrawColor(11, 37, 69);
+    doc.setLineWidth(0.9);
+    doc.line(marginX, 26, pageWidth - marginRight, 26);
+    doc.setLineWidth(0.3);
+    doc.line(marginX, 27.6, pageWidth - marginRight, 27.6);
+
+    y = 78;
+    drawRichParagraph("NASKAH AKADEMIK", {
+      size: 20,
+      forceBold: true,
+      align: "center",
+      color: [11, 37, 69],
+      spaceAfter: 8,
+    });
+
+    doc.setDrawColor(29, 78, 216);
+    doc.setLineWidth(0.6);
+    doc.line(pageWidth / 2 - 28, y, pageWidth / 2 + 28, y);
+    y += 12;
+
+    drawRichParagraph(
+      coverSubtitle || "RANCANGAN PERATURAN PERUNDANG-UNDANGAN",
+      {
+        size: 15.5,
+        forceBold: true,
+        align: "center",
+        color: [24, 24, 27],
+        lineHeightMm: 7.5,
+        spaceAfter: 12,
+      }
+    );
+
+    if (ast.subtitle) {
+      drawRichParagraph(ast.subtitle, {
+        size: 11.5,
+        align: "center",
+        color: [71, 85, 105],
+        spaceAfter: 8,
+      });
+    }
+
+    // Bottom cover institution + year
+    y = 228;
+    drawRichParagraph(orgName.toUpperCase(), {
+      size: 12.5,
+      forceBold: true,
+      align: "center",
+      color: [11, 37, 69],
+      spaceAfter: 2,
+    });
+    if (ast.institutionHeader?.subLine) {
+      drawRichParagraph(ast.institutionHeader.subLine, {
+        size: 10.5,
+        align: "center",
+        color: [71, 85, 105],
+        spaceAfter: 2,
+      });
+    }
+    drawRichParagraph(coverYear, {
+      size: 12,
+      forceBold: true,
+      align: "center",
+      color: [11, 37, 69],
+      spaceAfter: 4,
+    });
+
+    doc.setDrawColor(11, 37, 69);
+    doc.setLineWidth(0.3);
+    doc.line(marginX, 268, pageWidth - marginRight, 268);
+    doc.setLineWidth(0.9);
+    doc.line(marginX, 269.6, pageWidth - marginRight, 269.6);
+
+    // PAGE 2: KATA PENGANTAR
+    doc.addPage();
+    y = marginTop;
+    const prefacePageNum = doc.getCurrentPageInfo().pageNumber;
+    tocEntries.push({
+      title: "KATA PENGANTAR",
+      level: 1,
+      pageNumber: prefacePageNum,
+    });
+
+    drawRichParagraph("KATA PENGANTAR", {
+      size: 13.5,
+      forceBold: true,
+      align: "center",
+      color: [11, 37, 69],
+      spaceAfter: 6,
+    });
+
+    if (ast.prefaceBlocks && ast.prefaceBlocks.length > 0) {
+      renderBlocks(ast.prefaceBlocks, false);
+    } else {
+      drawRichParagraph(
+        `Puji syukur ke hadirat Tuhan Yang Maha Esa atas tersusunnya ${cleanMainTitle}. Naskah Akademik ini disusun sebagai landasan ilmiah, filosofis, sosiologis, dan yuridis sesuai sistematika Lampiran I Undang-Undang Nomor 12 Tahun 2011 tentang Pembentukan Peraturan Perundang-undangan sebagaimana telah diubah terakhir dengan Undang-Undang Nomor 13 Tahun 2022.`,
+        { align: "justify", spaceAfter: 4 }
+      );
+      drawRichParagraph(
+        "Kami menyampaikan terima kasih kepada seluruh pihak, akademisi, praktisi, dan pemangku kepentingan yang telah memberikan masukan konstruktif. Semoga Naskah Akademik ini bermanfaat bagi penyusunan regulasi yang responsif dan berkeadilan.",
+        { align: "justify", spaceAfter: 6 }
+      );
+    }
+
+    if (ast.prefaceSignature) {
+      ensureSpace(34);
+      y += 6;
+      const rightX = marginX + maxWidth / 2;
+      const rightW = maxWidth / 2;
+      drawRichParagraph(
+        ast.signaturePlaceDate || `[Kota], ${coverYear}`,
+        { x: rightX, width: rightW, align: "center", spaceAfter: 2 }
+      );
+      drawRichParagraph(ast.prefaceSignature.roleLabel, {
+        x: rightX,
+        width: rightW,
+        forceBold: true,
+        align: "center",
+        spaceAfter: 16,
+      });
+      drawRichParagraph(ast.prefaceSignature.name, {
+        x: rightX,
+        width: rightW,
+        forceBold: true,
+        align: "center",
+        spaceAfter: 1,
+      });
+      drawRichParagraph(ast.prefaceSignature.title, {
+        x: rightX,
+        width: rightW,
+        size: 9.5,
+        align: "center",
+        color: [71, 85, 105],
+        spaceAfter: 2,
+      });
+    }
+
+    // RESERVE DAFTAR ISI PAGES (Pass 1)
+    const estimatedTocCount =
+      3 +
+      ast.blocks.filter((b) => b.type === "heading_section").length +
+      (ast.bibliographyBlocks && ast.bibliographyBlocks.length > 0 ? 1 : 0);
+    const tocPageCount = estimatedTocCount > 28 ? 2 : 1;
+
+    doc.addPage();
+    const tocStartPage = doc.getCurrentPageInfo().pageNumber;
+    tocEntries.push({
+      title: "DAFTAR ISI",
+      level: 1,
+      pageNumber: tocStartPage,
+    });
+    for (let extra = 1; extra < tocPageCount; extra++) {
+      doc.addPage();
+    }
+
+    // BODY CHAPTERS (BAB I - BAB VI)
+    doc.addPage();
+    y = marginTop;
+    renderBlocks(ast.blocks, true);
+
+    // DAFTAR PUSTAKA (Fresh page)
+    if (ast.bibliographyBlocks && ast.bibliographyBlocks.length > 0) {
+      doc.addPage();
+      y = marginTop;
+      tocEntries.push({
+        title: "DAFTAR PUSTAKA",
+        level: 1,
+        pageNumber: doc.getCurrentPageInfo().pageNumber,
+      });
+      drawRichParagraph("DAFTAR PUSTAKA", {
+        size: 13.5,
+        forceBold: true,
+        align: "center",
+        color: [11, 37, 69],
+        spaceAfter: 6,
+      });
+      renderBlocks(ast.bibliographyBlocks, false);
+    }
+
+    // PASS 2: BACKFILL EXACT AUTO-PAGINATED DAFTAR ISI
+    let currentTocPage = tocStartPage;
+    doc.setPage(currentTocPage);
+    y = marginTop;
+
+    drawRichParagraph("DAFTAR ISI", {
+      size: 13.5,
+      forceBold: true,
+      align: "center",
+      color: [11, 37, 69],
+      spaceAfter: 6,
+    });
+
+    for (const entry of tocEntries) {
+      const indent = entry.level === 1 ? 0 : entry.level === 2 ? 6 : 12;
+      const isBold = entry.level === 1;
+      const entrySize = entry.level === 1 ? 10.5 : 9.8;
+      const rowH = entry.level === 1 ? 6.5 : 5.4;
+
+      if (y + rowH > bottomLimit) {
+        if (currentTocPage < tocStartPage + tocPageCount - 1) {
+          currentTocPage++;
+          doc.setPage(currentTocPage);
+          y = marginTop;
+        } else {
+          break; // stay within reserved TOC pages without overflowing onto BAB I
+        }
+      }
+
+      doc.setFont(fontFamily, isBold ? "bold" : "normal");
+      doc.setFontSize(entrySize);
+      doc.setTextColor(isBold ? 11 : 39, isBold ? 37 : 39, isBold ? 69 : 42);
+
+      const pageStr = String(entry.pageNumber);
+      const pageNumW = doc.getTextWidth(pageStr);
+      const maxLabelW = maxWidth - indent - pageNumW - 14;
+      let label = cleanPlainPdf(entry.title);
+      while (doc.getTextWidth(label) > maxLabelW && label.length > 10) {
+        label = `${label.slice(0, -4)}...`;
+      }
+
+      const labelX = marginX + indent;
+      doc.text(label, labelX, y);
+      const labelW = doc.getTextWidth(label);
+
+      // Subtle dot leader
+      const dotsStart = labelX + labelW + 2;
+      const dotsEnd = marginX + maxWidth - pageNumW - 2;
+      if (dotsEnd > dotsStart + 4) {
+        doc.setFont(fontFamily, "normal");
+        doc.setTextColor(148, 163, 184);
+        const dotUnit = doc.getTextWidth(".");
+        const dotCount = Math.floor((dotsEnd - dotsStart) / (dotUnit * 1.8));
+        if (dotCount > 2) {
+          const dots = ". ".repeat(Math.min(dotCount, 80)).trim();
+          doc.text(dots, dotsStart, y);
+        }
+      }
+
+      doc.setFont(fontFamily, isBold ? "bold" : "normal");
+      doc.setTextColor(11, 37, 69);
+      doc.text(pageStr, marginX + maxWidth, y, { align: "right" });
+      y += rowH;
+    }
+
+    // RUNNING HEADER & FOOTER (Skip Page 1 Cover!)
+    const totalPages = doc.getNumberOfPages();
+    const headerTitle = cleanMainTitle.slice(0, 72);
+
+    for (let p = 2; p <= totalPages; p++) {
+      doc.setPage(p);
+      doc.setFont(fontFamily, "normal");
+
+      doc.setFontSize(8);
+      doc.setTextColor(100, 116, 139);
+      doc.text(headerTitle, pageWidth - marginRight, 13, { align: "right" });
+      doc.setDrawColor(203, 213, 225);
+      doc.setLineWidth(0.2);
+      doc.line(marginX, 15, pageWidth - marginRight, 15);
+
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.2);
+      doc.line(marginX, pageHeight - 15, pageWidth - marginRight, pageHeight - 15);
+
+      doc.setFontSize(8);
+      doc.setTextColor(100, 116, 139);
+      doc.text("LexaNusa · PT Digital Nusantara", marginX, pageHeight - 10.5);
+      doc.text(
+        `Halaman ${p} dari ${totalPages}`,
+        pageWidth - marginRight,
+        pageHeight - 10.5,
+        { align: "right" }
+      );
+    }
+
+    return doc.output("blob");
+  }
+
+  // =========================================================================
+  // PATH B: STANDARD LEGAL DOCUMENT / CONTRACT / LETTER / SK / AKTA
+  // =========================================================================
+  if (ast.institutionHeader?.orgName) {
+    drawRichParagraph(cleanPlainPdf(ast.institutionHeader.orgName).toUpperCase(), {
+      size: 13,
+      forceBold: true,
+      align: isModern ? "left" : "center",
+      color: [11, 37, 69],
+      spaceAfter: 1,
+    });
+    if (ast.institutionHeader.subLine) {
+      drawRichParagraph(ast.institutionHeader.subLine, {
+        size: 9.5,
+        align: isModern ? "left" : "center",
+        color: [82, 82, 91],
+        spaceAfter: 1,
+      });
+    }
+    if (ast.institutionHeader.addressLine) {
+      drawRichParagraph(ast.institutionHeader.addressLine, {
+        size: 8.5,
+        align: isModern ? "left" : "center",
+        color: [113, 113, 122],
+        spaceAfter: 2,
+      });
+    }
+    doc.setDrawColor(11, 37, 69);
+    doc.setLineWidth(0.75);
+    doc.line(marginX, y, marginX + maxWidth, y);
+    doc.setLineWidth(0.25);
+    doc.line(marginX, y + 1.1, marginX + maxWidth, y + 1.1);
+    y += 5;
+  }
+
+  if (ast.datePlaceLine) {
+    drawRichParagraph(ast.datePlaceLine, { align: "right", spaceAfter: 4 });
+  }
+
+  drawRichParagraph(cleanPlainPdf(ast.title).toUpperCase(), {
+    size: isModern ? 14 : 13,
+    forceBold: true,
+    align: isModern ? "left" : "center",
+    color: [11, 37, 69],
+    spaceAfter: ast.subtitle || ast.documentNumber ? 1.5 : 3,
+  });
+
+  if (ast.subtitle) {
+    drawRichParagraph(ast.subtitle, {
+      size: 10.5,
+      forceBold: !isModern,
+      align: isModern ? "left" : "center",
+      color: [82, 82, 91],
+      spaceAfter: ast.documentNumber ? 1 : 3,
+    });
+  }
+
+  if (ast.documentNumber) {
+    drawRichParagraph(ast.documentNumber, {
+      size: 9.5,
+      align: isModern ? "left" : "center",
+      color: [82, 82, 91],
+      spaceAfter: 2,
+    });
+  }
+
+  doc.setDrawColor(11, 37, 69);
+  doc.setLineWidth(0.5);
+  doc.line(marginX, y, marginX + maxWidth, y);
+  if (!isModern) {
+    doc.setLineWidth(0.2);
+    doc.line(marginX, y + 1, marginX + maxWidth, y + 1);
+    y += 1.5;
+  }
+  y += 5;
+
+  if (ast.metadataTable && ast.metadataTable.length > 0) {
+    autoTable(doc, {
+      startY: y,
+      margin: { left: marginX, right: marginRight },
+      theme: "grid",
+      styles: {
+        font: fontFamily,
+        fontSize: 9,
+        cellPadding: 2.5,
+        lineColor: [212, 212, 208],
+        lineWidth: 0.2,
+        textColor: [24, 24, 27],
+      },
+      columnStyles: {
+        0: {
+          cellWidth: 46,
+          fillColor: [241, 245, 249],
+          fontStyle: "bold",
+          textColor: [11, 37, 69],
+        },
+      },
+      body: ast.metadataTable.map((m) => [
+        cleanPlainPdf(m.label),
+        cleanPlainPdf(m.value),
+      ]),
+    });
+    const lastY = (doc as unknown as { lastAutoTable?: { finalY?: number } })
+      .lastAutoTable?.finalY;
+    y = (lastY ?? y + 16) + 5;
+  }
+
+  if (ast.konsiderans?.menimbang && ast.konsiderans.menimbang.length > 0) {
+    ensureSpace(26);
+    drawRichParagraph("MENIMBANG :", {
+      size: bodySize,
+      forceBold: true,
+      align: "left",
+      color: [11, 37, 69],
+      spaceAfter: 1.5,
+    });
+    ast.konsiderans.menimbang.forEach((item, idx) => {
+      const marker = `${String.fromCharCode(97 + (idx % 26))}.`;
+      ensureSpace(lineH * 1.5);
+      doc.setFont(fontFamily, "normal");
+      doc.setFontSize(bodySize);
+      doc.setTextColor(24, 24, 27);
+      doc.text(marker, marginX + 4, y);
+      drawRichParagraph(item, {
+        x: marginX + 12,
+        width: maxWidth - 12,
+        align: "justify",
+        spaceAfter: 1.6,
+      });
+    });
+    y += 1.5;
+  }
+
+  if (ast.konsiderans?.mengingat && ast.konsiderans.mengingat.length > 0) {
+    ensureSpace(26);
+    drawRichParagraph("MENGINGAT :", {
+      size: bodySize,
+      forceBold: true,
+      align: "left",
+      color: [11, 37, 69],
+      spaceAfter: 1.5,
+    });
+    ast.konsiderans.mengingat.forEach((item, idx) => {
+      const marker = `${idx + 1}.`;
+      ensureSpace(lineH * 1.5);
+      doc.setFont(fontFamily, "normal");
+      doc.setFontSize(bodySize);
+      doc.setTextColor(24, 24, 27);
+      doc.text(marker, marginX + 4, y);
+      drawRichParagraph(item, {
+        x: marginX + 12,
+        width: maxWidth - 12,
+        align: "justify",
+        spaceAfter: 1.6,
+      });
+    });
+    y += 2;
+  }
+
+  if (
+    ast.legalBasis &&
+    ast.legalBasis.length > 0 &&
+    !(ast.konsiderans?.mengingat && ast.konsiderans.mengingat.length > 0)
+  ) {
+    ensureSpace(28);
+    drawRichParagraph("DASAR HUKUM", {
+      size: bodySize,
+      forceBold: true,
+      align: "left",
+      color: [11, 37, 69],
+      spaceAfter: 1.5,
+    });
+    ast.legalBasis.forEach((lb, idx) => {
+      const text = [
+        `**${cleanPlainPdf(lb.regulation)}**`,
+        lb.article ? `(${cleanPlainPdf(lb.article)})` : "",
+        lb.relevance ? `— ${cleanPlainPdf(lb.relevance)}` : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      ensureSpace(lineH * 1.5);
+      doc.setFont(fontFamily, "bold");
+      doc.setFontSize(bodySize - 0.5);
+      doc.setTextColor(11, 37, 69);
+      doc.text(`${idx + 1}.`, marginX, y);
+      drawRichParagraph(text, {
+        x: marginX + 8,
+        width: maxWidth - 8,
+        size: bodySize - 0.5,
+        align: "justify",
+        spaceAfter: 1.5,
+      });
+    });
+    y += 2;
+  }
+
+  renderBlocks(ast.blocks, false);
+
   if (ast.closingText) {
     ensureSpace(24);
     y += 2;
-    drawParagraph(ast.closingText, { align: "justify", spaceAfter: 5 });
+    drawRichParagraph(ast.closingText, { align: "justify", spaceAfter: 5 });
   }
 
   if (ast.signatures.length > 0) {
     ensureSpace(64);
     if (ast.signaturePlaceDate) {
-      drawParagraph(ast.signaturePlaceDate, {
+      drawRichParagraph(ast.signaturePlaceDate, {
         align: ast.signatures.length === 1 ? "right" : "center",
         spaceAfter: 5,
       });
@@ -642,8 +1055,8 @@ export async function buildLegalPdfBlob(
       let sy = startY;
       doc.setFont(fontFamily, "bold");
       doc.setFontSize(9.5);
-      doc.setTextColor(17, 24, 39);
-      doc.text(sanitizeLegalText(sig.roleLabel).toUpperCase(), centerX, sy, {
+      doc.setTextColor(11, 37, 69);
+      doc.text(cleanPlainPdf(sig.roleLabel).toUpperCase(), centerX, sy, {
         align: "center",
       });
       sy += 4.5;
@@ -653,7 +1066,7 @@ export async function buildLegalPdfBlob(
         doc.setFontSize(9);
         doc.setTextColor(82, 82, 91);
         const orgLines = doc.splitTextToSize(
-          sanitizeLegalText(sig.organization),
+          cleanPlainPdf(sig.organization),
           colW - 6
         ) as string[];
         orgLines.forEach((l) => {
@@ -681,7 +1094,7 @@ export async function buildLegalPdfBlob(
         sy += 22;
       }
 
-      const nameStr = sanitizeLegalText(sig.name);
+      const nameStr = cleanPlainPdf(sig.name);
       doc.setFont(fontFamily, "bold");
       doc.setFontSize(9.5);
       doc.setTextColor(24, 24, 27);
@@ -695,7 +1108,7 @@ export async function buildLegalPdfBlob(
       doc.setFont(fontFamily, "normal");
       doc.setFontSize(9);
       doc.setTextColor(82, 82, 91);
-      doc.text(sanitizeLegalText(sig.title), centerX, sy, { align: "center" });
+      doc.text(cleanPlainPdf(sig.title), centerX, sy, { align: "center" });
       return sy + 6;
     };
 
@@ -715,12 +1128,11 @@ export async function buildLegalPdfBlob(
     }
   }
 
-  // Optional Witnesses
   if (ast.witnesses && ast.witnesses.length > 0) {
     ensureSpace(32);
-    drawParagraph("SAKSI-SAKSI", {
+    drawRichParagraph("SAKSI-SAKSI", {
       size: 9,
-      bold: true,
+      forceBold: true,
       align: "center",
       color: [113, 113, 122],
       spaceAfter: 3,
@@ -732,28 +1144,27 @@ export async function buildLegalPdfBlob(
       doc.setFont(fontFamily, "normal");
       doc.setFontSize(8.5);
       doc.setTextColor(82, 82, 91);
-      doc.text(sanitizeLegalText(w.roleLabel), cx, startY, { align: "center" });
+      doc.text(cleanPlainPdf(w.roleLabel), cx, startY, { align: "center" });
       doc.setTextColor(24, 24, 27);
-      doc.text(`( ${sanitizeLegalText(w.name)} )`, cx, startY + 14, {
+      doc.text(`( ${cleanPlainPdf(w.name)} )`, cx, startY + 14, {
         align: "center",
       });
     });
     y = startY + 20;
   }
 
-  // Optional Tembusan (bottom-left numbered list)
   if (ast.tembusan && ast.tembusan.length > 0) {
     ensureSpace(24);
     y += 4;
-    drawParagraph("Tembusan:", {
+    drawRichParagraph("Tembusan:", {
       size: 9.5,
-      bold: true,
+      forceBold: true,
       align: "left",
       color: [11, 37, 69],
       spaceAfter: 1.5,
     });
     ast.tembusan.forEach((t, idx) => {
-      drawParagraph(`${idx + 1}. ${cleanPdf(t)}`, {
+      drawRichParagraph(`${idx + 1}. ${cleanPlainPdf(t)}`, {
         size: 9,
         align: "left",
         color: [71, 85, 105],
@@ -762,14 +1173,13 @@ export async function buildLegalPdfBlob(
     });
   }
 
-  // 6. Appendices (fresh page per Lampiran)
   if (ast.appendices && ast.appendices.length > 0) {
     for (const app of ast.appendices) {
       doc.addPage();
       y = marginTop;
-      drawParagraph(app.title.toUpperCase(), {
+      drawRichParagraph(cleanPlainPdf(app.title).toUpperCase(), {
         size: 12,
-        bold: true,
+        forceBold: true,
         align: isModern ? "left" : "center",
         color: [11, 37, 69],
         spaceAfter: 2,
@@ -778,13 +1188,12 @@ export async function buildLegalPdfBlob(
       doc.setLineWidth(0.35);
       doc.line(marginX, y, marginX + maxWidth, y);
       y += 5;
-      renderBlocks(app.blocks);
+      renderBlocks(app.blocks, false);
     }
   }
 
-  // 7. Running Header (Page 2+) & Clean Footer on EVERY page
   const totalPages = doc.getNumberOfPages();
-  const headerTitle = cleanPdf(ast.title).slice(0, 72);
+  const headerTitle = cleanPlainPdf(ast.title).slice(0, 72);
 
   for (let p = 1; p <= totalPages; p++) {
     doc.setPage(p);
@@ -822,9 +1231,12 @@ export async function exportLegalPdf(
   customFilename?: string
 ): Promise<void> {
   const blob = await buildLegalPdfBlob(ast);
-  const filename = sanitizeDownloadFilename(
-    customFilename || ast.title || "Dokumen_Hukum_LexaNusa",
-    "pdf"
-  );
+  const rawName =
+    customFilename && !/deteksi otomatis/i.test(customFilename)
+      ? customFilename
+      : ast.title && !/deteksi otomatis/i.test(ast.title)
+        ? ast.title
+        : "Dokumen_Hukum_LexaNusa";
+  const filename = sanitizeDownloadFilename(rawName, "pdf");
   triggerBlobDownload(blob, filename);
 }

@@ -387,6 +387,19 @@ export function LexaNusaApp() {
     [auditSessions, activeAuditId]
   );
 
+  const syncWorkspaceUrl = (
+    inst: InstitutionType,
+    modId: string,
+    tool?: ModuleToolView
+  ) => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams();
+    params.set("inst", inst);
+    params.set("mod", modId);
+    if (tool && tool !== "directory") params.set("tool", tool);
+    window.history.replaceState(null, "", `/workspace?${params.toString()}`);
+  };
+
   const handleSelectInstitution = (nextInst: InstitutionType) => {
     setInstitution(nextInst);
     LegalStorageService.saveInstitution(nextInst);
@@ -395,21 +408,25 @@ export function LexaNusaApp() {
       setChiefCounselReview(false);
     }
     const defMod = getDefaultModuleForInstitution(nextInst);
+    const defTool = getDefaultToolViewForModule(defMod);
     setActiveModuleId(defMod.id);
-    setModuleToolView(getDefaultToolViewForModule(defMod));
+    setModuleToolView(defTool);
     setActiveNav("module");
     setShowPortal(false);
     setMobileMenuOpen(false);
+    syncWorkspaceUrl(nextInst, defMod.id, defTool);
   };
 
   const handleSelectModule = (mod: InstitutionModuleDef) => {
+    const defTool = getDefaultToolViewForModule(mod);
     setActiveModuleId(mod.id);
     setActiveNav("module");
-    setModuleToolView(getDefaultToolViewForModule(mod));
+    setModuleToolView(defTool);
     if (mod.institution === "perusahaan") {
       setSubContextId(getSmartCorporateDivisionForModule(mod.id));
     }
     setMobileMenuOpen(false);
+    syncWorkspaceUrl(mod.institution, mod.id, defTool);
   };
 
   const appendAuditLog = useCallback(

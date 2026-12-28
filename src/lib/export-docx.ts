@@ -1,5 +1,6 @@
 "use client";
 
+import { parseInlineSegments, stripUnmatchedAsterisks } from "@/lib/inline-markdown";
 import { sanitizeLegalText } from "@/lib/document-normalizer";
 import {
   sanitizeDownloadFilename,
@@ -13,7 +14,7 @@ import type {
 } from "@/types/document-ast";
 
 function cleanDocxText(value: unknown): string {
-  return stripXmlControlChars(sanitizeLegalText(String(value ?? "")));
+  return stripXmlControlChars(stripUnmatchedAsterisks(sanitizeLegalText(String(value ?? ""))));
 }
 
 function safeWidthsPercent(
@@ -62,6 +63,7 @@ export async function buildLegalDocxBlob(
     Document,
     Footer,
     Header,
+    HeadingLevel,
     Packer,
     PageNumber,
     Paragraph,
@@ -76,14 +78,35 @@ export async function buildLegalDocxBlob(
     WidthType,
   } = docx;
 
-  const isModern = ast.stylePreset === "korporat_modern";
+  const isAcademicBook =
+    ast.documentLayout === "academic_book" ||
+    ast.category === "naskah_akademik";
+  const isModern = !isAcademicBook && ast.stylePreset === "korporat_modern";
   const isDinas = ast.stylePreset === "naskah_dinas";
   const fontFamily = isModern ? "Calibri" : "Times New Roman";
-  const baseSize = isModern ? 21 : 22; // 10.5pt or 11pt in half-points
-  const baseLine = isModern ? 285 : 310;
-  const accentColor = "111827";
-  const mutedColor = "71717A";
-  const borderColor = "D4D4D0";
+  const baseSize = isAcademicBook ? 24 : isModern ? 21 : 22; // 12pt for NA, 10.5pt/11pt others
+  const baseLine = isAcademicBook ? 360 : isModern ? 285 : 310; // 1.5 spacing for NA
+  const accentColor = "0B2545";
+  const mutedColor = "64748B";
+  const borderColor = "CBD5E1";
+
+  const buildInlineRuns = (
+    raw: string,
+    opts?: { size?: number; color?: string; forceBold?: boolean }
+  ): InstanceType<typeof TextRun>[] => {
+    const segs = parseInlineSegments(stripXmlControlChars(String(raw ?? "")));
+    return segs.map(
+      (s) =>
+        new TextRun({
+          text: s.text,
+          bold: Boolean(opts?.forceBold || s.bold),
+          italics: Boolean(s.italic),
+          font: fontFamily,
+          size: opts?.size ?? baseSize,
+          color: opts?.color,
+        })
+    );
+  };
 
   const thinBorder = {
     style: BorderStyle.SINGLE,
@@ -489,9 +512,17 @@ export async function buildLegalDocxBlob(
 
         case "heading_section": {
           const lvl = block.level ?? 2;
+          const headingLevel =
+            lvl === 1
+              ? HeadingLevel.HEADING_1
+              : lvl === 2
+                ? HeadingLevel.HEADING_2
+                : HeadingLevel.HEADING_3;
           children.push(
             new Paragraph({
-              alignment: AlignmentType.LEFT,
+              alignment: isAcademicBook && lvl === 1 ? AlignmentType.CENTER : AlignmentType.LEFT,
+              heading: isAcademicBook ? headingLevel : undefined,
+              pageBreakBefore: isAcademicBook && lvl === 1,
               keepNext: true,
               spacing: { before: lvl === 1 ? 240 : 180, after: 100 },
               border:
@@ -506,7 +537,7 @@ export async function buildLegalDocxBlob(
                   : undefined,
               children: [
                 new TextRun({
-                  text: sanitizeLegalText(block.text),
+                  text: cleanDocxText(block.text),
                   bold: true,
                   font: fontFamily,
                   size: lvl === 1 ? baseSize + 2 : baseSize,
@@ -529,20 +560,14 @@ export async function buildLegalDocxBlob(
           if (block.boldLead) {
             runs.push(
               new TextRun({
-                text: `${sanitizeLegalText(block.boldLead)} `,
+                text: `${cleanDocxText(block.boldLead)} `,
                 bold: true,
                 font: fontFamily,
                 size: baseSize,
               })
             );
           }
-          runs.push(
-            new TextRun({
-              text: sanitizeLegalText(block.text),
-              font: fontFamily,
-              size: baseSize,
-            })
-          );
+          runs.push(...buildInlineRuns(block.text));
           children.push(
             new Paragraph({
               alignment: align,
@@ -643,11 +668,7 @@ export async function buildLegalDocxBlob(
                     font: fontFamily,
                     size: baseSize,
                   }),
-                  new TextRun({
-                    text: sanitizeLegalText(item.text),
-                    font: fontFamily,
-                    size: baseSize,
-                  }),
+                  ...buildInlineRuns(item.text),
                 ],
               })
             );
@@ -663,11 +684,7 @@ export async function buildLegalDocxBlob(
                       font: fontFamily,
                       size: baseSize,
                     }),
-                    new TextRun({
-                      text: sanitizeLegalText(sub),
-                      font: fontFamily,
-                      size: baseSize,
-                    }),
+                    ...buildInlineRuns(sub),
                   ],
                 })
               );
@@ -916,7 +933,168 @@ export async function buildLegalDocxBlob(
     }
   };
 
-  appendBlocks(ast.blocks);
+  if (isAcademicBook) {
+    // Replace top header/title children with clean BPHN Book Cover + Kata Pengantar + Daftar Isi
+    children.length = 0;
+    const cleanMainTitle = cleanDocxText(ast.title).toUpperCase();
+    const coverSub = cleanMainTitle.replace(/^NASKAH\s+AKADEMIK\s*/i, "").trim();
+    const orgName =
+      cleanDocxText(ast.institutionHeader?.orgName) ||
+      "[NAMA INSTANSI / LEMBAGA PENYUSUN]";
+    const coverYear = ast.coverYear || String(new Date().getFullYear());
+
+    children.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 1600, after: 320 },
+        children: [
+          new TextRun({
+            text: "NASKAH AKADEMIK",
+            bold: true,
+            font: fontFamily,
+            size: 40,
+            color: accentColor,
+          }),
+        ],
+      }),
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 2800 },
+        children: [
+          new TextRun({
+            text: coverSub || "RANCANGAN PERATURAN PERUNDANG-UNDANGAN",
+            bold: true,
+            font: fontFamily,
+            size: 30,
+          }),
+        ],
+      }),
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 80 },
+        children: [
+          new TextRun({
+            text: orgName.toUpperCase(),
+            bold: true,
+            font: fontFamily,
+            size: 26,
+            color: accentColor,
+          }),
+        ],
+      }),
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        children: [
+          new TextRun({
+            text: coverYear,
+            bold: true,
+            font: fontFamily,
+            size: 24,
+            color: accentColor,
+          }),
+        ],
+      }),
+      // KATA PENGANTAR
+      new Paragraph({
+        pageBreakBefore: true,
+        alignment: AlignmentType.CENTER,
+        heading: HeadingLevel.HEADING_1,
+        spacing: { after: 240 },
+        children: [
+          new TextRun({
+            text: "KATA PENGANTAR",
+            bold: true,
+            font: fontFamily,
+            size: 28,
+            color: accentColor,
+          }),
+        ],
+      })
+    );
+
+    if (ast.prefaceBlocks && ast.prefaceBlocks.length > 0) {
+      appendBlocks(ast.prefaceBlocks);
+    }
+
+    // DAFTAR ISI outline
+    children.push(
+      new Paragraph({
+        pageBreakBefore: true,
+        alignment: AlignmentType.CENTER,
+        heading: HeadingLevel.HEADING_1,
+        spacing: { after: 200 },
+        children: [
+          new TextRun({
+            text: "DAFTAR ISI",
+            bold: true,
+            font: fontFamily,
+            size: 28,
+            color: accentColor,
+          }),
+        ],
+      })
+    );
+
+    const outlineHeadings = ast.blocks
+      .filter((b): b is Extract<DocumentBlock, { type: "heading_section" }> => b.type === "heading_section");
+    outlineHeadings.forEach((h) => {
+      const indent = (h.level ?? 2) === 1 ? 0 : (h.level ?? 2) === 2 ? 360 : 720;
+      children.push(
+        new Paragraph({
+          indent: indent ? { left: indent } : undefined,
+          spacing: { after: 60 },
+          children: [
+            new TextRun({
+              text: cleanDocxText(h.text),
+              bold: (h.level ?? 2) === 1,
+              font: fontFamily,
+              size: 21,
+            }),
+          ],
+        })
+      );
+    });
+    if (ast.bibliographyBlocks && ast.bibliographyBlocks.length > 0) {
+      children.push(
+        new Paragraph({
+          spacing: { after: 60 },
+          children: [
+            new TextRun({
+              text: "DAFTAR PUSTAKA",
+              bold: true,
+              font: fontFamily,
+              size: 21,
+            }),
+          ],
+        })
+      );
+    }
+
+    appendBlocks(ast.blocks);
+
+    if (ast.bibliographyBlocks && ast.bibliographyBlocks.length > 0) {
+      children.push(
+        new Paragraph({
+          pageBreakBefore: true,
+          alignment: AlignmentType.CENTER,
+          heading: HeadingLevel.HEADING_1,
+          spacing: { after: 240 },
+          children: [
+            new TextRun({
+              text: "DAFTAR PUSTAKA",
+              bold: true,
+              font: fontFamily,
+              size: 28,
+              color: accentColor,
+            }),
+          ],
+        })
+      );
+      appendBlocks(ast.bibliographyBlocks);
+    }
+  } else {
+    appendBlocks(ast.blocks);
+  }
 
   // 5. Closing Text
   if (ast.closingText) {
@@ -1344,9 +1522,12 @@ export async function exportLegalDocx(
   customFilename?: string
 ): Promise<void> {
   const blob = await buildLegalDocxBlob(ast);
-  const filename = sanitizeDownloadFilename(
-    customFilename || ast.title || "Dokumen_Hukum_LexaNusa",
-    "docx"
-  );
+  const rawName =
+    customFilename && !/deteksi otomatis/i.test(customFilename)
+      ? customFilename
+      : ast.title && !/deteksi otomatis/i.test(ast.title)
+        ? ast.title
+        : "Dokumen_Hukum_LexaNusa";
+  const filename = sanitizeDownloadFilename(rawName, "docx");
   triggerBlobDownload(blob, filename);
 }

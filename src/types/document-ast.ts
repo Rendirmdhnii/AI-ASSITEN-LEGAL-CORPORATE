@@ -3,12 +3,18 @@ export type DocumentStylePreset =
   | "korporat_modern"
   | "naskah_dinas";
 
+export type DocumentLayoutMode =
+  | "standard_legal"
+  | "academic_book"
+  | "government_decree";
+
 export type DocumentCategoryAST =
   | "contract"
   | "memo"
   | "litigation"
   | "audit"
   | "government"
+  | "naskah_akademik"
   | "letter"
   | "lbh";
 
@@ -85,7 +91,11 @@ export interface LegalBasisItem {
 
 export interface LegalDocumentAST {
   stylePreset: DocumentStylePreset;
+  documentLayout?: DocumentLayoutMode;
   category: DocumentCategoryAST;
+  includeCover?: boolean;
+  includeToc?: boolean;
+  coverYear?: string;
   institutionHeader?: {
     orgName: string;
     subLine?: string;
@@ -101,7 +111,10 @@ export interface LegalDocumentAST {
     mengingat?: string[];
   };
   legalBasis?: LegalBasisItem[];
+  prefaceBlocks?: DocumentBlock[];
+  prefaceSignature?: SignatureParty;
   blocks: DocumentBlock[];
+  bibliographyBlocks?: DocumentBlock[];
   closingText?: string;
   signaturePlaceDate?: string;
   signatures: SignatureParty[];
@@ -143,6 +156,8 @@ export function defaultStylePresetForCategory(
   category: DocumentCategoryAST
 ): DocumentStylePreset {
   if (category === "memo" || category === "audit") return "korporat_modern";
-  if (category === "government") return "naskah_dinas";
+  if (category === "government" || category === "naskah_akademik") {
+    return "naskah_dinas";
+  }
   return "klasik_hukum";
 }

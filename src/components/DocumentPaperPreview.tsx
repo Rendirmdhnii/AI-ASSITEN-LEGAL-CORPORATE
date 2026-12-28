@@ -19,6 +19,7 @@ import {
   plainTextToDocumentAST,
   sanitizeLegalText,
 } from "@/lib/document-normalizer";
+import { parseInlineSegments } from "@/lib/inline-markdown";
 import { exportLegalDocx } from "@/lib/export-docx";
 import { exportLegalPdf } from "@/lib/export-pdf";
 import { isEmbeddedInAppBrowser } from "@/lib/safe-download";
@@ -34,6 +35,34 @@ interface DocumentPaperPreviewProps {
   onChangeAst: (next: LegalDocumentAST) => void;
   onExportLogged?: (format: "DOCX" | "PDF", title: string) => void;
   allowManualEdit?: boolean;
+}
+
+function renderInlineRich(raw: string): React.ReactNode {
+  const segments = parseInlineSegments(raw);
+  return segments.map((seg, idx) => {
+    if (seg.bold && seg.italic) {
+      return (
+        <strong key={idx} className="font-semibold italic text-[#111827]">
+          {seg.text}
+        </strong>
+      );
+    }
+    if (seg.bold) {
+      return (
+        <strong key={idx} className="font-semibold text-[#111827]">
+          {seg.text}
+        </strong>
+      );
+    }
+    if (seg.italic) {
+      return (
+        <em key={idx} className="italic">
+          {seg.text}
+        </em>
+      );
+    }
+    return <React.Fragment key={idx}>{seg.text}</React.Fragment>;
+  });
 }
 
 function getMarker(
@@ -239,7 +268,7 @@ export function DocumentPaperPreview({
                   {sanitizeLegalText(block.boldLead)}{" "}
                 </strong>
               )}
-              {sanitizeLegalText(block.text)}
+              {renderInlineRich(block.text)}
             </p>
           );
 
@@ -302,7 +331,7 @@ export function DocumentPaperPreview({
                     >
                       {getMarker(block.style, iIdx, item.label)}
                     </span>
-                    <p className="text-justify">{sanitizeLegalText(item.text)}</p>
+                    <p className="text-justify">{renderInlineRich(item.text)}</p>
                   </div>
                   {item.subItems && item.subItems.length > 0 && (
                     <div className="ml-8 space-y-1">
@@ -313,7 +342,7 @@ export function DocumentPaperPreview({
                         >
                           <span>{String.fromCharCode(97 + (sIdx % 26))}.</span>
                           <p className="text-justify">
-                            {sanitizeLegalText(sub)}
+                            {renderInlineRich(sub)}
                           </p>
                         </div>
                       ))}
@@ -841,8 +870,28 @@ export function DocumentPaperPreview({
                 </div>
               )}
 
+            {/* Optional Kata Pengantar (Academic Book / Naskah Akademik) */}
+            {ast.prefaceBlocks && ast.prefaceBlocks.length > 0 && (
+              <section className="mb-8 border-b border-[#E5E5E3] pb-6">
+                <h2 className="mb-4 text-center text-sm font-bold tracking-wide text-[#0B2545] uppercase">
+                  KATA PENGANTAR
+                </h2>
+                {renderBlocks(ast.prefaceBlocks)}
+              </section>
+            )}
+
             {/* Main Structured Body Blocks */}
             <div>{renderBlocks(ast.blocks)}</div>
+
+            {/* Optional Daftar Pustaka (Academic Book / Naskah Akademik) */}
+            {ast.bibliographyBlocks && ast.bibliographyBlocks.length > 0 && (
+              <section className="print-page-break mt-8 border-t border-[#E5E5E3] pt-6">
+                <h2 className="mb-4 text-center text-sm font-bold tracking-wide text-[#0B2545] uppercase">
+                  DAFTAR PUSTAKA
+                </h2>
+                {renderBlocks(ast.bibliographyBlocks)}
+              </section>
+            )}
 
             {/* Closing Text */}
             {ast.closingText && (

@@ -21,6 +21,11 @@ import { LiveMarkdownPaper } from "@/components/LiveMarkdownPaper";
 import { VoiceNoteTrigger } from "@/components/VoiceNoteTrigger";
 import { anonymizeIndonesianPii } from "@/lib/anonymizer";
 import {
+  isNaskahAkademikPrompt,
+  resolveSafeFallbackTitle,
+  type NaskahAkademikPart,
+} from "@/lib/document-blueprints";
+import {
   DOCUMENT_CATALOG,
   getCategoriesForInstitution,
   getInstitutionProfile,
@@ -29,6 +34,7 @@ import {
   documentASTToPlainText,
   plainTextToDocumentAST,
 } from "@/lib/document-normalizer";
+import { parseLegalMarkdownToAST } from "@/lib/markdown-to-ast";
 import { streamDraftEndpoint } from "@/lib/stream-client";
 import type { LegalDocumentAST } from "@/types/document-ast";
 import type {
@@ -70,6 +76,14 @@ interface FieldDef {
   required?: boolean;
   options?: string[];
 }
+
+const NA_CHAPTER_STAGES: { part: NaskahAkademikPart; label: string }[] = [
+  { part: "na_part_1", label: "Tahap 1/5: Kata Pengantar & BAB I Pendahuluan" },
+  { part: "na_part_2", label: "Tahap 2/5: BAB II Kajian Teoretis & Praktik Empiris" },
+  { part: "na_part_3", label: "Tahap 3/5: BAB III Evaluasi Peraturan Terkait" },
+  { part: "na_part_4", label: "Tahap 4/5: BAB IV Landasan & BAB V Materi Muatan" },
+  { part: "na_part_5", label: "Tahap 5/5: BAB VI Penutup & Daftar Pustaka" },
+];
 
 const QUICK_REVISION_CHIPS = [
   "Perluas pasal & dasar hukum",
@@ -386,6 +400,7 @@ export function DraftingStudio({
   );
   const [rawMarkdown, setRawMarkdown] = useState("");
   const [preferredTier, setPreferredTier] = useState<"pro" | "standard">("pro");
+  const [naMultiChapter, setNaMultiChapter] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [errorRetryable, setErrorRetryable] = useState(false);
@@ -626,16 +641,113 @@ export function DraftingStudio({
     setIsGenerating(true);
     scrollToPreviewOnMobile();
 
+    const effectiveHint = overrideDocTypeHint || documentTypeHint;
+    const isNaRequest = isNaskahAkademikPrompt(`${effectiveHint} ${promptToUse}`);
+    const resolvedNaTitle = resolveSafeFallbackTitle(effectiveHint, promptToUse);
+
     const controller = new AbortController();
     abortRef.current = controller;
 
     try {
+      // Multi-Chapter 5-Stage BPHN Naskah Akademik Streaming (Zero Vercel Timeout!)
+      if (isNaRequest && naMultiChapter) {
+        let combinedMarkdown = "";
+        let lastSummary = "";
+
+        for (const stage of NA_CHAPTER_STAGES) {
+          setStreamStatusText(`Menyusun Naskah Akademik (${stage.label})...`);
+          let stageMarkdown = "";
+          const prefix = combinedMarkdown ? `${combinedMarkdown}\n\n` : "";
+
+          const stageRes = await streamDraftEndpoint({
+            body: {
+              mode: "custom",
+              preferredTier,
+              sectionPart: stage.part,
+              resolvedTitle: resolvedNaTitle,
+              previousSummary: lastSummary || undefined,
+              customPrompt: promptToUse,
+              documentTypeHint: effectiveHint,
+              negotiationPosture: customPosture,
+              institution,
+              subContext: subContextLabel,
+              playbookRules,
+              customCorpus,
+            },
+            signal: controller.signal,
+            onStatus: (txt) =>
+              setStreamStatusText(`${stage.label} — ${txt}`),
+            onDelta: (delta) => {
+              stageMarkdown += delta;
+              setStreamingMarkdown(prefix + stageMarkdown);
+            },
+          });
+
+          if (stageRes.aborted) {
+            // Preserve whatever chapters finished cleanly before stop!
+            if (combinedMarkdown.trim()) {
+              const partialAst = parseLegalMarkdownToAST(combinedMarkdown, {
+                fallbackTitle: resolvedNaTitle,
+                category: "naskah_akademik",
+              });
+              setActiveDocTitle(partialAst.title);
+              setDraftAst(partialAst);
+              setDraftText(documentASTToPlainText(partialAst));
+              setRawMarkdown(combinedMarkdown);
+            }
+            return;
+          }
+
+          if (!stageRes.ok || !stageRes.data) {
+            if (combinedMarkdown.trim()) {
+              const partialAst = parseLegalMarkdownToAST(combinedMarkdown, {
+                fallbackTitle: resolvedNaTitle,
+                category: "naskah_akademik",
+              });
+              setActiveDocTitle(partialAst.title);
+              setDraftAst(partialAst);
+              setDraftText(documentASTToPlainText(partialAst));
+              setRawMarkdown(combinedMarkdown);
+            }
+            setErrorMessage(
+              stageRes.error ||
+                `Penyusunan terhenti pada ${stage.label}. Silakan coba kembali.`
+            );
+            setErrorRetryable(stageRes.retryable);
+            setLastFailedAction("custom");
+            return;
+          }
+
+          const partRaw = (
+            stageRes.data.rawMarkdown ||
+            stageMarkdown ||
+            stageRes.data.draftText ||
+            ""
+          ).trim();
+          combinedMarkdown = prefix + partRaw;
+          lastSummary += `\n- ${stage.label}: selesai (${partRaw.slice(0, 260).replace(/\s+/g, " ")})`;
+        }
+
+        const fullAst = parseLegalMarkdownToAST(combinedMarkdown, {
+          fallbackTitle: resolvedNaTitle,
+          category: "naskah_akademik",
+        });
+        const fullPlain = documentASTToPlainText(fullAst);
+        setActiveDocTitle(fullAst.title);
+        setDraftAst(fullAst);
+        setDraftText(fullPlain);
+        setRawMarkdown(combinedMarkdown);
+        onDraftGenerated(fullAst.title, "Naskah Akademik (Standar BPHN)");
+        return;
+      }
+
+      // Standard Single-Pass Live SSE Streaming
       const result = await streamDraftEndpoint({
         body: {
           mode: "custom",
           preferredTier,
           customPrompt: promptToUse,
-          documentTypeHint: overrideDocTypeHint || documentTypeHint,
+          documentTypeHint: effectiveHint,
           negotiationPosture: customPosture,
           institution,
           subContext: subContextLabel,
@@ -660,9 +772,11 @@ export function DraftingStudio({
 
       const data = result.data;
       const title =
-        typeof data.documentTitle === "string" && data.documentTitle.trim()
+        typeof data.documentTitle === "string" &&
+        data.documentTitle.trim() &&
+        !/deteksi otomatis/i.test(data.documentTitle)
           ? data.documentTitle.trim()
-          : "Draf Dokumen Hukum";
+          : resolvedNaTitle;
       const nextDraft = typeof data.draftText === "string" ? data.draftText : "";
       if (!nextDraft.trim()) {
         setErrorMessage(
@@ -930,6 +1044,37 @@ export function DraftingStudio({
           Mode Cepat
         </button>
       </div>
+
+      {isNaskahAkademikPrompt(`${documentTypeHint} ${customPrompt}`) && (
+        <div
+          className="inline-flex rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] p-1"
+          role="group"
+          aria-label="Mode kedalaman Naskah Akademik"
+        >
+          <button
+            type="button"
+            onClick={() => setNaMultiChapter(true)}
+            className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+              naMultiChapter
+                ? "bg-[#0B2545] text-white"
+                : "text-[#1D4ED8] hover:bg-white/60"
+            }`}
+          >
+            Lengkap Multi-Bab (Standar BPHN)
+          </button>
+          <button
+            type="button"
+            onClick={() => setNaMultiChapter(false)}
+            className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
+              !naMultiChapter
+                ? "bg-[#0B2545] text-white"
+                : "text-[#1D4ED8] hover:bg-white/60"
+            }`}
+          >
+            Ringkas Cepat (1 Tahap)
+          </button>
+        </div>
+      )}
     </div>
   );
 

@@ -7,7 +7,13 @@ import {
   type AiPreferredTier,
 } from "@/lib/ai-router";
 import { runCitationVerificationGate } from "@/lib/citation-gate";
-import { detectBlueprintFamily } from "@/lib/document-blueprints";
+import {
+  detectBlueprintFamily,
+  getNaskahAkademikPartPrompt,
+  isNaskahAkademikPrompt,
+  resolveSafeFallbackTitle,
+  type NaskahAkademikPart,
+} from "@/lib/document-blueprints";
 import { documentASTToPlainText } from "@/lib/document-normalizer";
 import {
   buildMarkdownDraftSystemPrompt,
@@ -39,6 +45,9 @@ function inferCategory(
   formSchemaType?: string
 ): DocumentCategoryAST {
   const h = (hint ?? "").toLowerCase();
+  if (isNaskahAkademikPrompt(h)) {
+    return "naskah_akademik";
+  }
   if (formSchemaType === "government_reg" || institution === "pemerintahan") {
     if (h.includes("gugatan") || h.includes("ptun") || h.includes("kuasa")) {
       return "litigation";
@@ -130,6 +139,9 @@ export async function POST(request: Request) {
       mode?: "custom" | "structured" | "revise";
       stream?: boolean;
       preferredTier?: AiPreferredTier;
+      sectionPart?: NaskahAkademikPart;
+      previousSummary?: string;
+      resolvedTitle?: string;
       customPrompt?: string;
       documentTypeHint?: string;
       negotiationPosture?: string;
@@ -189,10 +201,13 @@ export async function POST(request: Request) {
         8
       );
       fallbackCategory = inferCategory(institution, hint);
-      fallbackTitle = body.documentTypeHint || "DOKUMEN HUKUM";
+      fallbackTitle =
+        body.resolvedTitle?.trim() ||
+        resolveSafeFallbackTitle(body.documentTypeHint, promptText);
       const family = detectBlueprintFamily(institution, fallbackCategory, hint);
-      maxTokens =
-        family === "formal_letter" || family === "memo_internal"
+      maxTokens = body.sectionPart
+        ? 5_000
+        : family === "formal_letter" || family === "memo_internal"
           ? 3_600
           : 6_000;
       taskType =
@@ -202,22 +217,35 @@ export async function POST(request: Request) {
             ? "legal_opinion"
             : "final_contract";
 
-      const golden = selectGoldenSample(hint);
-      systemInstruction =
-        buildMarkdownDraftSystemPrompt(
-          playbookRules,
-          retrievedStatutes,
-          institution,
-          fallbackCategory,
-          hint
-        ) + (golden ? `\n\n${golden.guidanceExcerpt}` : "");
+      if (body.sectionPart) {
+        const compactStatutes = retrievedStatutes
+          .slice(0, 8)
+          .map((s) => `- ${s.regulasi} (${s.pasal}): ${s.judul}`)
+          .join("\n");
+        systemInstruction = `${getNaskahAkademikPartPrompt(
+          body.sectionPart,
+          fallbackTitle,
+          body.previousSummary
+        )}${compactStatutes ? `\n\nPUSTAKA HUKUM TERVERIFIKASI:\n${compactStatutes}` : ""}`;
+        userPrompt = `Topik / Permintaan Pengguna:\n${promptText}${subContextNote}\n\nTulis bagian ${body.sectionPart} secara mendalam, ilmiah, dan lengkap sesuai standar BPHN.`;
+      } else {
+        const golden = selectGoldenSample(hint);
+        systemInstruction =
+          buildMarkdownDraftSystemPrompt(
+            playbookRules,
+            retrievedStatutes,
+            institution,
+            fallbackCategory,
+            hint
+          ) + (golden ? `\n\n${golden.guidanceExcerpt}` : "");
 
-      userPrompt =
-        buildCustomDraftUserPrompt(
-          promptText,
-          body.documentTypeHint || "Deteksi Otomatis dari Perintah",
-          body.negotiationPosture || "Seimbang"
-        ) + subContextNote;
+        userPrompt =
+          buildCustomDraftUserPrompt(
+            promptText,
+            fallbackTitle,
+            body.negotiationPosture || "Seimbang"
+          ) + subContextNote;
+      }
     } else if (body.mode === "revise") {
       const currentDraft =
         body.currentDraft?.trim() ||
