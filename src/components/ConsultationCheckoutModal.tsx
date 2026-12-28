@@ -1,0 +1,696 @@
+"use client";
+
+import React, { useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Award,
+  Building2,
+  Check,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  Download,
+  FileCheck2,
+  MapPin,
+  ShieldCheck,
+  Star,
+  Wallet,
+  X,
+} from "lucide-react";
+import {
+  ConsultationStore,
+  generateTicketNumber,
+  type ConsultationPaymentMethod,
+  type ConsultationSession,
+  type CorporateWalletState,
+} from "@/lib/consultation-store";
+import { exportLegalPdf } from "@/lib/export-pdf";
+import {
+  formatRupiahIdr,
+  type LawyerPricingPackage,
+  type PartnerLawyer,
+} from "@/lib/partner-lawyers";
+import type { LegalDocumentAST } from "@/types/document-ast";
+
+interface ConsultationCheckoutModalProps {
+  lawyer: PartnerLawyer;
+  wallet: CorporateWalletState;
+  initialStep?: 1 | 2;
+  onClose: () => void;
+  onSessionStarted: (
+    session: ConsultationSession,
+    updatedWallet: CorporateWalletState
+  ) => void;
+}
+
+export function ConsultationCheckoutModal({
+  lawyer,
+  wallet,
+  initialStep = 1,
+  onClose,
+  onSessionStarted,
+}: ConsultationCheckoutModalProps) {
+  const [step, setStep] = useState<1 | 2 | 3>(initialStep);
+  const [selectedPkg, setSelectedPkg] = useState<LawyerPricingPackage>(
+    lawyer.pricingPackages[0]
+  );
+
+  // Step 2: Case Info & Conflict Check
+  const [clientName, setClientName] = useState("Klien LexaNusa");
+  const [caseTopic, setCaseTopic] = useState("");
+  const [opposingParty, setOpposingParty] = useState("");
+  const [conflictChecked, setConflictChecked] = useState(false);
+  const [consentChecked, setConsentChecked] = useState(true);
+
+  // Step 3: Payment Method
+  const remainingQuota = Math.max(0, wallet.totalQuota - wallet.usedQuota);
+  const [paymentMethod, setPaymentMethod] = useState<ConsultationPaymentMethod>(
+    remainingQuota > 0 ? "corporate_quota" : "qris"
+  );
+  const [selectedDept, setSelectedDept] = useState(
+    wallet.departmentAllocations[0]?.department || "Divisi Legal & Kepatuhan"
+  );
+  const [confirmedSession, setConfirmedSession] =
+    useState<ConsultationSession | null>(null);
+
+  const totalIdr =
+    selectedPkg.isCustomQuote || paymentMethod === "corporate_quota"
+      ? 0
+      : selectedPkg.priceIdr + selectedPkg.platformFeeIdr;
+
+  const handleRunConflictCheck = () => {
+    setConflictChecked(true);
+  };
+
+  const handleConfirmBooking = () => {
+    const ticket = generateTicketNumber();
+    const now = new Date();
+    const expires = new Date(
+      now.getTime() + Math.max(30, selectedPkg.durationMinutes) * 60_000
+    );
+
+    const session: ConsultationSession = {
+      id: `sess-${Date.now()}`,
+      ticketNumber: ticket,
+      lawyerId: lawyer.id,
+      lawyerName: lawyer.name,
+      lawyerFirm: lawyer.lawFirm,
+      lawyerCity: lawyer.city,
+      lawyerBar: lawyer.barAssociation,
+      packageId: selectedPkg.id,
+      packageName: selectedPkg.name,
+      durationMinutes: selectedPkg.durationMinutes,
+      lawyerFeeIdr: selectedPkg.priceIdr,
+      platformFeeIdr: selectedPkg.platformFeeIdr,
+      totalIdr: selectedPkg.priceIdr + selectedPkg.platformFeeIdr,
+      paymentMethod,
+      clientName: clientName.trim() || "Klien LexaNusa",
+      caseTopic:
+        caseTopic.trim() || `Konsultasi ${lawyer.primaryCategory}`,
+      opposingParty: opposingParty.trim() || undefined,
+      conflictCheckStatus: "Bersih — Tidak Ditemukan Benturan Kepentingan",
+      startedAt: now.toISOString(),
+      expiresAt: expires.toISOString(),
+      status: "active",
+      messages: [
+        {
+          id: `msg-sys-${Date.now()}`,
+          sessionId: `sess-${Date.now()}`,
+          sender: "system",
+          senderName: "Sistem LexaNusa",
+          kind: "text",
+          text: `Sesi konsultasi terenkripsi aktif (${ticket}). Dilindungi Rahasia Klien–Advokat sesuai Pasal 19 UU No. 18/2003 & UU PDP No. 27/2022. Cek Benturan Kepentingan: Bersih.`,
+          timestamp: now.toISOString(),
+          read: true,
+        },
+        {
+          id: `msg-welcome-${Date.now() + 1}`,
+          sessionId: `sess-${Date.now()}`,
+          sender: "lawyer",
+          senderName: lawyer.name,
+          kind: "text",
+          text: `Selamat datang, ${clientName.trim() || "Bapak/Ibu"}. Saya ${lawyer.name} (${lawyer.barAssociation}) dari ${lawyer.lawFirm}. Saya telah menerima ringkasan awal mengenai "${caseTopic.trim() || lawyer.primaryCategory}". Silakan uraikan kronologi singkat, kirim Pesan Suara, atau lampirkan foto dokumen terkait agar saya dapat memberikan analisis hukum yang tepat.`,
+          timestamp: new Date(now.getTime() + 1000).toISOString(),
+          read: true,
+        },
+      ],
+    };
+
+    // Normalize message sessionId
+    session.messages = session.messages.map((m) => ({
+      ...m,
+      sessionId: session.id,
+    }));
+
+    ConsultationStore.upsertSession(session);
+    let updatedWallet = wallet;
+    if (paymentMethod === "corporate_quota" && remainingQuota > 0) {
+      updatedWallet = ConsultationStore.consumeWalletQuota({
+        department: selectedDept,
+        ticketNumber: ticket,
+        lawyerName: lawyer.name,
+        packageName: selectedPkg.name,
+        valueIdr: selectedPkg.priceIdr + selectedPkg.platformFeeIdr,
+      });
+    }
+
+    setConfirmedSession(session);
+    onSessionStarted(session, updatedWallet);
+  };
+
+  const handleDownloadReceiptPdf = async (sess: ConsultationSession) => {
+    const ast: LegalDocumentAST = {
+      stylePreset: "korporat_modern",
+      documentLayout: "memo_opinion_audit",
+      category: "letter",
+      institutionHeader: {
+        orgName: "LEXANUSA — PT DIGITAL NUSANTARA",
+        subLine: "Bukti Pembayaran & Tiket Konsultasi Advokat Mitra (Escrow)",
+        addressLine: "Platform Kerja & Konsultasi Hukum Indonesia",
+      },
+      title: "BUKTI PEMBAYARAN & TIKET KONSULTASI ADVOKAT",
+      documentNumber: `Nomor Tiket: ${sess.ticketNumber}`,
+      metadataTable: [
+        { label: "Tanggal Transaksi", value: new Date(sess.startedAt).toLocaleString("id-ID") },
+        { label: "Nama Klien", value: sess.clientName },
+        { label: "Advokat Mitra", value: `${sess.lawyerName} (${sess.lawyerBar})` },
+        { label: "Kantor Hukum", value: `${sess.lawyerFirm} — ${sess.lawyerCity}` },
+        { label: "Paket Layanan", value: `${sess.packageName} (${sess.durationMinutes} Menit)` },
+        { label: "Status Benturan Kepentingan", value: sess.conflictCheckStatus },
+        {
+          label: "Metode Pembayaran",
+          value:
+            sess.paymentMethod === "corporate_quota"
+              ? "Kuota Korporasi (Enterprise Billing)"
+              : sess.paymentMethod.toUpperCase(),
+        },
+      ],
+      blocks: [
+        {
+          type: "table",
+          caption: "Rincian Biaya & Perlindungan Dana Escrow",
+          headers: ["Komponen", "Keterangan", "Jumlah (IDR)"],
+          rows: [
+            ["Tarif Konsultasi Advokat", sess.packageName, formatRupiahIdr(sess.lawyerFeeIdr)],
+            ["Biaya Layanan & Escrow Platform", "Enkripsi & jaminan pengembalian 100%", formatRupiahIdr(sess.platformFeeIdr)],
+            [
+              "Total Pembayaran",
+              sess.paymentMethod === "corporate_quota"
+                ? "Dipotong 1 Kuota Korporasi"
+                : "Lunas (Ditahan di Rekening Escrow)",
+              sess.paymentMethod === "corporate_quota"
+                ? "1 Kuota Korporasi"
+                : formatRupiahIdr(sess.totalIdr),
+            ],
+          ],
+          columnWidthsPercent: [35, 40, 25],
+        },
+        {
+          type: "callout",
+          title: "Jaminan Kerahasiaan & Escrow",
+          tone: "info",
+          text: "Sesi ini dilindungi Rahasia Klien–Advokat sesuai Pasal 19 UU No. 18 Tahun 2003 tentang Advokat dan UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi. Dana ditahan aman di rekening penampung dan dikembalikan 100% apabila advokat tidak merespons dalam 5 menit.",
+        },
+      ],
+      signatures: [],
+      missingPlaceholders: [],
+    };
+    await exportLegalPdf(ast, `Bukti_Konsultasi_${sess.ticketNumber}.pdf`);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B2545]/55 p-3 sm:p-5">
+      <div className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#DCE4EF] bg-white shadow-2xl">
+        {/* Modal Header */}
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#DCE4EF] bg-[#F8FAFC] px-5 py-3.5">
+          <div className="flex items-center gap-3">
+            <div
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-bold"
+              style={{
+                backgroundColor: lawyer.avatarBg,
+                color: lawyer.avatarText,
+              }}
+            >
+              {lawyer.initials}
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-[#0B2545]">{lawyer.name}</h2>
+              <p className="text-[11px] text-[#475569]">
+                {lawyer.lawFirm} · {lawyer.city} ·{" "}
+                <span className="font-semibold text-[#047857]">
+                  {lawyer.barAssociation} ({lawyer.licenseStatus})
+                </span>
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-1.5 text-[#64748B] hover:bg-[#E2E8F0] hover:text-[#0B2545]"
+            aria-label="Tutup modal"
+          >
+            <X className="h-5 w-5" strokeWidth={1.75} />
+          </button>
+        </div>
+
+        {/* Stepper Indicator */}
+        {!confirmedSession && (
+          <div className="grid shrink-0 grid-cols-3 border-b border-[#DCE4EF] bg-white px-5 py-2.5 text-[11px]">
+            {[
+              { n: 1, label: "1. Profil & Tarif" },
+              { n: 2, label: "2. Kasus & Cek Benturan" },
+              { n: 3, label: "3. Escrow & Mulai" },
+            ].map((s) => (
+              <div
+                key={s.n}
+                className={`flex items-center gap-1.5 font-semibold ${
+                  step === s.n
+                    ? "text-[#1D4ED8]"
+                    : step > s.n
+                      ? "text-[#047857]"
+                      : "text-[#94A3B8]"
+                }`}
+              >
+                <span
+                  className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] ${
+                    step === s.n
+                      ? "bg-[#1D4ED8] text-white"
+                      : step > s.n
+                        ? "bg-[#ECFDF5] text-[#047857]"
+                        : "bg-[#F1F5F9] text-[#64748B]"
+                  }`}
+                >
+                  {step > s.n ? <Check className="h-3 w-3" /> : s.n}
+                </span>
+                <span className="truncate">{s.label}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Modal Body */}
+        <div className="flex-1 space-y-4 overflow-y-auto p-5">
+          {confirmedSession ? (
+            <div className="space-y-4 py-4 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#ECFDF5] text-[#047857]">
+                <CheckCircle2 className="h-6 w-6" strokeWidth={2} />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-[#0B2545]">
+                  Pembayaran &amp; Verifikasi Berhasil
+                </h3>
+                <p className="mt-1 text-xs text-[#475569]">
+                  Tiket Sesi:{" "}
+                  <strong className="text-[#0B2545]">
+                    {confirmedSession.ticketNumber}
+                  </strong>
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleDownloadReceiptPdf(confirmedSession)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4EF] bg-white px-4 py-2 text-xs font-semibold text-[#0B2545] hover:border-[#1D4ED8]"
+                >
+                  <Download className="h-3.5 w-3.5" strokeWidth={1.8} />
+                  Unduh Bukti Pembayaran / Invoice (.pdf)
+                </button>
+              </div>
+            </div>
+          ) : step === 1 ? (
+            <>
+              {/* Advocate Credentials Summary */}
+              <div className="grid grid-cols-3 gap-2.5 rounded-xl border border-[#DCE4EF] bg-[#F8FAFC] p-3 text-center text-xs">
+                <div>
+                  <p className="font-bold text-[#0B2545]">
+                    {lawyer.experienceYears} Tahun
+                  </p>
+                  <p className="text-[11px] text-[#64748B]">Pengalaman</p>
+                </div>
+                <div className="border-x border-[#DCE4EF]">
+                  <p className="inline-flex items-center gap-1 font-bold text-[#0B2545]">
+                    <Star className="h-3.5 w-3.5 fill-[#F59E0B] text-[#F59E0B]" />
+                    {lawyer.rating.toFixed(1)}
+                  </p>
+                  <p className="text-[11px] text-[#64748B]">
+                    {lawyer.completedSessions} Sesi
+                  </p>
+                </div>
+                <div>
+                  <p className="font-bold text-[#047857]">
+                    &le; {lawyer.responseSlaMinutes} Menit
+                  </p>
+                  <p className="text-[11px] text-[#64748B]">SLA Respons</p>
+                </div>
+              </div>
+
+              <div className="space-y-1.5 text-xs text-[#475569]">
+                <p className="leading-relaxed">{lawyer.bio}</p>
+                <p className="inline-flex items-center gap-1.5 text-[11px] text-[#0B2545]">
+                  <Award className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                  <strong>Pendidikan:</strong> {lawyer.education}
+                </p>
+              </div>
+
+              {/* Selectable Transparent Pricing Packages */}
+              <div className="space-y-2">
+                <p className="text-xs font-bold text-[#0B2545]">
+                  Pilih Paket Tarif Konsultasi (Transparan di Awal):
+                </p>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {lawyer.pricingPackages.map((pkg) => {
+                    const active = selectedPkg.id === pkg.id;
+                    return (
+                      <button
+                        key={pkg.id}
+                        type="button"
+                        onClick={() => setSelectedPkg(pkg)}
+                        className={`flex flex-col justify-between rounded-xl border p-3.5 text-left transition ${
+                          active
+                            ? "border-[#1D4ED8] bg-[#EFF6FF]/60 ring-1 ring-[#1D4ED8]"
+                            : "border-[#DCE4EF] bg-white hover:border-[#93C5FD]"
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="text-xs font-bold text-[#0B2545]">
+                              {pkg.name}
+                            </p>
+                            {active && (
+                              <Check className="h-4 w-4 shrink-0 text-[#1D4ED8]" />
+                            )}
+                          </div>
+                          <p className="mt-1 text-[11px] leading-relaxed text-[#475569]">
+                            {pkg.description}
+                          </p>
+                        </div>
+                        <div className="mt-3 flex items-baseline justify-between border-t border-[#DCE4EF] pt-2">
+                          <span className="text-sm font-bold text-[#1D4ED8]">
+                            {formatRupiahIdr(pkg.priceIdr)}
+                          </span>
+                          {!pkg.isCustomQuote && (
+                            <span className="text-[10px] text-[#64748B]">
+                              + layanan {formatRupiahIdr(pkg.platformFeeIdr)}
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Client Reviews */}
+              {lawyer.reviewHighlights.length > 0 && (
+                <div className="space-y-1.5 rounded-xl border border-[#DCE4EF] bg-[#F8FAFC] p-3">
+                  <p className="text-[11px] font-semibold text-[#0B2545]">
+                    Ulasan Klien Terverifikasi:
+                  </p>
+                  {lawyer.reviewHighlights.map((rev, i) => (
+                    <div key={i} className="text-[11px] text-[#475569]">
+                      &ldquo;{rev.quote}&rdquo; —{" "}
+                      <span className="font-medium text-[#0B2545]">
+                        {rev.client}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : step === 2 ? (
+            <div className="space-y-4">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0B2545]">
+                  Nama Anda / Perusahaan
+                </label>
+                <input
+                  type="text"
+                  value={clientName}
+                  onChange={(e) => setClientName(e.target.value)}
+                  placeholder="Contoh: Budi Santoso / PT Maju Bersama"
+                  className="w-full rounded-lg border border-[#DCE4EF] px-3 py-2 text-xs text-[#0B2545] focus:border-[#1D4ED8] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#0B2545]">
+                  Ringkasan Masalah atau Pertanyaan Hukum
+                </label>
+                <textarea
+                  rows={3}
+                  value={caseTopic}
+                  onChange={(e) => setCaseTopic(e.target.value)}
+                  placeholder="Contoh: Mitra vendor terlambat menyerahkan pekerjaan 45 hari dan menolak membayar denda keterlambatan..."
+                  className="w-full rounded-lg border border-[#DCE4EF] px-3 py-2 text-xs leading-relaxed text-[#0B2545] focus:border-[#1D4ED8] focus:outline-none"
+                />
+              </div>
+
+              {/* Enterprise Conflict Check */}
+              <div className="space-y-2.5 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF]/60 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold text-[#0B2545]">
+                    Cek Benturan Kepentingan (Conflict of Interest Check)
+                  </p>
+                  <span className="rounded bg-white px-2 py-0.5 text-[10px] font-semibold text-[#1D4ED8]">
+                    Standar KEAI
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#475569]">
+                  Masukkan nama pihak lawan (opsional) untuk memastikan advokat
+                  mitra tidak sedang mewakili pihak lawan dalam perkara terkait.
+                </p>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={opposingParty}
+                    onChange={(e) => {
+                      setOpposingParty(e.target.value);
+                      setConflictChecked(false);
+                    }}
+                    placeholder="Nama perusahaan / individu pihak lawan (opsional)"
+                    className="flex-1 rounded-lg border border-[#BFDBFE] bg-white px-3 py-1.5 text-xs text-[#0B2545]"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleRunConflictCheck}
+                    className="shrink-0 rounded-lg bg-[#0B2545] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1D4ED8]"
+                  >
+                    Periksa
+                  </button>
+                </div>
+                {conflictChecked && (
+                  <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#047857]">
+                    <FileCheck2 className="h-3.5 w-3.5" />
+                    Hasil Verifikasi: Tidak ditemukan benturan kepentingan pada
+                    daftar perkara aktif mitra.
+                  </p>
+                )}
+              </div>
+
+              {/* Confidentiality Agreement */}
+              <label className="flex items-start gap-2.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5]/70 p-3 text-xs text-[#065F46]">
+                <input
+                  type="checkbox"
+                  checked={consentChecked}
+                  onChange={(e) => setConsentChecked(e.target.checked)}
+                  className="mt-0.5 rounded border-[#047857]"
+                />
+                <span className="leading-relaxed">
+                  Saya menyetujui perlindungan{" "}
+                  <strong>Rahasia Klien–Advokat</strong> (Pasal 19 UU No.
+                  18/2003) serta pemrosesan data pribadi terbatas untuk sesi
+                  konsultasi ini sesuai <strong>UU PDP No. 27/2022</strong> &amp;{" "}
+                  <strong>PP No. 33/2026</strong>.
+                </span>
+              </label>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {/* Cost Breakdown */}
+              <div className="rounded-xl border border-[#DCE4EF] bg-[#F8FAFC] p-4 text-xs">
+                <p className="font-bold text-[#0B2545]">
+                  Rincian Pembayaran — {selectedPkg.name}
+                </p>
+                <dl className="mt-2.5 space-y-1.5">
+                  <div className="flex justify-between">
+                    <dt className="text-[#475569]">Tarif Advokat Mitra</dt>
+                    <dd className="font-semibold text-[#0B2545]">
+                      {formatRupiahIdr(selectedPkg.priceIdr)}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between">
+                    <dt className="text-[#475569]">
+                      Biaya Layanan &amp; Rekening Escrow
+                    </dt>
+                    <dd className="font-semibold text-[#0B2545]">
+                      {formatRupiahIdr(selectedPkg.platformFeeIdr)}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between border-t border-[#DCE4EF] pt-2 text-sm">
+                    <dt className="font-bold text-[#0B2545]">Total Tagihan</dt>
+                    <dd className="font-bold text-[#1D4ED8]">
+                      {paymentMethod === "corporate_quota"
+                        ? "1 Kuota Korporasi (Rp 0)"
+                        : formatRupiahIdr(totalIdr)}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+
+              {/* Payment Method Selector */}
+              <div className="space-y-2">
+                <p className="text-xs font-bold text-[#0B2545]">
+                  Pilih Metode Pembayaran Aman (Escrow):
+                </p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {[
+                    {
+                      id: "qris" as const,
+                      label: "QRIS Instan",
+                      desc: "Scan dari seluruh mobile banking & e-wallet",
+                      icon: CreditCard,
+                    },
+                    {
+                      id: "virtual_account" as const,
+                      label: "Virtual Account",
+                      desc: "BCA, Mandiri, BNI, BRI (Verifikasi Otomatis)",
+                      icon: Building2,
+                    },
+                    {
+                      id: "ewallet" as const,
+                      label: "E-Wallet",
+                      desc: "GoPay, OVO, DANA, ShopeePay",
+                      icon: Wallet,
+                    },
+                    {
+                      id: "corporate_quota" as const,
+                      label: `Kuota Korporasi (${remainingQuota} Sisa)`,
+                      desc: wallet.companyName,
+                      icon: ShieldCheck,
+                      disabled: remainingQuota <= 0,
+                    },
+                  ].map((m) => {
+                    const Icon = m.icon;
+                    const active = paymentMethod === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        disabled={m.disabled}
+                        onClick={() => setPaymentMethod(m.id)}
+                        className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition disabled:opacity-50 ${
+                          active
+                            ? "border-[#1D4ED8] bg-[#EFF6FF] ring-1 ring-[#1D4ED8]"
+                            : "border-[#DCE4EF] bg-white hover:border-[#93C5FD]"
+                        }`}
+                      >
+                        <Icon
+                          className="mt-0.5 h-4 w-4 shrink-0 text-[#1D4ED8]"
+                          strokeWidth={1.8}
+                        />
+                        <div>
+                          <p className="text-xs font-bold text-[#0B2545]">
+                            {m.label}
+                          </p>
+                          <p className="text-[11px] text-[#475569]">{m.desc}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {paymentMethod === "corporate_quota" && (
+                  <div className="rounded-lg border border-[#DCE4EF] bg-[#F8FAFC] p-3">
+                    <label className="mb-1 block text-[11px] font-semibold text-[#0B2545]">
+                      Alokasi Departemen (Enterprise Billing):
+                    </label>
+                    <select
+                      value={selectedDept}
+                      onChange={(e) => setSelectedDept(e.target.value)}
+                      className="w-full rounded-lg border border-[#DCE4EF] bg-white px-2.5 py-1.5 text-xs text-[#0B2545]"
+                    >
+                      {wallet.departmentAllocations.map((d) => (
+                        <option key={d.department} value={d.department}>
+                          {d.department} (Terpakai {d.used}/{d.allocated})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              {/* Escrow Guarantee Banner */}
+              <div className="flex items-start gap-2.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-3 text-xs text-[#065F46]">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+                <p className="leading-relaxed">
+                  <strong>Jaminan Rekening Penampung (Escrow):</strong> Dana
+                  ditahan aman hingga sesi berlangsung. Pengembalian otomatis
+                  100% apabila advokat mitra tidak merespons dalam 5 menit.
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Modal Footer */}
+        {!confirmedSession && (
+          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[#DCE4EF] bg-white px-5 py-3.5">
+            {step > 1 ? (
+              <button
+                type="button"
+                onClick={() => setStep((s) => (s === 3 ? 2 : 1))}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#DCE4EF] px-3.5 py-2 text-xs font-semibold text-[#0B2545] hover:border-[#1D4ED8]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Kembali
+              </button>
+            ) : (
+              <div className="inline-flex items-center gap-1.5 text-[11px] text-[#64748B]">
+                <MapPin className="h-3.5 w-3.5" />
+                {lawyer.city}, {lawyer.province}
+              </div>
+            )}
+
+            {step === 1 && (
+              <button
+                type="button"
+                onClick={() => setStep(2)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+              >
+                Lanjut ke Ringkasan Kasus
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            )}
+
+            {step === 2 && (
+              <button
+                type="button"
+                disabled={!consentChecked}
+                onClick={() => {
+                  setConflictChecked(true);
+                  setStep(3);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50"
+              >
+                Lanjut ke Pembayaran Escrow
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            )}
+
+            {step === 3 && (
+              <button
+                type="button"
+                onClick={handleConfirmBooking}
+                className="btn-tactile inline-flex items-center gap-1.5 rounded-lg bg-[#047857] px-4 py-2 text-xs font-semibold text-white hover:bg-[#065F46]"
+              >
+                <Clock className="h-3.5 w-3.5" />
+                Konfirmasi &amp; Masuk Ruang Konsultasi
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1203,6 +1203,19 @@ export function LexaNusaApp() {
             ALAT BANTU
           </p>
           <div className="space-y-0.5">
+            <Link
+              href="/konsultasi"
+              onClick={() => setMobileMenuOpen(false)}
+              className="mb-1.5 flex w-full items-center justify-between gap-2 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-2 text-left text-[13px] font-semibold text-[#047857] transition hover:bg-[#D1FAE5]"
+            >
+              <span className="flex items-center gap-2">
+                <Scale className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                <span>Konsultasi Advokat</span>
+              </span>
+              <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-[#047857]">
+                Mitra
+              </span>
+            </Link>
             {UTILITY_NAV.map((item) => {
               const Icon = item.icon;
               const active = activeNav === item.id;

@@ -56,6 +56,11 @@ export function PortalFooter() {
                 </Link>
               </li>
               <li>
+                <Link href="/konsultasi" className="font-semibold text-[#93C5FD] transition hover:text-white">
+                  Konsultasi Advokat Mitra
+                </Link>
+              </li>
+              <li>
                 <Link href="/produk" className="transition hover:text-white">
                   Semua Produk &amp; Roadmap
                 </Link>

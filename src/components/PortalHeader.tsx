@@ -325,24 +325,24 @@ export function PortalHeader() {
                         </div>
                       </Link>
                       <Link
-                        href="/produk#roadmap"
+                        href="/konsultasi"
                         onClick={() => setOpenMenu(null)}
                         className="flex items-start gap-2.5 rounded-lg p-2 hover:bg-[#F4F7FB]"
                       >
-                        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#FFFBEB] text-[#B45309]">
+                        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#ECFDF5] text-[#047857]">
                           <Users className="h-3.5 w-3.5" strokeWidth={1.75} />
                         </span>
                         <div>
                           <div className="flex items-center gap-1.5">
-                            <p className="text-xs font-semibold text-[#475569]">
-                              Direktori Advokat
+                            <p className="text-xs font-semibold text-[#0B2545]">
+                              Konsultasi Advokat Mitra
                             </p>
-                            <span className="rounded bg-[#FFFBEB] px-1.5 py-0.5 text-[10px] font-medium text-[#B45309]">
-                              Segera Hadir
+                            <span className="rounded bg-[#ECFDF5] px-1.5 py-0.5 text-[10px] font-medium text-[#047857]">
+                              Aktif
                             </span>
                           </div>
-                          <p className="text-[11px] text-[#64748B]">
-                            Konsultasi advokat berlisensi.
+                          <p className="text-[11px] text-[#475569]">
+                            Chat, Pesan Suara &amp; telaah bersama advokat berlisensi.
                           </p>
                         </div>
                       </Link>
@@ -582,7 +582,17 @@ export function PortalHeader() {
             </AnimatePresence>
           </div>
 
-          {/* 4. Paket */}
+          {/* 4. Konsultasi Advokat */}
+          <Link
+            href="/konsultasi"
+            onClick={() => setOpenMenu(null)}
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#047857] transition hover:bg-[#ECFDF5]"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-[#047857]" />
+            Konsultasi Advokat
+          </Link>
+
+          {/* 5. Paket */}
           <Link
             href="/#paket"
             onClick={() => setOpenMenu(null)}
@@ -700,6 +710,7 @@ export function PortalHeader() {
                 {[
                   { label: "Beranda", href: "/" },
                   { label: "Buka Ruang Kerja", href: "/workspace" },
+                  { label: "Konsultasi Advokat Mitra", href: "/konsultasi" },
                   { label: "Klinik Tanya Jawab Hukum", href: "/klinik" },
                   { label: "Pusat Data Peraturan RI", href: "/pusat-data" },
                   { label: "Katalog Produk & Roadmap", href: "/produk" },

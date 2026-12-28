@@ -433,6 +433,59 @@ export function PortalHomePage() {
         </section>
 
         {/* ================================================================ */}
+        {/* SECTION: KONSULTASI ADVOKAT MITRA SHOWCASE                       */}
+        {/* ================================================================ */}
+        <section className="px-4 pt-14 sm:px-8">
+          <div className="mx-auto max-w-6xl overflow-hidden rounded-2xl border border-[#BFDBFE] bg-gradient-to-br from-[#0B2545] via-[#103563] to-[#164982] p-6 text-white shadow-md sm:p-8">
+            <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+              <div className="max-w-2xl space-y-2.5">
+                <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-semibold text-[#93C5FD]">
+                  <span className="h-2 w-2 rounded-full bg-[#34D399]" />
+                  Layanan Baru · Advokat Mitra Terkurasi Seluruh Indonesia
+                </div>
+                <h2 className="font-legal-serif text-2xl font-bold text-white sm:text-3xl">
+                  Konsultasi Advokat Mitra — Satu-Satunya yang Terhubung
+                  Langsung ke Studio Berkas
+                </h2>
+                <p className="text-sm leading-relaxed text-[#CBD5E1]">
+                  Pilih advokat berlisensi sesuai bidang dan domisili, lihat
+                  tarif transparan sejak awal, kirim chat, Pesan Suara, atau
+                  foto bukti secara rahasia, lalu ubah hasil nasihat menjadi
+                  draf surat atau perjanjian siap cetak di Studio Berkas.
+                </p>
+                <div className="flex flex-wrap gap-2 pt-1 text-[11px] text-[#BFDBFE]">
+                  <span className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1">
+                    Mulai Rp 75.000 / 30 Menit
+                  </span>
+                  <span className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1">
+                    Cek Benturan Kepentingan
+                  </span>
+                  <span className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1">
+                    Ringkasan Resmi PDF &amp; Word
+                  </span>
+                  <span className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1">
+                    Kuota Korporasi &amp; Tim Legal
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex shrink-0 flex-col gap-2.5 sm:flex-row lg:flex-col">
+                <Link
+                  href="/konsultasi"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-xs font-bold text-[#0B2545] shadow-sm transition hover:bg-[#EFF6FF]"
+                >
+                  Pilih Advokat Mitra Sekarang
+                  <ArrowRight className="h-4 w-4 text-[#1D4ED8]" strokeWidth={2} />
+                </Link>
+                <p className="text-center text-[11px] text-[#93C5FD]">
+                  Rahasia Klien–Advokat · Pasal 19 UU Advokat
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ================================================================ */}
         {/* SECTION: PILIH SESUAI PERAN ANDA (6 COLORED ROLE CARDS)          */}
         {/* ================================================================ */}
         <section className="px-4 py-14 sm:px-8">
