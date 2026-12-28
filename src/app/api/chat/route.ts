@@ -13,6 +13,7 @@ import type {
   StatuteCorpusEntry,
 } from "@/types/legal";
 
+export const runtime = "nodejs";
 export const maxDuration = 60;
 
 export async function POST(request: Request) {

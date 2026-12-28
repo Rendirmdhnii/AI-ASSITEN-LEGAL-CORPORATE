@@ -1,3 +1,4 @@
+import { parseRescuedJson } from "@/lib/json-rescue";
 import { NextResponse } from "next/server";
 import mammoth from "mammoth";
 import {
@@ -33,6 +34,7 @@ import type {
   VerifiedCitation,
 } from "@/types/legal";
 
+export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const MAX_COMBINED_BYTES = 4 * 1024 * 1024; // 4 MB total safe under Vercel 4.5MB limit
@@ -397,7 +399,7 @@ KELUARAN WAJIB (HANYA JSON VALID):
       );
     }
 
-    const raw = JSON.parse(extractJsonFromText(rawText)) as Record<
+    const raw = parseRescuedJson(rawText) as Record<
       string,
       unknown
     >;

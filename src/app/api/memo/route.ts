@@ -1,3 +1,4 @@
+import { parseRescuedJson } from "@/lib/json-rescue";
 import { NextResponse } from "next/server";
 import mammoth from "mammoth";
 import {
@@ -28,6 +29,7 @@ import type {
   StatuteCorpusEntry,
 } from "@/types/legal";
 
+export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
@@ -240,7 +242,7 @@ ${supportingText ? `\n- Ringkasan Dokumen Pendukung (${input.dokumenPendukungNam
         userPrompt: userText,
         jsonMode: true,
         preferredTier: "pro",
-        maxTokens: input.memoFormat === "legal_opinion" ? 10_000 : 6_000,
+        maxTokens: input.memoFormat === "legal_opinion" ? 4_500 : 3_000,
         temperature: 0.2,
       });
       responseText = routed.text;
@@ -255,7 +257,7 @@ ${supportingText ? `\n- Ringkasan Dokumen Pendukung (${input.dokumenPendukungNam
 
     let raw: Record<string, unknown>;
     try {
-      raw = JSON.parse(extractJsonFromText(responseText)) as Record<
+      raw = parseRescuedJson(responseText) as Record<
         string,
         unknown
       >;

@@ -1,3 +1,4 @@
+import { parseRescuedJson } from "@/lib/json-rescue";
 import { NextResponse } from "next/server";
 import {
   extractJsonFromText,
@@ -16,6 +17,7 @@ import type {
   StatuteCorpusEntry,
 } from "@/types/legal";
 
+export const runtime = "nodejs";
 export const maxDuration = 60;
 
 export async function POST(request: Request) {
@@ -131,7 +133,7 @@ ${input.ceritaKejadian.trim()}
       );
     }
 
-    const raw = JSON.parse(extractJsonFromText(rawText)) as Record<
+    const raw = parseRescuedJson(rawText) as Record<
       string,
       unknown
     >;

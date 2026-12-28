@@ -1,3 +1,4 @@
+import { parseRescuedJson } from "@/lib/json-rescue";
 import { NextResponse } from "next/server";
 import {
   extractJsonFromText,
@@ -7,6 +8,7 @@ import {
 } from "@/lib/gemini";
 import type { InstitutionType, VoiceCommandResult } from "@/types/legal";
 
+export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const MAX_AUDIO_BYTES = 4 * 1024 * 1024; // 4 MB (Vercel 4.5MB limit safe)
@@ -162,7 +164,7 @@ ATURAN WAJIB:
       );
     }
 
-    const parsed = JSON.parse(extractJsonFromText(rawText)) as Record<
+    const parsed = parseRescuedJson(rawText) as Record<
       string,
       unknown
     >;

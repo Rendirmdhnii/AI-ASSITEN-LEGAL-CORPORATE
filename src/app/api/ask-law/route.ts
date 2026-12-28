@@ -1,3 +1,4 @@
+import { parseRescuedJson } from "@/lib/json-rescue";
 import { NextResponse } from "next/server";
 import {
   formatAiRouterError,
@@ -13,6 +14,7 @@ import {
 } from "@/lib/rag-retriever";
 import type { StatuteCorpusEntry, VerifiedCitation } from "@/types/legal";
 
+export const runtime = "nodejs";
 export const maxDuration = 60;
 
 export interface AskLawResponse {
@@ -129,7 +131,7 @@ KELUARAN WAJIB (HANYA JSON VALID):
       );
     }
 
-    const parsed = JSON.parse(extractJsonFromText(rawText)) as Record<
+    const parsed = parseRescuedJson(rawText) as Record<
       string,
       unknown
     >;

@@ -91,13 +91,22 @@ function defaultMaxTokensForTask(taskType: AiTaskType): number {
     case "litigation_draft":
     case "risk_audit":
     case "contract_compare":
-      return 10_000;
+      return 4_500;
     case "memo_polish":
     case "clause_revision":
-      return 8_192;
+      return 3_200;
+    case "voice_intent":
+    case "completeness":
+    case "simple_qa":
+    case "quick_classify":
+      return 1_800;
     default:
-      return 3_500;
+      return 3_000;
   }
+}
+
+function isClaudeModel(model: string): boolean {
+  return model.trim().toLowerCase().includes("claude");
 }
 
 function repairAndExtractJson(raw: string): string {
@@ -139,7 +148,7 @@ export async function callOpenAICompatibleChat(params: {
 
   const executeOnce = async (useResponseFormat: boolean) => {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 56_000);
+    const timer = setTimeout(() => controller.abort(), 52_000);
 
     try {
       const payload: Record<string, unknown> = {
@@ -153,7 +162,8 @@ export async function callOpenAICompatibleChat(params: {
       if (params.maxTokens) {
         payload.max_tokens = params.maxTokens;
       }
-      if (useResponseFormat && params.jsonMode) {
+      // NEVER send response_format to Claude models
+      if (useResponseFormat && params.jsonMode && !isClaudeModel(params.model)) {
         payload.response_format = { type: "json_object" };
       }
 
@@ -169,7 +179,10 @@ export async function callOpenAICompatibleChat(params: {
 
       const rawBody = await res.text();
       if (!res.ok) {
-        throw new GatewayHttpError(res.status, rawBody.slice(0, 300));
+        console.error(
+          `[ai-router] upstream HTTP ${res.status} model=${params.model} body=${rawBody.slice(0, 400)}`
+        );
+        throw new GatewayHttpError(res.status, rawBody.slice(0, 400));
       }
 
       const data = JSON.parse(rawBody) as {
@@ -263,12 +276,250 @@ function resolveGatewayModels(
     return Array.from(new Set([fastModel, draftModel].filter(Boolean)));
   }
 
-  // pro_draft tier
+  // pro_draft tier:
+  // - "standard" (Cepat): AI_MODEL_FAST first, then AI_MODEL_DRAFT
+  // - "pro" (Presisi Tinggi / Claude): AI_MODEL_PREMIUM -> AI_MODEL_DRAFT -> AI_MODEL_FAST
   const ordered =
     preferredTier === "pro"
       ? [premiumModel, draftModel, fastModel]
-      : [draftModel, fastModel];
+      : [fastModel, draftModel];
   return Array.from(new Set(ordered.filter(Boolean)));
+}
+
+export interface StreamLegalOutputResult {
+  text: string;
+  providerUsed: AiProviderUsed;
+  modelUsed: string;
+  ttftMs: number;
+  elapsedMs: number;
+}
+
+export async function streamOpenAICompatibleChat(params: {
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  systemInstruction: string;
+  userPrompt: string;
+  maxTokens?: number;
+  temperature?: number;
+  onToken: (chunk: string) => void;
+}): Promise<{ text: string; modelUsed: string; ttftMs: number }> {
+  const endpoint = normalizeOpenAIBaseUrl(params.baseUrl);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 52_000);
+  const startedAt = Date.now();
+  let ttftMs = 0;
+
+  try {
+    const payload: Record<string, unknown> = {
+      model: params.model,
+      stream: true,
+      messages: [
+        { role: "system", content: params.systemInstruction },
+        { role: "user", content: params.userPrompt },
+      ],
+      temperature: params.temperature ?? 0.25,
+    };
+    if (params.maxTokens) {
+      payload.max_tokens = params.maxTokens;
+    }
+
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${params.apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+
+    if (!res.ok || !res.body) {
+      const errText = await res.text().catch(() => "");
+      console.error(
+        `[ai-router] stream HTTP ${res.status} model=${params.model} body=${errText.slice(0, 400)}`
+      );
+      throw new GatewayHttpError(res.status || 502, errText.slice(0, 400));
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder("utf-8");
+    let buffer = "";
+    let fullText = "";
+    let resolvedModel = params.model;
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line || !line.startsWith("data:")) continue;
+        const dataStr = line.slice(5).trim();
+        if (dataStr === "[DONE]") continue;
+        try {
+          const parsed = JSON.parse(dataStr) as {
+            model?: string;
+            choices?: Array<{
+              delta?: { content?: string };
+              message?: { content?: string };
+            }>;
+          };
+          if (parsed.model) resolvedModel = parsed.model;
+          const delta =
+            parsed.choices?.[0]?.delta?.content ??
+            parsed.choices?.[0]?.message?.content ??
+            "";
+          if (delta) {
+            if (!ttftMs) ttftMs = Date.now() - startedAt;
+            fullText += delta;
+            params.onToken(delta);
+          }
+        } catch {
+          // ignore malformed keepalive/partial SSE line
+        }
+      }
+    }
+
+    if (!fullText.trim()) {
+      throw new GatewayHttpError(502, "Empty streaming completion");
+    }
+
+    return {
+      text: fullText,
+      modelUsed: resolvedModel,
+      ttftMs: ttftMs || Date.now() - startedAt,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function streamGeminiFallback(params: {
+  systemInstruction: string;
+  userPrompt: string;
+  temperature?: number;
+  onToken: (chunk: string) => void;
+}): Promise<{ text: string; modelUsed: string; ttftMs: number }> {
+  const { client } = getGeminiClient();
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
+  if (!client) {
+    throw new GatewayHttpError(401, "No Gemini fallback configured");
+  }
+  const startedAt = Date.now();
+  let ttftMs = 0;
+  let fullText = "";
+
+  const stream = await client.models.generateContentStream({
+    model,
+    contents: [{ role: "user", parts: [{ text: params.userPrompt }] }],
+    config: {
+      systemInstruction: params.systemInstruction,
+      temperature: params.temperature ?? 0.25,
+    },
+  });
+
+  for await (const chunk of stream) {
+    const piece = chunk.text ?? "";
+    if (piece) {
+      if (!ttftMs) ttftMs = Date.now() - startedAt;
+      fullText += piece;
+      params.onToken(piece);
+    }
+  }
+
+  if (!fullText.trim()) {
+    throw new GatewayHttpError(502, "Empty Gemini stream");
+  }
+
+  return {
+    text: fullText,
+    modelUsed: model,
+    ttftMs: ttftMs || Date.now() - startedAt,
+  };
+}
+
+export async function streamStructuredLegalOutput(
+  req: StructuredLegalOutputRequest & { onToken: (chunk: string) => void }
+): Promise<StreamLegalOutputResult> {
+  const startedAt = Date.now();
+  const preferredTier = req.preferredTier ?? "pro";
+  const baseUrl = process.env.OPENAI_COMPAT_BASE_URL?.trim() || "";
+  const apiKey = process.env.OPENAI_COMPAT_API_KEY?.trim() || "";
+  const gatewayModels =
+    baseUrl && apiKey ? resolveGatewayModels(req.taskType, preferredTier) : [];
+
+  let lastError: unknown = null;
+
+  for (let i = 0; i < gatewayModels.length; i++) {
+    const candidateModel = gatewayModels[i];
+    let emittedAny = false;
+    try {
+      const res = await streamOpenAICompatibleChat({
+        baseUrl,
+        apiKey,
+        model: candidateModel,
+        systemInstruction: req.systemInstruction,
+        userPrompt: req.userPrompt,
+        temperature: req.temperature,
+        maxTokens: req.maxTokens ?? defaultMaxTokensForTask(req.taskType),
+        onToken: (chunk) => {
+          emittedAny = true;
+          req.onToken(chunk);
+        },
+      });
+      const elapsedMs = Date.now() - startedAt;
+      console.info(
+        `[ai-router] stream task=${req.taskType} provider=gateway model=${res.modelUsed} ttftMs=${res.ttftMs} totalMs=${elapsedMs}`
+      );
+      return {
+        text: res.text,
+        providerUsed: "gateway",
+        modelUsed: res.modelUsed,
+        ttftMs: res.ttftMs,
+        elapsedMs,
+      };
+    } catch (err) {
+      lastError = err;
+      const status = err instanceof GatewayHttpError ? err.status : 0;
+      console.error(
+        `[ai-router] stream gateway failed task=${req.taskType} model=${candidateModel} status=${status || "network"} emittedAny=${emittedAny}`
+      );
+      // If tokens were already streamed to client, don't mix another provider mid-stream
+      if (emittedAny) throw err;
+      if (status === 401 || status === 402) break;
+    }
+  }
+
+  // Fallback to Gemini Direct Stream
+  try {
+    const gem = await streamGeminiFallback({
+      systemInstruction: req.systemInstruction,
+      userPrompt: req.userPrompt,
+      temperature: req.temperature,
+      onToken: req.onToken,
+    });
+    const elapsedMs = Date.now() - startedAt;
+    console.info(
+      `[ai-router] stream task=${req.taskType} provider=gemini model=${gem.modelUsed} ttftMs=${gem.ttftMs} totalMs=${elapsedMs}`
+    );
+    return {
+      text: gem.text,
+      providerUsed: "gemini",
+      modelUsed: gem.modelUsed,
+      ttftMs: gem.ttftMs,
+      elapsedMs,
+    };
+  } catch (gemErr) {
+    console.error(
+      `[ai-router] stream gemini fallback failed task=${req.taskType}`
+    );
+    throw lastError ?? gemErr;
+  }
 }
 
 export async function generateStructuredLegalOutput(

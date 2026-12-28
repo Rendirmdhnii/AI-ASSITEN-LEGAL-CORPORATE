@@ -163,7 +163,49 @@ export function getDocumentBlueprintPrompt(
 
 export function recommendedMaxTokensForFamily(family: BlueprintFamily): number {
   if (family === "formal_letter" || family === "memo_internal") {
-    return 6_000;
+    return 3_000;
   }
-  return 10_000;
+  return 4_500;
+}
+
+/**
+ * Lean (<=400 tokens) Markdown blueprint for blazing-fast TTFT (2-3s)
+ * while guaranteeing full senior-lawyer depth & complete Indonesian legal basis.
+ */
+export function getLeanMarkdownBlueprint(
+  institution: InstitutionType,
+  category: DocumentCategoryAST,
+  hint?: string
+): string {
+  const family = detectBlueprintFamily(institution, category, hint);
+
+  const familyGuide: Record<BlueprintFamily, string> = {
+    contract:
+      "KONTRAK LENGKAP: # JUDUL, > Nomor:, ## KOMPARISI (para pihak), ## PREMIS (a., b., c.), ## DASAR HUKUM (KUHPerdata 1313/1320/1338/1243/1266, UU PT, UU PDP 27/2022 & PP 33/2026, UU Bea Meterai 10/2020), 12-15 Pasal lengkap (## PASAL 1 — DEFINISI s.d. PASAL PENUTUP dengan ayat (1), (2), (3) + tabel rincian nilai/bagi hasil/termin & korespondensi), ## PENUTUP, ## TANDA TANGAN (format: PIHAK PERTAMA | [Organisasi] | [Nama] | [Jabatan] | Meterai Rp10.000), ## SAKSI-SAKSI.",
+    formal_letter:
+      "SURAT RESMI / SOMASI / KUASA: # JUDUL, metadata (Nomor:, Sifat:, Lampiran:, Perihal:, Kepada:, Tanggal:), ## DASAR HUKUM (KUHPerdata/UU terkait), ## I. KEDUDUKAN & FAKTA, ## II. ANALISIS HUKUM, ## III. TUNTUTAN & BATAS WAKTU TEGAS, ## PENUTUP, ## TANDA TANGAN (sertakan Meterai Rp10.000 untuk Surat Kuasa), ## TEMBUSAN.",
+    litigation:
+      "LITIGASI: # JUDUL, metadata (Perkara:, Perihal:, Kepada:, Tanggal:), ## PARA PIHAK & KUASA, ## DASAR HUKUM (HIR/RBg/KUHPerdata atau 3 Pilar Pidana: KUHP UU 1/2023, KUHAP Baru, UU Penyesuaian Pidana — pidana gunakan 'Tanggapan JPU' bukan 'Replik'), ## DALAM EKSEPSI (jika relevan), ## DALAM POKOK PERKARA / POSITA (bernomor + tabel alat bukti), ## PETITUM (PRIMAIR & SUBSIDAIR), ## PENUTUP, ## TANDA TANGAN.",
+    memo_internal:
+      "MEMO INTERNAL MANAJEMEN: # MEMO INTERNAL, metadata (Kepada:, Dari:, Tanggal:, Nomor:, Perihal:), ## I. RINGKASAN SINGKAT, ## II. FAKTA KUNCI (jelaskan istilah hukum dalam kurung), ## DASAR HUKUM, ## III. ANALISIS & MATRIKS RISIKO (tabel Markdown: Isu | Dasar Hukum | Risiko | Mitigasi), ## IV. REKOMENDASI & TINDAK LANJUT (tabel: Tindakan | PIC | Tenggat), ## TANDA TANGAN.",
+    legal_opinion:
+      "LEGAL OPINION: # PENDAPAT HUKUM (LEGAL OPINION), metadata (Kepada:, Dari:, Tanggal:, Perihal:), ## I. PENDAHULUAN & DOKUMEN DIPERIKSA, ## II. FAKTA HUKUM, ## III. ISU HUKUM, ## DASAR HUKUM (hierarki PUU), ## IV. ANALISIS MENDALAM, ## V. KESIMPULAN & REKOMENDASI, ## VI. ASUMSI & PEMBATASAN, ## TANDA TANGAN.",
+    notaris_akta:
+      "KONSEP AKTA NOTARIS/PPAT: # KONSEP / RANCANGAN AKTA ... (WAJIB kata KONSEP/RANCANGAN), > Nomor:, ## KOMPARISI (identitas, persetujuan pasangan/RUPS sesuai Pasal 38 UUJN), ## PREMIS, ## DASAR HUKUM (UU 2/2014 UUJN, PP 24/2016 PPAT, UUPA/UUHT/Fidusia/UU PT), 8-12 Pasal lengkap, ## PENUTUP (pembacaan & 2 saksi), ## TANDA TANGAN, ## SAKSI-SAKSI, ## LAMPIRAN (daftar periksa berkas & pajak).",
+    kurator_pkpu:
+      "DOKUMEN KURATOR / PKPU: # JUDUL, metadata (Perkara:, Hakim Pengawas:, Debitor:, Tanggal:), ## DASAR HUKUM (UU No. 37/2004 pasal relevan), ## I. URAIAN & SUBSTANSI (sertakan tabel rekap tagihan/boedel/lelang/jadwal), ## PENUTUP, ## TANDA TANGAN, ## TEMBUSAN.",
+    government_naskah:
+      "NASKAH DINAS / PERATURAN (UU 12/2011 jo. UU 13/2022 & UU 30/2014): # JUDUL, > Nomor:, ## MENIMBANG (a., b., c.), ## MENGINGAT (1., 2., 3. urut hierarki PUU), ## MEMUTUSKAN / MENETAPKAN (KESATU:, KEDUA:, dst. atau BAB/Pasal), ## PENUTUP, ## TANDA TANGAN, ## TEMBUSAN.",
+    audit_lha:
+      "LAPORAN HASIL AUDIT HUKUM: # LAPORAN HASIL AUDIT HUKUM, metadata (Entitas:, Periode:, Tanggal:), ## DASAR HUKUM, ## I. RINGKASAN EKSEKUTIF, ## II. MATRIKS TEMUAN (tabel: Objek | Kondisi | Kriteria | Risiko | Rekomendasi), ## III. RENCANA TINDAK LANJUT (tabel: Tindakan | PIC | Tenggat), ## TANDA TANGAN.",
+    lbh_advocacy:
+      "DOKUMEN BANTUAN HUKUM (LBH): # JUDUL, metadata (Pemohon:, Perihal:, Tanggal:), ## DASAR HUKUM (UU No. 16/2011, UUD 1945, UU sektoral), ## I. KRONOLOGI LENGKAP (bahasa lugas & kuat), ## II. ANALISIS HAK & BUKTI, ## III. PERMOHONAN / LANGKAH ADVOKASI, ## PENUTUP, ## TANDA TANGAN, ## TEMBUSAN.",
+  };
+
+  return `ATURAN PENYUSUNAN SENIOR INDONESIA:
+- Keluarkan LANGSUNG dalam format Markdown Hukum Indonesia bersih (BUKAN JSON, tanpa blok kode \`\`\`, tanpa emoji).
+- Bahasa Indonesia hukum baku, substantif, dan penuh (jangan memotong pasal dengan "dst.", jangan pakai klise "Penting untuk dicatat bahwa" / "secara komprehensif"). Angka penting diikuti ejaan dalam kurung, mis. "70% (tujuh puluh persen)".
+- Pertahankan 100% angka, persentase, nominal, dan fakta dari pengguna; gunakan [Placeholder] kurung siku hanya untuk detail administratif yang belum diberikan. Jangan mengarang nomor NIK/NIB/akta/putusan.
+- WAJIB sertakan bagian ## DASAR HUKUM (atau ## MENGINGAT) yang akurat mengikuti hierarki PUU Indonesia.
+- FORMAT WAJIB (${family}): ${familyGuide[family]}`;
 }

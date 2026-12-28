@@ -1,3 +1,4 @@
+import { parseRescuedJson } from "@/lib/json-rescue";
 import { NextResponse } from "next/server";
 import mammoth from "mammoth";
 import {
@@ -29,6 +30,7 @@ import type {
   VerifiedCitation,
 } from "@/types/legal";
 
+export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
@@ -491,7 +493,7 @@ export async function POST(request: Request) {
 
     let parsedJson: Record<string, unknown>;
     try {
-      parsedJson = JSON.parse(extractJsonFromText(responseText)) as Record<
+      parsedJson = parseRescuedJson(responseText) as Record<
         string,
         unknown
       >;

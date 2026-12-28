@@ -1,3 +1,4 @@
+import { parseRescuedJson } from "@/lib/json-rescue";
 import { NextResponse } from "next/server";
 import {
   formatAiRouterError,
@@ -28,6 +29,7 @@ import type {
   StatuteCorpusEntry,
 } from "@/types/legal";
 
+export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const OUTPUT_FORMAT_GUIDE: Record<MeetingOutputType, string> = {
@@ -184,7 +186,7 @@ KELUARAN WAJIB (HANYA JSON VALID):
       userPrompt,
       jsonMode: true,
       preferredTier: "pro",
-      maxTokens: outputType === "draf_berkas" ? 10_000 : 8_192,
+      maxTokens: outputType === "draf_berkas" ? 4_500 : 3_200,
       temperature: 0.2,
     });
 
@@ -199,7 +201,7 @@ KELUARAN WAJIB (HANYA JSON VALID):
       );
     }
 
-    const parsed = JSON.parse(extractJsonFromText(rawText)) as Record<
+    const parsed = parseRescuedJson(rawText) as Record<
       string,
       unknown
     >;

@@ -1,3 +1,4 @@
+import { parseRescuedJson } from "@/lib/json-rescue";
 import { NextResponse } from "next/server";
 import mammoth from "mammoth";
 import {
@@ -8,6 +9,7 @@ import {
 } from "@/lib/gemini";
 import type { StatuteCorpusEntry } from "@/types/legal";
 
+export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
@@ -188,7 +190,7 @@ Kembalikan HANYA JSON valid:
         );
       }
 
-      const parsed = JSON.parse(extractJsonFromText(responseText)) as {
+      const parsed = parseRescuedJson(responseText) as {
         chunks?: Array<{
           pasal?: string;
           judul?: string;

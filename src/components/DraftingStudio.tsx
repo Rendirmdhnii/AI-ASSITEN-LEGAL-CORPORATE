@@ -370,6 +370,8 @@ export function DraftingStudio({
   const [activeDocTitle, setActiveDocTitle] = useState("Draf Dokumen Hukum");
   const [draftText, setDraftText] = useState("");
   const [draftAst, setDraftAst] = useState<LegalDocumentAST | null>(null);
+  const [streamingMarkdown, setStreamingMarkdown] = useState("");
+  const [preferredTier, setPreferredTier] = useState<"pro" | "standard">("pro");
   const [isGenerating, setIsGenerating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [errorRetryable, setErrorRetryable] = useState(false);
@@ -504,6 +506,91 @@ export function DraftingStudio({
     return { ok: true, data: parsed, error: null, retryable: false };
   };
 
+  const consumeDraftResponse = async (
+    res: Response,
+    fallbackMsg: string,
+    onTokenChunk: (chunk: string) => void
+  ): Promise<{
+    ok: boolean;
+    data: Record<string, unknown> | null;
+    error: string | null;
+    retryable: boolean;
+  }> => {
+    const ct = (res.headers.get("content-type") ?? "").toLowerCase();
+    if (res.ok && ct.includes("text/event-stream") && res.body) {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let buffer = "";
+      let currentEvent = "message";
+      let doneData: Record<string, unknown> | null = null;
+      let streamError: { error: string; retryable: boolean } | null = null;
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line) {
+            currentEvent = "message";
+            continue;
+          }
+          if (line.startsWith("event:")) {
+            currentEvent = line.slice(6).trim();
+            continue;
+          }
+          if (line.startsWith("data:")) {
+            const payloadStr = line.slice(5).trim();
+            try {
+              const payload = JSON.parse(payloadStr) as Record<string, unknown>;
+              if (currentEvent === "token" && typeof payload.chunk === "string") {
+                onTokenChunk(payload.chunk);
+              } else if (currentEvent === "done") {
+                doneData = payload;
+              } else if (currentEvent === "error") {
+                streamError = {
+                  error:
+                    typeof payload.error === "string"
+                      ? payload.error
+                      : fallbackMsg,
+                  retryable:
+                    typeof payload.retryable === "boolean"
+                      ? payload.retryable
+                      : true,
+                };
+              }
+            } catch {
+              // ignore partial SSE JSON
+            }
+          }
+        }
+      }
+
+      if (streamError) {
+        return {
+          ok: false,
+          data: null,
+          error: streamError.error,
+          retryable: streamError.retryable,
+        };
+      }
+      if (doneData) {
+        return { ok: true, data: doneData, error: null, retryable: false };
+      }
+      return {
+        ok: false,
+        data: null,
+        error: fallbackMsg,
+        retryable: true,
+      };
+    }
+
+    return parseDraftApiResponse(res, fallbackMsg);
+  };
+
   const runCustomDraft = async (
     overridePrompt?: string,
     overrideDocTypeHint?: string
@@ -513,27 +600,34 @@ export function DraftingStudio({
     setErrorMessage(null);
     setErrorRetryable(false);
     setLastFailedAction(null);
+    setStreamingMarkdown("");
     setIsGenerating(true);
+    scrollToPreviewOnMobile();
 
     try {
       const res = await fetch("/api/draft", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "text/event-stream",
+        },
         body: JSON.stringify({
           mode: "custom",
+          stream: true,
+          preferredTier,
           customPrompt: promptToUse,
           documentTypeHint: overrideDocTypeHint || documentTypeHint,
           negotiationPosture: customPosture,
           institution,
           subContext: subContextLabel,
-          chiefCounselReview,
           playbookRules,
           customCorpus,
         }),
       });
-      const parsed = await parseDraftApiResponse(
+      const parsed = await consumeDraftResponse(
         res,
-        "Gagal menyusun draf dokumen. Silakan coba kembali."
+        "Gagal menyusun draf dokumen. Silakan coba kembali.",
+        (chunk) => setStreamingMarkdown((prev) => prev + chunk)
       );
       if (!parsed.ok || !parsed.data) {
         console.error("[LexaNusa Studio Draf - custom]", {
@@ -596,7 +690,9 @@ export function DraftingStudio({
     setErrorMessage(null);
     setErrorRetryable(false);
     setLastFailedAction(null);
+    setStreamingMarkdown("");
     setIsGenerating(true);
+    scrollToPreviewOnMobile();
 
     const payload: StudioDraftPayload = {
       documentId: selectedDoc.id,
@@ -611,18 +707,24 @@ export function DraftingStudio({
     try {
       const res = await fetch("/api/draft", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "text/event-stream",
+        },
         body: JSON.stringify({
           mode: "structured",
+          stream: true,
+          preferredTier,
           studioPayload: payload,
           institution: selectedDoc.institution,
           playbookRules,
           customCorpus,
         }),
       });
-      const parsed = await parseDraftApiResponse(
+      const parsed = await consumeDraftResponse(
         res,
-        "Gagal menyusun naskah berkas. Silakan coba kembali."
+        "Gagal menyusun naskah berkas. Silakan coba kembali.",
+        (chunk) => setStreamingMarkdown((prev) => prev + chunk)
       );
       if (!parsed.ok || !parsed.data) {
         console.error("[LexaNusa Studio Draf - structured]", {
@@ -789,29 +891,60 @@ export function DraftingStudio({
   }, [pendingVoiceDraft?.id]);
 
   const renderModeSwitcher = () => (
-    <div className="inline-flex rounded-lg border border-[#E5E5E3] bg-white p-1">
-      <button
-        type="button"
-        onClick={() => setStudioMode("custom")}
-        className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition ${
-          studioMode === "custom"
-            ? "bg-[#111827] text-white"
-            : "text-[#52525B] hover:text-[#18181B]"
-        }`}
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="inline-flex rounded-lg border border-[#E5E5E3] bg-white p-1">
+        <button
+          type="button"
+          onClick={() => setStudioMode("custom")}
+          className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition ${
+            studioMode === "custom"
+              ? "bg-[#111827] text-white"
+              : "text-[#52525B] hover:text-[#18181B]"
+          }`}
+        >
+          Instruksi Langsung
+        </button>
+        <button
+          type="button"
+          onClick={() => setStudioMode("structured")}
+          className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition ${
+            studioMode === "structured"
+              ? "bg-[#111827] text-white"
+              : "text-[#52525B] hover:text-[#18181B]"
+          }`}
+        >
+          Formulir Terstruktur
+        </button>
+      </div>
+
+      <div
+        className="inline-flex rounded-lg border border-[#DCE4EF] bg-[#F4F7FB] p-1"
+        role="group"
+        aria-label="Mode kecepatan penyusunan"
       >
-        Instruksi Langsung
-      </button>
-      <button
-        type="button"
-        onClick={() => setStudioMode("structured")}
-        className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition ${
-          studioMode === "structured"
-            ? "bg-[#111827] text-white"
-            : "text-[#52525B] hover:text-[#18181B]"
-        }`}
-      >
-        Formulir Terstruktur
-      </button>
+        <button
+          type="button"
+          onClick={() => setPreferredTier("pro")}
+          className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
+            preferredTier === "pro"
+              ? "bg-[#1D4ED8] text-white"
+              : "text-[#475569] hover:text-[#0B2545]"
+          }`}
+        >
+          Mode Presisi
+        </button>
+        <button
+          type="button"
+          onClick={() => setPreferredTier("standard")}
+          className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
+            preferredTier === "standard"
+              ? "bg-[#1D4ED8] text-white"
+              : "text-[#475569] hover:text-[#0B2545]"
+          }`}
+        >
+          Mode Cepat
+        </button>
+      </div>
     </div>
   );
 
@@ -870,19 +1003,39 @@ export function DraftingStudio({
 
       {/* Multi-Page A4 Legal Paper Sheet */}
       {isGenerating ? (
-        <div className="flex min-h-[520px] flex-1 flex-col items-center justify-center rounded-xl border border-[#E5E5E3] bg-white p-8 text-center">
-          <Loader2
-            className="h-6 w-6 animate-spin text-[#111827]"
-            strokeWidth={1.75}
-          />
-          <p className="mt-3 text-sm font-medium text-[#18181B]">
-            Menyusun Naskah Resmi Berstandar Firma Hukum...
-          </p>
-          <p className="mt-1 max-w-sm text-xs leading-relaxed text-[#71717A]">
-            Menerapkan struktur baku hukum Indonesia (Komparisi, Premis, Pasal
-            lengkap, Tabel, dan Blok Tanda Tangan bermeterai).
-          </p>
-        </div>
+        streamingMarkdown.trim() ? (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-2.5 text-xs text-[#1D4ED8]">
+              <span className="inline-flex items-center gap-2 font-semibold">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={2} />
+                Menyusun bagian dokumen secara langsung...
+              </span>
+              <span className="text-[11px] text-[#475569]">
+                {streamingMarkdown.trim().split(/\s+/).length} kata
+              </span>
+            </div>
+            <div className="rounded-xl border border-[#DCE4EF] bg-[#ECECE9] p-4 sm:p-6">
+              <div className="rounded-lg border border-[#E5E5E3] bg-white px-6 py-8 shadow-sm sm:px-12 sm:py-10">
+                <pre className="font-legal-serif whitespace-pre-wrap text-[13.5px] leading-[1.65] text-[#18181B]">
+                  {streamingMarkdown}
+                </pre>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="flex min-h-[520px] flex-1 flex-col items-center justify-center rounded-xl border border-[#E5E5E3] bg-white p-8 text-center">
+            <Loader2
+              className="h-6 w-6 animate-spin text-[#1D4ED8]"
+              strokeWidth={1.75}
+            />
+            <p className="mt-3 text-sm font-medium text-[#0B2545]">
+              Menyusun Naskah Resmi Berstandar Firma Hukum...
+            </p>
+            <p className="mt-1 text-xs text-[#64748B]">
+              Teks dokumen akan mulai tampil dalam beberapa detik.
+            </p>
+          </div>
+        )
       ) : draftAst ? (
         <DocumentPaperPreview
           ast={draftAst}

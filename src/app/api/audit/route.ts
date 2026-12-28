@@ -1,3 +1,4 @@
+import { parseRescuedJson } from "@/lib/json-rescue";
 import { NextResponse } from "next/server";
 import {
   extractJsonFromText,
@@ -19,6 +20,7 @@ import type {
   VerifiedCitation,
 } from "@/types/legal";
 
+export const runtime = "nodejs";
 export const maxDuration = 60;
 
 function normalizeRisk(v: unknown): RiskLevel {
@@ -161,7 +163,7 @@ ${body.catatanTemuan.trim()}`,
       );
     }
 
-    const raw = JSON.parse(extractJsonFromText(rawText)) as Record<
+    const raw = parseRescuedJson(rawText) as Record<
       string,
       unknown
     >;

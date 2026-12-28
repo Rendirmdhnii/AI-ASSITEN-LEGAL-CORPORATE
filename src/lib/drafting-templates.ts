@@ -1,4 +1,7 @@
-import { getDocumentBlueprintPrompt } from "@/lib/document-blueprints";
+import {
+  getDocumentBlueprintPrompt,
+  getLeanMarkdownBlueprint,
+} from "@/lib/document-blueprints";
 import {
   CRIMINAL_LAW_3_PILLAR_RULES,
   STRICT_FACT_GROUNDING_RULES,
@@ -84,6 +87,55 @@ PUSTAKA HUKUM TERVERIFIKASI:
 ${formatCorpusForPrompt(retrievedStatutes)}
 
 ${AST_SCHEMA_PROMPT_BLOCK}`;
+}
+
+export function buildMarkdownDraftSystemPrompt(
+  playbookRules: PlaybookRule[],
+  retrievedStatutes: StatuteCorpusEntry[],
+  institution: InstitutionType,
+  category: DocumentCategoryAST = "contract",
+  documentHint?: string
+): string {
+  const leanBlueprint = getLeanMarkdownBlueprint(
+    institution,
+    category,
+    documentHint
+  );
+  const compactRules = playbookRules
+    .filter((r) => r.enabled)
+    .slice(0, 6)
+    .map((r) => `- [${r.severity}] ${r.title}: ${r.description}`)
+    .join("\n");
+  const compactStatutes = retrievedStatutes
+    .slice(0, 8)
+    .map((s) => `- ${s.regulasi} (${s.pasal}): ${s.judul}`)
+    .join("\n");
+
+  return `Anda adalah Senior Partner & Principal Legal Drafter LexaNusa Indonesia.
+${getInstitutionRubricPrompt(institution)}
+
+${leanBlueprint}
+${compactRules ? `\nSTANDAR INTERNAL AKTIF:\n${compactRules}` : ""}
+${compactStatutes ? `\nPUSTAKA HUKUM TERVERIFIKASI:\n${compactStatutes}` : ""}`;
+}
+
+export function buildMarkdownReviseSystemPrompt(
+  playbookRules: PlaybookRule[],
+  retrievedStatutes: StatuteCorpusEntry[],
+  institution: InstitutionType,
+  category: DocumentCategoryAST = "contract",
+  documentHint?: string
+): string {
+  const base = buildMarkdownDraftSystemPrompt(
+    playbookRules,
+    retrievedStatutes,
+    institution,
+    category,
+    documentHint
+  );
+  return `${base}
+
+TUGAS REVISI: Terapkan instruksi revisi pengguna secara konsisten pada seluruh pasal, tabel, dan dasar hukum tanpa memangkas kelengkapan dokumen. Keluarkan seluruh dokumen hasil revisi dalam Markdown Hukum bersih.`;
 }
 
 export function buildAstReviseSystemPrompt(

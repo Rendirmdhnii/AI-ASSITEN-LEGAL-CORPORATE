@@ -1,3 +1,4 @@
+import { parseRescuedJson } from "@/lib/json-rescue";
 import { NextResponse } from "next/server";
 import {
   formatAiRouterError,
@@ -19,6 +20,7 @@ import type {
   StatuteCorpusEntry,
 } from "@/types/legal";
 
+export const runtime = "nodejs";
 export const maxDuration = 60;
 
 function normalizeRisk(v: unknown): RiskLevel {
@@ -121,7 +123,7 @@ KELUARAN WAJIB (HANYA JSON VALID):
       );
     }
 
-    const raw = JSON.parse(extractJsonFromText(rawText)) as Record<
+    const raw = parseRescuedJson(rawText) as Record<
       string,
       unknown
     >;
