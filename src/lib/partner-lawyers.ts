@@ -5,6 +5,7 @@ import {
   type LegalSpecialtyId,
   type PracticeGroupId,
 } from "@/lib/legal-practice-taxonomy";
+import { CLIENT_ESCROW_ADMIN_FEE_IDR } from "@/lib/consultation-pricing";
 
 export type LawyerAvailabilityStatus = "online" | "sibuk" | "jadwal";
 
@@ -106,7 +107,7 @@ export function buildPackages(
       name: "Konsultasi Cepat (30 Menit)",
       durationMinutes: 30,
       priceIdr: p30,
-      platformFeeIdr: 10_000,
+      platformFeeIdr: CLIENT_ESCROW_ADMIN_FEE_IDR,
       description:
         "Chat langsung, Pesan Suara, dan kirim gambar/foto bukti untuk jawaban hukum praktis.",
     },
@@ -115,7 +116,7 @@ export function buildPackages(
       name: "Konsultasi Mendalam (60 Menit)",
       durationMinutes: 60,
       priceIdr: p60,
-      platformFeeIdr: 15_000,
+      platformFeeIdr: CLIENT_ESCROW_ADMIN_FEE_IDR,
       description:
         "Diskusi kasus menyeluruh beserta Ringkasan Nasihat Hukum Resmi siap unduh PDF/Word.",
       includesSummaryPdf: true,
@@ -125,7 +126,7 @@ export function buildPackages(
       name: "Telaah 1 Dokumen + Diskusi (60 Menit)",
       durationMinutes: 60,
       priceIdr: pDoc,
-      platformFeeIdr: 20_000,
+      platformFeeIdr: CLIENT_ESCROW_ADMIN_FEE_IDR,
       description:
         "Pemeriksaan pasal kritis kontrak, somasi, perjanjian, atau konsep akta disertai catatan risiko.",
       includesSummaryPdf: true,

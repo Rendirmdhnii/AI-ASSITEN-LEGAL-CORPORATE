@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import { PARTNER_LAWYERS } from "@/lib/partner-lawyers";
+import {
+  ALL_PARTNER_PROVIDERS,
+  type PricingPackageId,
+} from "@/lib/partner-lawyers";
+import { calculatePartnerPayout } from "@/lib/consultation-pricing";
 
 export const runtime = "nodejs";
 
@@ -114,7 +118,14 @@ export async function POST(req: NextRequest) {
     }
 
     // Ensure partner_lawyers row exists for FK integrity
-    const catalogLawyer = PARTNER_LAWYERS.find((l) => l.id === lawyerId);
+    const catalogLawyer = ALL_PARTNER_PROVIDERS.find((l) => l.id === lawyerId);
+    const providerType = catalogLawyer?.providerType ?? "individual";
+    const pkgId = (body.packageId || "chat_30") as PricingPackageId;
+    const payout = calculatePartnerPayout({
+      providerType,
+      rateIdr: Number(body.priceIdr || 0),
+      serviceKind: pkgId,
+    });
     if (catalogLawyer) {
       await sb.from("partner_lawyers").upsert(
         {
@@ -167,12 +178,12 @@ export async function POST(req: NextRequest) {
         lawyer_name: lawyerName,
         lawyer_firm: lawyerFirm,
         client_name: clientName,
-        package_id: body.packageId || "chat_30",
+        package_id: pkgId,
         package_name: body.packageName || "Konsultasi Cepat (30 Menit)",
         duration_minutes: durationMinutes,
-        price_idr: Number(body.priceIdr || 0),
-        platform_fee_idr: Number(body.platformFeeIdr || 0),
-        total_idr: Number(body.totalIdr || 0),
+        price_idr: payout.rateIdr,
+        platform_fee_idr: payout.platformFeeIdr,
+        total_idr: payout.clientTotalIdr,
         payment_method: paymentMethod,
         payment_status: "paid",
         case_topic: caseTopic,

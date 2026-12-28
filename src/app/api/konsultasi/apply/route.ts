@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { calculatePartnerPayout } from "@/lib/consultation-pricing";
 
 export const runtime = "nodejs";
 
@@ -98,7 +99,27 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    return NextResponse.json({ source: "supabase", application: result.data });
+    const payout30 = calculatePartnerPayout({
+      providerType,
+      rateIdr: corePayload.rate_30_min,
+      serviceKind: "chat_30",
+    });
+    const payout60 = calculatePartnerPayout({
+      providerType,
+      rateIdr: corePayload.rate_60_min,
+      serviceKind: "chat_60",
+    });
+
+    return NextResponse.json({
+      source: "supabase",
+      application: result.data,
+      payoutPreview: {
+        partnerSharePct: payout30.partnerSharePct,
+        platformFeePct: payout30.platformFeePct,
+        net30Idr: payout30.partnerNetIdr,
+        net60Idr: payout60.partnerNetIdr,
+      },
+    });
   } catch {
     return NextResponse.json(
       { error: "Terjadi kendala saat mengirim pendaftaran mitra." },

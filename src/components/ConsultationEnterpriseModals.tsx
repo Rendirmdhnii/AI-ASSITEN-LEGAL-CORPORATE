@@ -24,6 +24,10 @@ import {
   LEGAL_SPECIALTY_MAP,
   type LegalSpecialtyId,
 } from "@/lib/legal-practice-taxonomy";
+import {
+  CONSULTATION_FEE_SCHEDULE,
+  calculatePartnerPayout,
+} from "@/lib/consultation-pricing";
 import { triggerBlobDownload } from "@/lib/safe-download";
 
 export function CorporateWalletModal({
@@ -535,6 +539,136 @@ export function PartnerOnboardingModal({ onClose }: { onClose: () => void }) {
                   />
                 </div>
               </div>
+
+              {/* Live Earnings Simulator & Platform Technology Fee Schedule */}
+              {(() => {
+                const sim30 = calculatePartnerPayout({
+                  providerType,
+                  rateIdr: rate30,
+                  serviceKind: "chat_30",
+                });
+                const sim60 = calculatePartnerPayout({
+                  providerType,
+                  rateIdr: rate60,
+                  serviceKind: "chat_60",
+                });
+                return (
+                  <div className="space-y-3 rounded-xl border border-[#BFDBFE] bg-[#F8FAFC] p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-[#0B2545]">
+                        Simulasi Honorarium Bersih &amp; Biaya Teknologi Platform
+                      </p>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                          providerType === "law_firm"
+                            ? "bg-[#EFF6FF] text-[#1D4ED8]"
+                            : "bg-[#F0FDFA] text-[#0F766E]"
+                        }`}
+                      >
+                        {providerType === "law_firm"
+                          ? "Kantor Hukum (Law Firm): 78% Mitra · 22% Biaya Platform"
+                          : "Advokat Perseorangan: 75% Mitra · 25% Biaya Platform"}
+                      </span>
+                    </div>
+
+                    {/* Live 30 & 60 min calculations */}
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <div className="rounded-lg border border-[#DCE4EF] bg-white p-2.5">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
+                          Estimasi Sesi 30 Menit ({formatRupiahIdr(rate30)})
+                        </p>
+                        <p className="mt-1 text-sm font-bold text-[#047857]">
+                          {formatRupiahIdr(sim30.partnerNetIdr)}{" "}
+                          <span className="text-[10px] font-semibold text-[#475569]">
+                            bersih ({sim30.partnerSharePct}%)
+                          </span>
+                        </p>
+                        <p className="text-[10px] text-[#64748B]">
+                          Biaya Platform ({sim30.platformFeePct}%):{" "}
+                          {formatRupiahIdr(sim30.platformFeeIdr)}
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-[#DCE4EF] bg-white p-2.5">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
+                          Estimasi Sesi 60 Menit ({formatRupiahIdr(rate60)})
+                        </p>
+                        <p className="mt-1 text-sm font-bold text-[#047857]">
+                          {formatRupiahIdr(sim60.partnerNetIdr)}{" "}
+                          <span className="text-[10px] font-semibold text-[#475569]">
+                            bersih ({sim60.partnerSharePct}%)
+                          </span>
+                        </p>
+                        <p className="text-[10px] text-[#64748B]">
+                          Biaya Platform ({sim60.platformFeePct}%):{" "}
+                          {formatRupiahIdr(sim60.platformFeeIdr)}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* 3-Row Skema Pembayaran & Biaya Teknologi Platform Table */}
+                    <div className="overflow-hidden rounded-lg border border-[#DCE4EF] bg-white">
+                      <table className="w-full text-left text-[11px]">
+                        <thead className="bg-[#F1F5F9] text-[#475569]">
+                          <tr>
+                            <th className="px-2.5 py-1.5 font-semibold">
+                              Skema Layanan
+                            </th>
+                            <th className="px-2.5 py-1.5 text-right font-semibold">
+                              Bagian Mitra
+                            </th>
+                            <th className="px-2.5 py-1.5 text-right font-semibold">
+                              Biaya Platform
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#F1F5F9]">
+                          <tr>
+                            <td className="px-2.5 py-1.5 text-[#0B2545]">
+                              {CONSULTATION_FEE_SCHEDULE.individual.label}
+                            </td>
+                            <td className="px-2.5 py-1.5 text-right font-bold text-[#047857]">
+                              {CONSULTATION_FEE_SCHEDULE.individual.partnerSharePct}% Mitra
+                            </td>
+                            <td className="px-2.5 py-1.5 text-right font-semibold text-[#475569]">
+                              {CONSULTATION_FEE_SCHEDULE.individual.platformFeePct}% Biaya Teknologi Platform
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="px-2.5 py-1.5 text-[#0B2545]">
+                              {CONSULTATION_FEE_SCHEDULE.law_firm.label}
+                            </td>
+                            <td className="px-2.5 py-1.5 text-right font-bold text-[#047857]">
+                              {CONSULTATION_FEE_SCHEDULE.law_firm.partnerSharePct}% Mitra
+                            </td>
+                            <td className="px-2.5 py-1.5 text-right font-semibold text-[#475569]">
+                              {CONSULTATION_FEE_SCHEDULE.law_firm.platformFeePct}% Biaya Teknologi Platform
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="px-2.5 py-1.5 text-[#0B2545]">
+                              {CONSULTATION_FEE_SCHEDULE.doc_review_corporate.label}
+                            </td>
+                            <td className="px-2.5 py-1.5 text-right font-bold text-[#047857]">
+                              {CONSULTATION_FEE_SCHEDULE.doc_review_corporate.partnerSharePct}% Mitra
+                            </td>
+                            <td className="px-2.5 py-1.5 text-right font-semibold text-[#475569]">
+                              {CONSULTATION_FEE_SCHEDULE.doc_review_corporate.platformFeePct}% Biaya Teknologi Platform
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <p className="text-[11px] leading-relaxed text-[#475569]">
+                      Mitra bebas menentukan tarif konsultasi sendiri. Biaya
+                      Layanan Teknologi Platform mencakup akuisisi &amp;
+                      distribusi klien, infrastruktur ruang konsultasi
+                      multimedia, sistem Escrow, serta otomasi pencatatan dan
+                      pencairan honorarium.
+                    </p>
+                  </div>
+                );
+              })()}
 
               {/* KTPA & BAS Upload */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

@@ -32,6 +32,7 @@ import {
   type LawyerPricingPackage,
   type PartnerLawFirm,
 } from "@/lib/partner-lawyers";
+import { calculatePartnerPayout } from "@/lib/consultation-pricing";
 import {
   LEGAL_SPECIALTY_MAP,
   PRACTICE_GROUP_MAP,
@@ -128,10 +129,16 @@ export function ConsultationCheckoutModal({
   const [confirmedSession, setConfirmedSession] =
     useState<ConsultationSession | null>(null);
 
+  const payoutBreakdown = calculatePartnerPayout({
+    providerType: lawyer.providerType,
+    rateIdr: selectedPkg.isCustomQuote ? 0 : selectedPkg.priceIdr,
+    serviceKind: selectedPkg.id,
+  });
+
   const totalIdr =
     selectedPkg.isCustomQuote || paymentMethod === "corporate_quota"
       ? 0
-      : selectedPkg.priceIdr + selectedPkg.platformFeeIdr;
+      : payoutBreakdown.clientTotalIdr;
 
   const handleRunConflictCheck = () => {
     setConflictChecked(true);
@@ -162,8 +169,8 @@ export function ConsultationCheckoutModal({
       packageName: selectedPkg.name,
       durationMinutes: selectedPkg.durationMinutes,
       lawyerFeeIdr: selectedPkg.priceIdr,
-      platformFeeIdr: selectedPkg.platformFeeIdr,
-      totalIdr: selectedPkg.priceIdr + selectedPkg.platformFeeIdr,
+      platformFeeIdr: payoutBreakdown.clientEscrowAdminFeeIdr,
+      totalIdr: payoutBreakdown.clientTotalIdr,
       paymentMethod,
       clientName: clientName.trim() || "Klien LexaNusa",
       caseTopic: finalTopic,
@@ -686,10 +693,10 @@ export function ConsultationCheckoutModal({
                   </div>
                   <div className="flex justify-between">
                     <dt className="text-[#475569]">
-                      Biaya Layanan &amp; Rekening Escrow
+                      Biaya Admin Escrow &amp; Gateway Pembayaran
                     </dt>
                     <dd className="font-semibold text-[#0B2545]">
-                      {formatRupiahIdr(selectedPkg.platformFeeIdr)}
+                      {formatRupiahIdr(payoutBreakdown.clientEscrowAdminFeeIdr)}
                     </dd>
                   </div>
                   <div className="flex justify-between border-t border-[#DCE4EF] pt-2 text-sm">
