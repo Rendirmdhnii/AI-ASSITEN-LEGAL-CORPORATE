@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import {
-  PARTNER_LAW_FIRMS,
+  ALL_PARTNER_PROVIDERS,
   type PartnerLawFirm,
+  type ProviderType,
 } from "@/lib/partner-lawyers";
 import type {
   LegalSpecialtyId,
@@ -11,7 +12,7 @@ import type {
 
 export const runtime = "nodejs";
 
-function toCoreFirmRow(f: PartnerLawFirm) {
+function toCoreProviderRow(f: PartnerLawFirm) {
   return {
     id: f.id,
     name: f.name,
@@ -34,9 +35,10 @@ function toCoreFirmRow(f: PartnerLawFirm) {
   };
 }
 
-function toExtendedFirmRow(f: PartnerLawFirm) {
+function toExtendedProviderRow(f: PartnerLawFirm) {
   return {
-    ...toCoreFirmRow(f),
+    ...toCoreProviderRow(f),
+    provider_type: f.providerType,
     firm_type: f.firmType,
     practice_groups: f.practiceGroups,
     specialty_ids: f.specialtyIds,
@@ -45,12 +47,16 @@ function toExtendedFirmRow(f: PartnerLawFirm) {
   };
 }
 
-function mergeRowWithCatalog(row: Record<string, unknown>): PartnerLawFirm | null {
-  const catalog = PARTNER_LAW_FIRMS.find((p) => p.id === row.id);
+function mergeRowWithCatalog(
+  row: Record<string, unknown>
+): PartnerLawFirm | null {
+  const catalog = ALL_PARTNER_PROVIDERS.find((p) => p.id === row.id);
   if (!catalog) return null;
 
   return {
     ...catalog,
+    providerType:
+      (row.provider_type as ProviderType) ?? catalog.providerType,
     name: String(row.name ?? catalog.name),
     lawFirm: String(row.law_firm ?? catalog.lawFirm),
     firmType: String(row.firm_type ?? catalog.firmType),
@@ -89,7 +95,7 @@ export async function GET() {
   if (!sb) {
     return NextResponse.json({
       source: "local_fallback",
-      lawyers: PARTNER_LAW_FIRMS,
+      lawyers: ALL_PARTNER_PROVIDERS,
     });
   }
 
@@ -103,25 +109,29 @@ export async function GET() {
     if (readErr) {
       return NextResponse.json({
         source: "local_fallback",
-        lawyers: PARTNER_LAW_FIRMS,
+        lawyers: ALL_PARTNER_PROVIDERS,
       });
     }
 
-    const firmIds = new Set(PARTNER_LAW_FIRMS.map((f) => f.id));
-    const existingFirmRows = (existing ?? []).filter((r) =>
-      firmIds.has(String(r.id))
+    const catalogIds = new Set(ALL_PARTNER_PROVIDERS.map((f) => f.id));
+    const existingCatalogRows = (existing ?? []).filter((r) =>
+      catalogIds.has(String(r.id))
     );
 
-    if (existingFirmRows.length < PARTNER_LAW_FIRMS.length) {
-      // Try extended columns first; gracefully fall back to core columns if DB not yet migrated
+    // Seed all 16 providers (8 Law Firms + 8 Solo Advocates) if any are missing
+    if (existingCatalogRows.length < ALL_PARTNER_PROVIDERS.length) {
       const { error: extErr } = await sb
         .from("partner_lawyers")
-        .upsert(PARTNER_LAW_FIRMS.map(toExtendedFirmRow), { onConflict: "id" });
+        .upsert(ALL_PARTNER_PROVIDERS.map(toExtendedProviderRow), {
+          onConflict: "id",
+        });
 
       if (extErr) {
         await sb
           .from("partner_lawyers")
-          .upsert(PARTNER_LAW_FIRMS.map(toCoreFirmRow), { onConflict: "id" });
+          .upsert(ALL_PARTNER_PROVIDERS.map(toCoreProviderRow), {
+            onConflict: "id",
+          });
       }
 
       const { data: seeded } = await sb
@@ -136,22 +146,22 @@ export async function GET() {
 
       return NextResponse.json({
         source: "supabase",
-        lawyers: merged.length > 0 ? merged : PARTNER_LAW_FIRMS,
+        lawyers: merged.length > 0 ? merged : ALL_PARTNER_PROVIDERS,
       });
     }
 
-    const merged = existingFirmRows
+    const merged = existingCatalogRows
       .map(mergeRowWithCatalog)
       .filter((x): x is PartnerLawFirm => x !== null);
 
     return NextResponse.json({
       source: "supabase",
-      lawyers: merged.length > 0 ? merged : PARTNER_LAW_FIRMS,
+      lawyers: merged.length > 0 ? merged : ALL_PARTNER_PROVIDERS,
     });
   } catch {
     return NextResponse.json({
       source: "local_fallback",
-      lawyers: PARTNER_LAW_FIRMS,
+      lawyers: ALL_PARTNER_PROVIDERS,
     });
   }
 }

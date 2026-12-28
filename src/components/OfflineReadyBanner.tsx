@@ -75,7 +75,7 @@ export function OfflineReadyBanner() {
   if (!isOffline && (!installPrompt || dismissed)) return null;
 
   return (
-    <div className="no-print pointer-events-none fixed bottom-6 right-5 z-50 flex max-w-md flex-col items-end gap-2">
+    <div className="no-print pointer-events-none fixed bottom-4 left-4 z-40 flex max-w-md flex-col items-start gap-2">
       {isOffline && (
         <div
           role="status"

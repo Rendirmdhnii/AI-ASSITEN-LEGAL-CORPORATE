@@ -3,9 +3,10 @@
 -- Compliant with UU Advokat No. 18/2003 (Pasal 19) & UU PDP No. 27/2022
 -- =============================================================================
 
--- 1. Partner Law Firms Directory (Multi-Group & Multi-Specialty)
+-- 1. Partner Law Firms & Solo Advocates Directory (Multi-Group & Multi-Specialty)
 create table if not exists public.partner_lawyers (
   id text primary key,
+  provider_type text not null default 'law_firm' check (provider_type in ('law_firm', 'individual')),
   name text not null,
   law_firm text not null,
   firm_type text default 'Full-Service Law Firm',
@@ -88,9 +89,10 @@ create table if not exists public.consultation_messages (
   created_at timestamptz not null default now()
 );
 
--- 5. Partner Law Firm & Advocate Onboarding Applications
+-- 5. Partner Law Firm & Solo Advocate Onboarding Applications
 create table if not exists public.advocate_applications (
   id uuid primary key default gen_random_uuid(),
+  provider_type text not null default 'individual' check (provider_type in ('law_firm', 'individual')),
   full_name text not null,
   law_firm_name text,
   bar_association text not null,

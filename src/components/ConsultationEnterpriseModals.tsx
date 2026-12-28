@@ -7,6 +7,7 @@ import {
   Download,
   Scale,
   Upload,
+  User,
   Wallet,
   X,
 } from "lucide-react";
@@ -195,7 +196,11 @@ export function CorporateWalletModal({
 }
 
 export function PartnerOnboardingModal({ onClose }: { onClose: () => void }) {
+  const [providerType, setProviderType] = useState<"law_firm" | "individual">(
+    "individual"
+  );
   const [lawFirmName, setLawFirmName] = useState("");
+  const [teamSize, setTeamSize] = useState("3");
   const [fullName, setFullName] = useState("");
   const [barAssociation, setBarAssociation] = useState("PERADI");
   const [licenseNumber, setLicenseNumber] = useState("");
@@ -255,6 +260,7 @@ export function PartnerOnboardingModal({ onClose }: { onClose: () => void }) {
         .join(", ");
 
       const rec = await ConsultationStore.submitApplicationLive({
+        providerType,
         fullName: fullName.trim(),
         barAssociation,
         licenseNumber: licenseNumber.trim(),
@@ -267,7 +273,10 @@ export function PartnerOnboardingModal({ onClose }: { onClose: () => void }) {
         basFileName: basFileName || undefined,
         ktpaUrl,
         basUrl,
-        lawFirmName: lawFirmName.trim() || undefined,
+        lawFirmName:
+          providerType === "law_firm"
+            ? lawFirmName.trim() || "Kantor Hukum Mitra"
+            : "Praktik Mandiri",
         practiceGroups,
         specialtyIds: finalSpecs,
       });
@@ -388,18 +397,81 @@ export function PartnerOnboardingModal({ onClose }: { onClose: () => void }) {
                 </div>
               </div>
 
-              <div>
-                <label className="mb-1 block font-semibold text-[#0B2545]">
-                  Nama Kantor Hukum / Law Firm
-                </label>
-                <input
-                  type="text"
-                  value={lawFirmName}
-                  onChange={(e) => setLawFirmName(e.target.value)}
-                  placeholder="Contoh: Nusantara Corporate & Dispute Partners (opsional jika praktik mandiri)"
-                  className="w-full rounded-lg border border-[#DCE4EF] px-3 py-2 text-[#0B2545]"
-                />
+              {/* 2-Card Provider Type Selector */}
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setProviderType("individual")}
+                  className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition ${
+                    providerType === "individual"
+                      ? "border-[#0F766E] bg-[#F0FDFA] ring-1 ring-[#0F766E]"
+                      : "border-[#DCE4EF] bg-white hover:border-[#99F6E4]"
+                  }`}
+                >
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0F766E] text-white">
+                    <User className="h-4 w-4" strokeWidth={1.8} />
+                  </span>
+                  <div>
+                    <p className="text-xs font-bold text-[#0B2545]">
+                      Advokat Perseorangan
+                    </p>
+                    <p className="text-[11px] text-[#475569]">
+                      Praktik Mandiri · tarif konsultasi langsung.
+                    </p>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setProviderType("law_firm")}
+                  className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition ${
+                    providerType === "law_firm"
+                      ? "border-[#1D4ED8] bg-[#EFF6FF] ring-1 ring-[#1D4ED8]"
+                      : "border-[#DCE4EF] bg-white hover:border-[#93C5FD]"
+                  }`}
+                >
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1D4ED8] text-white">
+                    <Building2 className="h-4 w-4" strokeWidth={1.8} />
+                  </span>
+                  <div>
+                    <p className="text-xs font-bold text-[#0B2545]">
+                      Kantor Hukum (Law Firm)
+                    </p>
+                    <p className="text-[11px] text-[#475569]">
+                      Tim multi-advokat &amp; multi-spesialisasi.
+                    </p>
+                  </div>
+                </button>
               </div>
+
+              {providerType === "law_firm" && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block font-semibold text-[#0B2545]">
+                      Nama Kantor Hukum / Law Firm
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={lawFirmName}
+                      onChange={(e) => setLawFirmName(e.target.value)}
+                      placeholder="Contoh: Nusantara Corporate & Dispute Partners"
+                      className="w-full rounded-lg border border-[#DCE4EF] px-3 py-2 text-[#0B2545]"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-[#0B2545]">
+                      Jumlah Advokat
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={teamSize}
+                      onChange={(e) => setTeamSize(e.target.value)}
+                      className="w-full rounded-lg border border-[#DCE4EF] px-3 py-2 text-[#0B2545]"
+                    />
+                  </div>
+                </div>
+              )}
 
               <div className="space-y-2 rounded-xl border border-[#DCE4EF] bg-[#F8FAFC] p-3">
                 <label className="block font-semibold text-[#0B2545]">

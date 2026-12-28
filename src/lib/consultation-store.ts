@@ -645,6 +645,7 @@ export const ConsultationStore = {
 
   async submitApplicationLive(
     app: Omit<AdvocateApplicationRecord, "id" | "submittedAt" | "status"> & {
+      providerType?: "law_firm" | "individual";
       ktpaUrl?: string;
       basUrl?: string;
       lawFirmName?: string;
@@ -658,6 +659,7 @@ export const ConsultationStore = {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          providerType: app.providerType || "individual",
           fullName: app.fullName,
           lawFirmName: app.lawFirmName,
           barAssociation: app.barAssociation,

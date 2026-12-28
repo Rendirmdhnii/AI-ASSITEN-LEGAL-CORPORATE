@@ -14,6 +14,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = (await req.json()) as {
+      providerType?: "law_firm" | "individual";
       fullName?: string;
       lawFirmName?: string;
       barAssociation?: string;
@@ -62,9 +63,13 @@ export async function POST(req: NextRequest) {
       status: "pending",
     };
 
+    const providerType =
+      body.providerType === "law_firm" ? "law_firm" : "individual";
     const extendedPayload = {
       ...corePayload,
-      law_firm_name: lawFirmName || null,
+      provider_type: providerType,
+      law_firm_name:
+        providerType === "law_firm" ? lawFirmName || null : "Praktik Mandiri",
       practice_groups: Array.isArray(body.practiceGroups)
         ? body.practiceGroups
         : [],

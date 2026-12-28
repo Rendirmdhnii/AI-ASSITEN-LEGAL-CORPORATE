@@ -459,65 +459,69 @@ export function ConsultationCheckoutModal({
                 </p>
               </div>
 
-              {/* 2. Choose Advocate / Partner inside this Law Firm */}
-              <div className="space-y-2">
-                <p className="text-xs font-bold text-[#0B2545]">
-                  2. Pilih Advokat / Partner di {lawyer.name}:
-                </p>
+              {/* 2. Choose Advocate / Partner inside Law Firm (SKIPPED for Solo Advocate!) */}
+              {lawyer.providerType === "law_firm" && (
                 <div className="space-y-2">
-                  {lawyer.teamAdvocates.map((adv) => {
-                    const active = selectedAdvocate.id === adv.id;
-                    const coversSelected = adv.specialtyIds.includes(
-                      selectedSpecialtyId
-                    );
-                    return (
-                      <button
-                        key={adv.id}
-                        type="button"
-                        onClick={() => handleSelectAdvocate(adv)}
-                        className={`flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left transition ${
-                          active
-                            ? "border-[#1D4ED8] bg-[#EFF6FF]/60 ring-1 ring-[#1D4ED8]"
-                            : "border-[#DCE4EF] bg-white hover:border-[#93C5FD]"
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <p className="text-xs font-bold text-[#0B2545]">
-                              {adv.name}
-                            </p>
-                            <span className="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-semibold text-[#475569]">
-                              {adv.role}
-                            </span>
-                            {coversSelected && (
-                              <span className="rounded bg-[#ECFDF5] px-1.5 py-0.5 text-[10px] font-semibold text-[#047857]">
-                                Sesuai Bidang Dipilih
+                  <p className="text-xs font-bold text-[#0B2545]">
+                    2. Pilih Advokat / Partner di {lawyer.name}:
+                  </p>
+                  <div className="space-y-2">
+                    {lawyer.teamAdvocates.map((adv) => {
+                      const active = selectedAdvocate.id === adv.id;
+                      const coversSelected = adv.specialtyIds.includes(
+                        selectedSpecialtyId
+                      );
+                      return (
+                        <button
+                          key={adv.id}
+                          type="button"
+                          onClick={() => handleSelectAdvocate(adv)}
+                          className={`flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left transition ${
+                            active
+                              ? "border-[#1D4ED8] bg-[#EFF6FF]/60 ring-1 ring-[#1D4ED8]"
+                              : "border-[#DCE4EF] bg-white hover:border-[#93C5FD]"
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <p className="text-xs font-bold text-[#0B2545]">
+                                {adv.name}
+                              </p>
+                              <span className="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-semibold text-[#475569]">
+                                {adv.role}
                               </span>
-                            )}
+                              {coversSelected && (
+                                <span className="rounded bg-[#ECFDF5] px-1.5 py-0.5 text-[10px] font-semibold text-[#047857]">
+                                  Sesuai Bidang Dipilih
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-0.5 text-[11px] text-[#64748B]">
+                              {adv.barAssociation} · {adv.experienceYears} thn ·{" "}
+                              {adv.specialtyIds
+                                .map((s) => LEGAL_SPECIALTY_MAP[s]?.label)
+                                .join(", ")}
+                            </p>
                           </div>
-                          <p className="mt-0.5 text-[11px] text-[#64748B]">
-                            {adv.barAssociation} · {adv.experienceYears} thn ·{" "}
-                            {adv.specialtyIds
-                              .map((s) => LEGAL_SPECIALTY_MAP[s]?.label)
-                              .join(", ")}
-                          </p>
-                        </div>
-                        <div className="shrink-0 text-right">
-                          <p className="text-xs font-bold text-[#1D4ED8]">
-                            {formatRupiahIdr(adv.pricingPackages[0].priceIdr)}
-                          </p>
-                          <p className="text-[10px] text-[#64748B]">/ 30 mnt</p>
-                        </div>
-                      </button>
-                    );
-                  })}
+                          <div className="shrink-0 text-right">
+                            <p className="text-xs font-bold text-[#1D4ED8]">
+                              {formatRupiahIdr(adv.pricingPackages[0].priceIdr)}
+                            </p>
+                            <p className="text-[10px] text-[#64748B]">/ 30 mnt</p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              )}
 
-              {/* 3. Selectable Transparent Pricing Packages for Chosen Advocate */}
+              {/* 2 or 3. Selectable Transparent Pricing Packages for Chosen Advocate */}
               <div className="space-y-2">
                 <p className="text-xs font-bold text-[#0B2545]">
-                  3. Pilih Paket Tarif Konsultasi ({selectedAdvocate.name}):
+                  {lawyer.providerType === "individual"
+                    ? `2. Pilih Paket Tarif Konsultasi (${selectedAdvocate.name}):`
+                    : `3. Pilih Paket Tarif Konsultasi (${selectedAdvocate.name}):`}
                 </p>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {selectedAdvocate.pricingPackages.map((pkg) => {

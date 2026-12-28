@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
   Award,
+  Briefcase,
   Building2,
   CheckCircle2,
   Clock,
@@ -15,8 +16,8 @@ import {
   MessageSquare,
   Scale,
   Search,
-  ShieldCheck,
   Star,
+  User,
   UserPlus,
   Users,
   Wallet,
@@ -32,9 +33,10 @@ import {
   type PracticeGroupId,
 } from "@/lib/legal-practice-taxonomy";
 import {
-  PARTNER_LAW_FIRMS,
+  ALL_PARTNER_PROVIDERS,
   formatRupiahIdr,
   type PartnerLawFirm,
+  type ProviderType,
 } from "@/lib/partner-lawyers";
 import {
   ConsultationStore,
@@ -64,6 +66,9 @@ export function LawyerMarketplace({
   onRoomActiveChange,
 }: LawyerMarketplaceProps) {
   const [searchQuery, setSearchQuery] = useState("");
+  const [providerFilter, setProviderFilter] = useState<"all" | ProviderType>(
+    "all"
+  );
   const [activeGroup, setActiveGroup] = useState<"all" | PracticeGroupId>("all");
   const [selectedSpecialties, setSelectedSpecialties] = useState<
     LegalSpecialtyId[]
@@ -71,7 +76,7 @@ export function LawyerMarketplace({
   const [onlineOnly, setOnlineOnly] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>("rekomendasi");
 
-  const [firms, setFirms] = useState<PartnerLawFirm[]>(PARTNER_LAW_FIRMS);
+  const [firms, setFirms] = useState<PartnerLawFirm[]>(ALL_PARTNER_PROVIDERS);
   const [sessions, setSessions] = useState<ConsultationSession[]>([]);
   const [wallet, setWallet] = useState<CorporateWalletState>(
     getDefaultCorporateWallet
@@ -155,6 +160,9 @@ export function LawyerMarketplace({
     const q = searchQuery.trim().toLowerCase();
 
     const list = firms.filter((firm) => {
+      if (providerFilter !== "all" && firm.providerType !== providerFilter) {
+        return false;
+      }
       if (onlineOnly && firm.status !== "online") return false;
 
       if (activeGroup !== "all" && !firm.practiceGroups.includes(activeGroup)) {
@@ -223,14 +231,22 @@ export function LawyerMarketplace({
       return diff !== 0 ? diff : b.rating - a.rating;
     });
     return sorted;
-  }, [firms, searchQuery, activeGroup, selectedSpecialties, onlineOnly, sortMode]);
+  }, [
+    firms,
+    providerFilter,
+    searchQuery,
+    activeGroup,
+    selectedSpecialties,
+    onlineOnly,
+    sortMode,
+  ]);
 
   const activeFirm = useMemo(() => {
     if (!activeSession) return null;
     return (
       firms.find((f) => f.id === activeSession.lawyerId) ??
-      PARTNER_LAW_FIRMS.find((f) => f.id === activeSession.lawyerId) ??
-      PARTNER_LAW_FIRMS[0]
+      ALL_PARTNER_PROVIDERS.find((f) => f.id === activeSession.lawyerId) ??
+      ALL_PARTNER_PROVIDERS[0]
     );
   }, [activeSession, firms]);
 
@@ -305,10 +321,14 @@ export function LawyerMarketplace({
   }
 
   const remainingQuota = Math.max(0, wallet.totalQuota - wallet.usedQuota);
-  const totalAdvocates = firms.reduce(
-    (sum, f) => sum + f.teamAdvocates.length,
-    0
-  );
+  const lawFirmCount = firms.filter((f) => f.providerType === "law_firm").length;
+  const soloCount = firms.filter((f) => f.providerType === "individual").length;
+  const filteredLawFirmCount = filteredFirms.filter(
+    (f) => f.providerType === "law_firm"
+  ).length;
+  const filteredSoloCount = filteredFirms.filter(
+    (f) => f.providerType === "individual"
+  ).length;
 
   return (
     <div className="min-h-screen bg-[#F4F7FB]">
@@ -325,19 +345,19 @@ export function LawyerMarketplace({
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl space-y-3">
               <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-semibold text-[#BFDBFE]">
-                <Building2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-                Direktori Kantor Hukum / Law Firm Mitra · 3 Kelompok &amp; 20
+                <Scale className="h-3.5 w-3.5" strokeWidth={1.75} />
+                Kantor Hukum &amp; Advokat Perseorangan · 3 Kelompok &amp; 20
                 Spesialisasi
               </div>
               <h1 className="font-serif text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                Konsultasi Kantor Hukum &amp; Advokat Mitra — Lintas Bidang,
+                Konsultasi Advokat &amp; Kantor Hukum Mitra — Lintas Bidang,
                 Transparan, Real-Time
               </h1>
               <p className="text-sm leading-relaxed text-[#CBD5E1]">
-                Temukan Kantor Hukum multi-spesialisasi dan pilih langsung
-                Partner atau Advokat yang tepat. Chat, kirim Pesan Suara, dan
-                bagikan bukti lintas perangkat, lalu ubah hasil nasihat menjadi
-                dokumen resmi di Studio Berkas.
+                Pilih Kantor Hukum multi-spesialisasi untuk perkara kompleks
+                atau konsultasi langsung dengan Advokat Perseorangan (Praktik
+                Mandiri) bertarif terjangkau. Chat, Pesan Suara, dan lampiran
+                terhubung langsung ke Studio Berkas.
               </p>
             </div>
 
@@ -373,7 +393,7 @@ export function LawyerMarketplace({
                   className="h-3.5 w-3.5 text-[#1D4ED8]"
                   strokeWidth={1.75}
                 />
-                Daftarkan Kantor Hukum
+                Gabung Jadi Mitra
               </button>
             </div>
           </div>
@@ -383,8 +403,8 @@ export function LawyerMarketplace({
             {[
               {
                 icon: Building2,
-                title: `${firms.length} Kantor Hukum · ${totalAdvocates} Advokat`,
-                desc: "Satu firma dapat mencakup lintas kelompok & banyak spesialisasi.",
+                title: `${lawFirmCount} Kantor Hukum · ${soloCount} Advokat Perseorangan`,
+                desc: "Pilih tim firma lintas bidang atau praktik mandiri bertarif langsung.",
               },
               {
                 icon: CheckCircle2,
@@ -596,23 +616,92 @@ export function LawyerMarketplace({
           </div>
         </div>
 
-        {/* RESULTS COUNT BAR */}
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#475569]">
-          <p>
-            Menampilkan{" "}
-            <strong className="text-[#0B2545]">{filteredFirms.length}</strong>{" "}
-            Kantor Hukum Mitra Terkurasi
-          </p>
-          {sessions.length > 0 && (
+        {/* PROVIDER-TYPE SWITCHER + RESULTS COUNT BAR */}
+        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div
+            className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#DCE4EF] bg-white p-1 shadow-xs"
+            role="tablist"
+            aria-label="Filter jenis mitra hukum"
+          >
             <button
               type="button"
-              onClick={() => void handleOpenSessionLive(sessions[0], "client")}
-              className="inline-flex items-center gap-1.5 font-semibold text-[#1D4ED8] hover:underline"
+              onClick={() => setProviderFilter("all")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                providerFilter === "all"
+                  ? "bg-[#0B2545] text-white"
+                  : "text-[#475569] hover:bg-[#F4F7FB] hover:text-[#0B2545]"
+              }`}
             >
-              Lanjutkan Sesi Terakhir ({sessions[0].ticketNumber})
-              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+              Semua Mitra ({firms.length})
             </button>
-          )}
+            <button
+              type="button"
+              onClick={() => setProviderFilter("law_firm")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                providerFilter === "law_firm"
+                  ? "bg-[#1D4ED8] text-white"
+                  : "text-[#475569] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
+              }`}
+            >
+              <Building2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+              Kantor Hukum (Law Firm) ({lawFirmCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setProviderFilter("individual")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                providerFilter === "individual"
+                  ? "bg-[#0F766E] text-white"
+                  : "text-[#475569] hover:bg-[#F0FDFA] hover:text-[#0F766E]"
+              }`}
+            >
+              <User className="h-3.5 w-3.5" strokeWidth={1.75} />
+              Advokat Perseorangan ({soloCount})
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[#475569]">
+            <p>
+              {providerFilter === "all" ? (
+                <>
+                  Menampilkan{" "}
+                  <strong className="text-[#0B2545]">
+                    {filteredFirms.length} Mitra Terkurasi
+                  </strong>{" "}
+                  ({filteredLawFirmCount} Kantor Hukum · {filteredSoloCount}{" "}
+                  Advokat Perseorangan)
+                </>
+              ) : providerFilter === "law_firm" ? (
+                <>
+                  Menampilkan{" "}
+                  <strong className="text-[#0B2545]">
+                    {filteredLawFirmCount} Kantor Hukum
+                  </strong>{" "}
+                  Mitra Terkurasi
+                </>
+              ) : (
+                <>
+                  Menampilkan{" "}
+                  <strong className="text-[#0B2545]">
+                    {filteredSoloCount} Advokat Perseorangan
+                  </strong>{" "}
+                  Terkurasi
+                </>
+              )}
+            </p>
+            {sessions.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  void handleOpenSessionLive(sessions[0], "client")
+                }
+                className="inline-flex items-center gap-1.5 font-semibold text-[#1D4ED8] hover:underline"
+              >
+                Lanjutkan Sesi Terakhir ({sessions[0].ticketNumber})
+                <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+              </button>
+            )}
+          </div>
         </div>
 
         {/* LAW FIRM GRID */}
@@ -684,18 +773,25 @@ export function LawyerMarketplace({
               const preselectedSpec = selectedSpecialties.find((s) =>
                 firm.specialtyIds.includes(s)
               );
+              const isSolo = firm.providerType === "individual";
 
               return (
                 <article
                   key={firm.id}
-                  className="flex flex-col justify-between rounded-2xl border border-[#DCE4EF] bg-white p-5 shadow-xs transition hover:border-[#BFDBFE] hover:shadow-md"
+                  className={`flex flex-col justify-between rounded-2xl border bg-white p-5 shadow-xs transition hover:shadow-md ${
+                    isSolo
+                      ? "border-[#DCE4EF] hover:border-[#99F6E4]"
+                      : "border-[#DCE4EF] hover:border-[#BFDBFE]"
+                  }`}
                 >
                   <div>
-                    {/* Header: Firm Emblem + Firm Name + Type + Online Badge */}
+                    {/* Header: Distinct Circular Avatar for Solo vs Rounded-Square Emblem for Law Firm */}
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-start gap-3">
                         <div
-                          className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-sm font-bold ${firm.avatarBg} ${firm.avatarText}`}
+                          className={`relative flex h-12 w-12 shrink-0 items-center justify-center text-sm font-bold ${
+                            isSolo ? "rounded-full ring-2 ring-[#CCFBF1]" : "rounded-xl"
+                          } ${firm.avatarBg} ${firm.avatarText}`}
                         >
                           {firm.initials}
                           <span
@@ -707,10 +803,17 @@ export function LawyerMarketplace({
                             {firm.name}
                           </h2>
                           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
-                            <span className="rounded bg-[#F1F5F9] px-2 py-0.5 font-semibold text-[#0B2545]">
-                              {firm.firmType} · {firm.practiceGroups.length}{" "}
-                              Kelompok Bidang
-                            </span>
+                            {isSolo ? (
+                              <span className="inline-flex items-center gap-1 rounded border border-[#99F6E4] bg-[#F0FDFA] px-2 py-0.5 font-semibold text-[#0F766E]">
+                                <User className="h-3 w-3" strokeWidth={1.75} />
+                                Advokat Perseorangan · Praktik Mandiri
+                              </span>
+                            ) : (
+                              <span className="rounded bg-[#F1F5F9] px-2 py-0.5 font-semibold text-[#0B2545]">
+                                {firm.firmType} · {firm.practiceGroups.length}{" "}
+                                Kelompok Bidang
+                              </span>
+                            )}
                             <span className="inline-flex items-center gap-0.5 rounded bg-[#ECFDF5] px-1.5 py-0.5 font-semibold text-[#047857]">
                               <Award className="h-3 w-3" strokeWidth={1.75} />
                               {firm.barAssociation} · {firm.licenseStatus}
@@ -726,7 +829,7 @@ export function LawyerMarketplace({
                       </span>
                     </div>
 
-                    {/* Meta Row: Branches, Rating, Team Count, SLA */}
+                    {/* Meta Row: City/Branches, Rating, Team Count or Experience, SLA */}
                     <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-y border-[#F1F5F9] py-2.5 text-xs text-[#475569]">
                       <span className="inline-flex items-center gap-1 font-medium text-[#0B2545]">
                         <MapPin
@@ -745,13 +848,23 @@ export function LawyerMarketplace({
                           ({firm.completedSessions} sesi)
                         </span>
                       </span>
-                      <span className="inline-flex items-center gap-1">
-                        <Users
-                          className="h-3.5 w-3.5 text-[#1D4ED8]"
-                          strokeWidth={1.75}
-                        />
-                        {firm.teamAdvocates.length} Advokat Aktif
-                      </span>
+                      {isSolo ? (
+                        <span className="inline-flex items-center gap-1">
+                          <Briefcase
+                            className="h-3.5 w-3.5 text-[#0F766E]"
+                            strokeWidth={1.75}
+                          />
+                          {firm.experienceYears} tahun praktik
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1">
+                          <Users
+                            className="h-3.5 w-3.5 text-[#1D4ED8]"
+                            strokeWidth={1.75}
+                          />
+                          {firm.teamAdvocates.length} Advokat Aktif
+                        </span>
+                      )}
                       <span className="inline-flex items-center gap-1">
                         <Clock
                           className="h-3.5 w-3.5 text-[#64748B]"
@@ -815,23 +928,37 @@ export function LawyerMarketplace({
                       )}
                     </div>
 
-                    {/* Compact Team Preview Strip */}
-                    {leadAdvocate && (
-                      <div className="mt-3 flex items-center gap-2 rounded-lg bg-[#F8FAFC] px-2.5 py-1.5 text-[11px] text-[#475569]">
-                        <Scale
-                          className="h-3.5 w-3.5 shrink-0 text-[#1D4ED8]"
-                          strokeWidth={1.75}
-                        />
-                        <span className="truncate">
-                          Tim Advokat:{" "}
-                          <strong className="text-[#0B2545]">
-                            {leadAdvocate.name}
-                          </strong>{" "}
-                          ({leadAdvocate.role})
-                          {otherAdvCount > 0 &&
-                            ` + ${otherAdvCount} advokat lainnya`}
-                        </span>
+                    {/* Solo Bio + Education OR Law Firm Team Preview Strip */}
+                    {isSolo ? (
+                      <div className="mt-3 space-y-1 text-xs text-[#475569]">
+                        <p className="line-clamp-2 leading-relaxed">
+                          {firm.bio}
+                        </p>
+                        <p className="text-[11px] text-[#64748B]">
+                          Pendidikan:{" "}
+                          <strong className="font-medium text-[#0B2545]">
+                            {firm.education}
+                          </strong>
+                        </p>
                       </div>
+                    ) : (
+                      leadAdvocate && (
+                        <div className="mt-3 flex items-center gap-2 rounded-lg bg-[#F8FAFC] px-2.5 py-1.5 text-[11px] text-[#475569]">
+                          <Scale
+                            className="h-3.5 w-3.5 shrink-0 text-[#1D4ED8]"
+                            strokeWidth={1.75}
+                          />
+                          <span className="truncate">
+                            Tim Advokat:{" "}
+                            <strong className="text-[#0B2545]">
+                              {leadAdvocate.name}
+                            </strong>{" "}
+                            ({leadAdvocate.role})
+                            {otherAdvCount > 0 &&
+                              ` + ${otherAdvCount} advokat lainnya`}
+                          </span>
+                        </div>
+                      )
                     )}
                   </div>
 
@@ -843,15 +970,21 @@ export function LawyerMarketplace({
                           Tarif Konsultasi (30 Mnt)
                         </p>
                         <p className="text-sm font-bold text-[#0B2545]">
-                          Mulai {formatRupiahIdr(pkg30.priceIdr)}
+                          {isSolo ? "" : "Mulai "}
+                          {formatRupiahIdr(pkg30.priceIdr)}
                         </p>
                       </div>
                       <div className="border-l border-[#DCE4EF] pl-2.5">
                         <p className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
                           Telaah 1 Dokumen
                         </p>
-                        <p className="text-sm font-bold text-[#1D4ED8]">
-                          Mulai {formatRupiahIdr(pkgDoc.priceIdr)}
+                        <p
+                          className={`text-sm font-bold ${
+                            isSolo ? "text-[#0F766E]" : "text-[#1D4ED8]"
+                          }`}
+                        >
+                          {isSolo ? "" : "Mulai "}
+                          {formatRupiahIdr(pkgDoc.priceIdr)}
                         </p>
                       </div>
                     </div>
@@ -868,7 +1001,9 @@ export function LawyerMarketplace({
                         }
                         className="flex-1 rounded-xl border border-[#DCE4EF] bg-white px-3 py-2 text-xs font-semibold text-[#0B2545] transition hover:bg-[#F4F7FB]"
                       >
-                        Lihat Profil Firma &amp; Tim
+                        {isSolo
+                          ? "Lihat Profil & Tarif"
+                          : "Lihat Profil Firma & Tim"}
                       </button>
                       <button
                         type="button"
@@ -879,9 +1014,15 @@ export function LawyerMarketplace({
                             preselectedSpecialtyId: preselectedSpec,
                           })
                         }
-                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#1D4ED8] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#1E40AF]"
+                        className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-white transition ${
+                          isSolo
+                            ? "bg-[#0F766E] hover:bg-[#115E59]"
+                            : "bg-[#1D4ED8] hover:bg-[#1E40AF]"
+                        }`}
                       >
-                        Pilih Advokat &amp; Konsultasi
+                        {isSolo
+                          ? "Konsultasi Langsung"
+                          : "Pilih Advokat & Konsultasi"}
                         <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
                       </button>
                     </div>

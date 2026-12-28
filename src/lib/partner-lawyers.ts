@@ -26,11 +26,18 @@ export interface LawyerPricingPackage {
   isCustomQuote?: boolean;
 }
 
+export type ProviderType = "law_firm" | "individual";
+
 export interface FirmAdvocateMember {
   id: string;
   name: string;
   initials: string;
-  role: "Managing Partner" | "Partner" | "Senior Associate" | "Associate";
+  role:
+    | "Managing Partner"
+    | "Partner"
+    | "Senior Associate"
+    | "Associate"
+    | "Advokat Perseorangan";
   barAssociation: "PERADI" | "KAI" | "AAI" | "IKAPI";
   experienceYears: number;
   specialtyIds: LegalSpecialtyId[];
@@ -42,10 +49,11 @@ export interface FirmAdvocateMember {
 
 export interface PartnerLawFirm {
   id: string;
+  providerType: ProviderType;
   // Backward-compatible fields used by ConsultationRoom & sessions
-  name: string; // Law Firm Display Name
-  lawFirm: string; // Same as Law Firm Name
-  firmType: string; // e.g. "Full-Service Law Firm"
+  name: string; // Law Firm Display Name OR Solo Advocate Full Name
+  lawFirm: string; // Law Firm Name OR "Praktik Mandiri"
+  firmType: string; // e.g. "Full-Service Law Firm" OR "Advokat Perseorangan · Praktik Mandiri"
   initials: string;
   avatarBg: string;
   avatarText: string;
@@ -139,7 +147,12 @@ export function buildPackages(
 function createLawFirm(
   input: Omit<
     PartnerLawFirm,
-    "lawFirm" | "practiceGroups" | "primaryCategory" | "specialties" | "pricingPackages"
+    | "providerType"
+    | "lawFirm"
+    | "practiceGroups"
+    | "primaryCategory"
+    | "specialties"
+    | "pricingPackages"
   >
 ): PartnerLawFirm {
   const practiceGroups = derivePracticeGroups(input.specialtyIds);
@@ -156,11 +169,90 @@ function createLawFirm(
 
   return {
     ...input,
+    providerType: "law_firm",
     lawFirm: input.name,
     practiceGroups,
     primaryCategory,
     specialties,
     pricingPackages: lowestAdvocate.pricingPackages,
+  };
+}
+
+function createSoloAdvocate(input: {
+  id: string;
+  name: string;
+  initials: string;
+  avatarBg: string;
+  avatarText: string;
+  city: string;
+  branches: string[];
+  province: string;
+  barAssociation: "PERADI" | "KAI" | "AAI" | "IKAPI";
+  experienceYears: number;
+  rating: number;
+  completedSessions: number;
+  responseSlaMinutes: number;
+  status: LawyerAvailabilityStatus;
+  languages: string[];
+  specialtyIds: LegalSpecialtyId[];
+  education: string;
+  bio: string;
+  reviewHighlights: { client: string; quote: string }[];
+  price30: number;
+  price60: number;
+  priceDoc: number;
+}): PartnerLawFirm {
+  const practiceGroups = derivePracticeGroups(input.specialtyIds);
+  const specialties = input.specialtyIds.map(
+    (sid) => LEGAL_SPECIALTY_MAP[sid].label
+  );
+  const primaryCategory =
+    PRACTICE_GROUP_MAP[practiceGroups[0]]?.label ?? "Perorangan dan Keluarga";
+  const packages = buildPackages(input.price30, input.price60, input.priceDoc);
+
+  return {
+    id: input.id,
+    providerType: "individual",
+    name: input.name,
+    lawFirm: "Praktik Mandiri",
+    firmType: "Advokat Perseorangan · Praktik Mandiri",
+    initials: input.initials,
+    avatarBg: input.avatarBg,
+    avatarText: input.avatarText,
+    city: input.city,
+    branches: input.branches,
+    province: input.province,
+    barAssociation: input.barAssociation,
+    licenseStatus: "Terverifikasi Mitra",
+    experienceYears: input.experienceYears,
+    rating: input.rating,
+    completedSessions: input.completedSessions,
+    responseSlaMinutes: input.responseSlaMinutes,
+    status: input.status,
+    languages: input.languages,
+    practiceGroups,
+    specialtyIds: input.specialtyIds,
+    primaryCategory,
+    specialties,
+    education: input.education,
+    bio: input.bio,
+    reviewHighlights: input.reviewHighlights,
+    pricingPackages: packages,
+    teamAdvocates: [
+      {
+        id: input.id,
+        name: input.name,
+        initials: input.initials,
+        role: "Advokat Perseorangan",
+        barAssociation: input.barAssociation,
+        experienceYears: input.experienceYears,
+        specialtyIds: input.specialtyIds,
+        status: input.status,
+        responseSlaMinutes: input.responseSlaMinutes,
+        education: input.education,
+        pricingPackages: packages,
+      },
+    ],
   };
 }
 
@@ -807,5 +899,265 @@ export const PARTNER_LAW_FIRMS: PartnerLawFirm[] = [
   }),
 ];
 
-/** Backward-compatible export alias */
-export const PARTNER_LAWYERS: PartnerLawFirm[] = PARTNER_LAW_FIRMS;
+export const SOLO_ADVOCATES: PartnerLawFirm[] = [
+  createSoloAdvocate({
+    id: "solo-rizky-ramadhan",
+    name: "Rizky Ramadhan, S.H., M.H.",
+    initials: "RR",
+    avatarBg: "bg-[#0F766E]",
+    avatarText: "text-white",
+    city: "Surabaya",
+    branches: ["Surabaya", "Sidoarjo"],
+    province: "Jawa Timur",
+    barAssociation: "PERADI",
+    experienceYears: 8,
+    rating: 4.9,
+    completedSessions: 142,
+    responseSlaMinutes: 2,
+    status: "online",
+    languages: ["Indonesia", "Jawa"],
+    specialtyIds: ["pidana", "perdata", "ketenagakerjaan"],
+    education: "S.H., M.H. Universitas Airlangga",
+    bio: "Advokat perseorangan yang mendampingi perkara pidana umum/khusus, gugatan wanprestasi, somasi, serta perselisihan PHK dan hak pekerja dengan pendekatan praktis dan komunikatif.",
+    reviewHighlights: [
+      {
+        client: "Karyawan Swasta Sidoarjo",
+        quote:
+          "Penjelasan perhitungan pesangon dan langkah bipartit sangat jelas dan mudah diikuti.",
+      },
+    ],
+    price30: 65_000,
+    price60: 120_000,
+    priceDoc: 230_000,
+  }),
+
+  createSoloAdvocate({
+    id: "solo-nadia-wardani",
+    name: "Nadia Kusuma Wardani, S.H., M.Kn.",
+    initials: "NW",
+    avatarBg: "bg-[#0369A1]",
+    avatarText: "text-white",
+    city: "Malang",
+    branches: ["Malang"],
+    province: "Jawa Timur",
+    barAssociation: "PERADI",
+    experienceYears: 9,
+    rating: 4.9,
+    completedSessions: 168,
+    responseSlaMinutes: 2,
+    status: "online",
+    languages: ["Indonesia", "Jawa", "Inggris"],
+    specialtyIds: ["keluarga", "pertanahan_properti", "korporasi"],
+    education: "S.H., M.Kn. Universitas Brawijaya",
+    bio: "Praktisi hukum keluarga, waris, sertifikat tanah, jual beli/sewa properti, serta pendirian dan perjanjian usaha UMKM dengan latar belakang Magister Kenotariatan.",
+    reviewHighlights: [
+      {
+        client: "Ibu Rumah Tangga Malang",
+        quote:
+          "Sangat sabar menjelaskan prosedur pembagian waris dan balik nama sertifikat rumah.",
+      },
+    ],
+    price30: 75_000,
+    price60: 140_000,
+    priceDoc: 260_000,
+  }),
+
+  createSoloAdvocate({
+    id: "solo-arif-budiman",
+    name: "Arif Budiman, S.H., LL.M.",
+    initials: "AB",
+    avatarBg: "bg-[#1D4ED8]",
+    avatarText: "text-white",
+    city: "Jakarta Selatan",
+    branches: ["Jakarta Selatan"],
+    province: "DKI Jakarta",
+    barAssociation: "PERADI",
+    experienceYears: 11,
+    rating: 4.9,
+    completedSessions: 194,
+    responseSlaMinutes: 2,
+    status: "online",
+    languages: ["Indonesia", "Inggris"],
+    specialtyIds: ["korporasi", "teknologi_siber", "kekayaan_intelektual"],
+    education: "S.H. Universitas Indonesia · LL.M. Tilburg University",
+    bio: "Konsultan hukum bisnis digital, startup, kontrak SaaS, kepatuhan UU PDP & UU ITE, serta pendaftaran dan sengketa merek/hak cipta bagi pendiri usaha dan perusahaan teknologi.",
+    reviewHighlights: [
+      {
+        client: "Founder Startup Jakarta",
+        quote:
+          "Review perjanjian pendiri dan kebijakan privasi UU PDP sangat cepat dan detail.",
+      },
+    ],
+    price30: 120_000,
+    price60: 225_000,
+    priceDoc: 390_000,
+  }),
+
+  createSoloAdvocate({
+    id: "solo-citra-lestari",
+    name: "dr. Citra Ayu Lestari, S.H., M.H.Kes.",
+    initials: "CL",
+    avatarBg: "bg-[#047857]",
+    avatarText: "text-white",
+    city: "Bandung",
+    branches: ["Bandung"],
+    province: "Jawa Barat",
+    barAssociation: "KAI",
+    experienceYears: 10,
+    rating: 4.9,
+    completedSessions: 131,
+    responseSlaMinutes: 3,
+    status: "online",
+    languages: ["Indonesia", "Inggris"],
+    specialtyIds: ["kesehatan", "perdata", "pidana"],
+    education: "dr. & S.H., M.H.Kes. Universitas Padjadjaran",
+    bio: "Advokat berlatar belakang dokter yang mendampingi pasien, tenaga medis, klinik, dan rumah sakit dalam sengketa medis, mediasi, serta perkara perdata dan pidana terkait pelayanan kesehatan.",
+    reviewHighlights: [
+      {
+        client: "Pengelola Klinik Bandung",
+        quote:
+          "Memahami aspek klinis sekaligus hukum sehingga solusi mediasi jauh lebih tepat sasaran.",
+      },
+    ],
+    price30: 110_000,
+    price60: 210_000,
+    priceDoc: 370_000,
+  }),
+
+  createSoloAdvocate({
+    id: "solo-bagus-prasetyo",
+    name: "Bagus Prasetyo, S.H., BKP.",
+    initials: "BP",
+    avatarBg: "bg-[#3730A3]",
+    avatarText: "text-white",
+    city: "Jakarta Pusat",
+    branches: ["Jakarta Pusat"],
+    province: "DKI Jakarta",
+    barAssociation: "PERADI",
+    experienceYears: 12,
+    rating: 4.8,
+    completedSessions: 156,
+    responseSlaMinutes: 3,
+    status: "online",
+    languages: ["Indonesia", "Inggris"],
+    specialtyIds: ["pajak", "perbankan_keuangan", "kepailitan_pkpu"],
+    education: "S.H. Universitas Indonesia · Brevet Konsultan Pajak (BKP)",
+    bio: "Advokat dan konsultan pajak bersertifikat yang menangani keberatan dan banding di Pengadilan Pajak, restrukturisasi kredit perbankan, serta pendampingan kreditur/debitor PKPU.",
+    reviewHighlights: [
+      {
+        client: "Finance Director PT Manufaktur",
+        quote:
+          "Sangat membantu menyiapkan surat tanggapan SP2DK dan strategi restrukturisasi utang.",
+      },
+    ],
+    price30: 135_000,
+    price60: 255_000,
+    priceDoc: 440_000,
+  }),
+
+  createSoloAdvocate({
+    id: "solo-yuliana-kartikasari",
+    name: "Yuliana Kartikasari, S.H., M.H.",
+    initials: "YK",
+    avatarBg: "bg-[#0284C7]",
+    avatarText: "text-white",
+    city: "Yogyakarta",
+    branches: ["Yogyakarta", "Semarang"],
+    province: "DI Yogyakarta",
+    barAssociation: "PERADI",
+    experienceYears: 7,
+    rating: 4.9,
+    completedSessions: 118,
+    responseSlaMinutes: 2,
+    status: "online",
+    languages: ["Indonesia", "Jawa"],
+    specialtyIds: ["keluarga", "perdata", "tata_usaha_negara"],
+    education: "S.H., M.H. Universitas Gadjah Mada",
+    bio: "Advokat praktik mandiri yang membantu masyarakat dan pegawai dalam perkara perceraian, hak asuh anak, sengketa perdata/utang piutang, serta keberatan administratif dan gugatan PTUN.",
+    reviewHighlights: [
+      {
+        client: "Klien Perorangan Yogyakarta",
+        quote:
+          "Biaya sangat ramah di kantong dan penjelasan prosedurnya mudah dimengerti orang awam.",
+      },
+    ],
+    price30: 55_000,
+    price60: 105_000,
+    priceDoc: 205_000,
+  }),
+
+  createSoloAdvocate({
+    id: "solo-fajar-nugroho",
+    name: "Fajar Nugroho, S.H., M.H.",
+    initials: "FN",
+    avatarBg: "bg-[#B45309]",
+    avatarText: "text-white",
+    city: "Denpasar",
+    branches: ["Denpasar"],
+    province: "Bali",
+    barAssociation: "AAI",
+    experienceYears: 9,
+    rating: 4.8,
+    completedSessions: 127,
+    responseSlaMinutes: 3,
+    status: "online",
+    languages: ["Indonesia", "Inggris"],
+    specialtyIds: ["pertanahan_properti", "korporasi", "internasional_arbitrase"],
+    education: "S.H., M.H. Universitas Udayana",
+    bio: "Berpengalaman mendampingi transaksi properti & sewa jangka panjang (leasehold/HGB), pendirian PT PMA/PMDN, serta penyusunan kontrak dan penyelesaian sengketa komersial lintas negara.",
+    reviewHighlights: [
+      {
+        client: "Pengelola Villa & Hospitality Bali",
+        quote:
+          "Sangat teliti memeriksa status sertifikat lahan dan klausul perjanjian sewa komersial.",
+      },
+    ],
+    price30: 95_000,
+    price60: 180_000,
+    priceDoc: 330_000,
+  }),
+
+  createSoloAdvocate({
+    id: "solo-hendra-gunawan",
+    name: "Hendra Gunawan, S.H., M.H.",
+    initials: "HG",
+    avatarBg: "bg-[#4338CA]",
+    avatarText: "text-white",
+    city: "Medan",
+    branches: ["Medan"],
+    province: "Sumatera Utara",
+    barAssociation: "PERADI",
+    experienceYears: 10,
+    rating: 4.8,
+    completedSessions: 139,
+    responseSlaMinutes: 3,
+    status: "sibuk",
+    languages: ["Indonesia", "Inggris"],
+    specialtyIds: [
+      "ketenagakerjaan",
+      "persaingan_usaha",
+      "lingkungan_hidup",
+      "sda_energi",
+    ],
+    education: "S.H., M.H. Universitas Sumatera Utara",
+    bio: "Advokat independen yang menangani hubungan industrial/PHI, kepatuhan perizinan lingkungan (AMDAL), sektor perkebunan & energi, serta pendampingan tender dan perkara KPPU.",
+    reviewHighlights: [
+      {
+        client: "HR & Legal Perkebunan Sumatera Utara",
+        quote:
+          "Respons lugas dan berpengalaman menghadapi mediasi Disnaker maupun perizinan lingkungan.",
+      },
+    ],
+    price30: 90_000,
+    price60: 170_000,
+    priceDoc: 310_000,
+  }),
+];
+
+export const ALL_PARTNER_PROVIDERS: PartnerLawFirm[] = [
+  ...PARTNER_LAW_FIRMS,
+  ...SOLO_ADVOCATES,
+];
+
+/** Backward-compatible export alias containing all 16 providers (8 Law Firms + 8 Solo Advocates) */
+export const PARTNER_LAWYERS: PartnerLawFirm[] = ALL_PARTNER_PROVIDERS;
