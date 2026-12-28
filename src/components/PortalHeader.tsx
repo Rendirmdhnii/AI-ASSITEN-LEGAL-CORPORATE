@@ -404,7 +404,7 @@ export function PortalHeader() {
                       },
                       {
                         label: "Perusahaan (Divisi Legal)",
-                        desc: "6 modul legalitas, kontrak, & supervisi CLC.",
+                        desc: "6 modul legalitas, tata kelola PT, kontrak & kepatuhan.",
                         href: "/workspace?inst=perusahaan&mode=pro",
                         icon: Building2,
                         tile: "bg-[#EFF6FF] text-[#1D4ED8]",
@@ -443,6 +443,13 @@ export function PortalHeader() {
                         href: "/workspace?inst=kurator_pkpu&mode=pro",
                         icon: ClipboardCheck,
                         tile: "bg-[#FFF1F2] text-[#BE123C]",
+                      },
+                      {
+                        label: "Notaris & PPAT",
+                        desc: "Konsep akta AHU/PPAT, komparisi, pajak properti & 7 register.",
+                        href: "/workspace?inst=notaris_ppat&mode=pro",
+                        icon: PenLine,
+                        tile: "bg-[#EFF6FF] text-[#1D4ED8]",
                       },
                     ].map((item) => {
                       const Icon = item.icon;
@@ -721,6 +728,7 @@ export function PortalHeader() {
                   { label: "Audit & Audit Hukum", href: "/workspace?inst=audit&mode=pro" },
                   { label: "Lembaga Pemerintahan", href: "/workspace?inst=pemerintahan&mode=pro" },
                   { label: "Kurator & Pengurus PKPU", href: "/workspace?inst=kurator_pkpu&mode=pro" },
+                  { label: "Notaris & PPAT", href: "/workspace?inst=notaris_ppat&mode=pro" },
                 ].map((link) => (
                   <Link
                     key={link.label}

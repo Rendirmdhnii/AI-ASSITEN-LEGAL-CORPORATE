@@ -105,6 +105,36 @@ const STARTER_CLAUSES: ClauseEntry[] = [
     category: "Kurator & PKPU",
     text: "Kurator/Pengurus menyatakan bersedia diangkat dan bertindak secara independen, tidak mempunyai benturan kepentingan dengan Debitor maupun salah satu Kreditur, serta tidak sedang menangani lebih dari batas jumlah perkara kepailitan dan PKPU yang diperkenankan oleh Undang-Undang Nomor 37 Tahun 2004 beserta peraturan pelaksananya.",
   },
+  {
+    id: "cl-notaris-jaminan-objek",
+    title: "Jaminan Bebas Sengketa, Sita & Pembebanan (AJB / PPJB)",
+    category: "Notaris & PPAT",
+    text: "Pihak Pertama menjamin kepada Pihak Kedua bahwa objek hak atas tanah dan bangunan tersebut adalah benar miliknya yang sah, belum pernah dijual atau dialihkan kepada pihak lain, tidak sedang dibebani Hak Tanggungan atau jaminan apa pun, tidak dalam sengketa maupun sita jaminan, serta membebaskan Pihak Kedua dari segala tuntutan pihak ketiga di kemudian hari.",
+  },
+  {
+    id: "cl-notaris-pajak-biaya",
+    title: "Pembagian Kewajiban PPh Final, BPHTB, PBB & Biaya Akta PPAT",
+    category: "Notaris & PPAT",
+    text: "Pajak Penghasilan (PPh) Final atas pengalihan hak atas tanah dan/atau bangunan beserta tunggakan PBB sampai dengan tahun penandatanganan akta menjadi tanggungan Pihak Pertama (Penjual), sedangkan Bea Perolehan Hak atas Tanah dan Bangunan (BPHTB) serta biaya pendaftaran balik nama pada Kantor Pertanahan menjadi tanggungan Pihak Kedua (Pembeli). Biaya pembuatan akta ini ditanggung oleh Para Pihak sesuai kesepakatan.",
+  },
+  {
+    id: "cl-notaris-persetujuan-pasangan",
+    title: "Klausul Persetujuan Suami/Istri atas Pengalihan Harta Bersama",
+    category: "Notaris & PPAT",
+    text: "Untuk melakukan tindakan hukum pengalihan atau penjaminan aset dalam akta ini, Penghadap telah memperoleh persetujuan penuh dari suami/istrinya yang sah, yang turut hadir dan menandatangani akta ini di hadapan Notaris/PPAT sebagai bukti persetujuan sesuai ketentuan Undang-Undang Perkawinan.",
+  },
+  {
+    id: "cl-notaris-kuasa-ahu",
+    title: "Klausul Kuasa Pengurusan Pengesahan & Pemberitahuan Kemenkum (AHU)",
+    category: "Notaris & PPAT",
+    text: "Para Penghadap dengan ini memberi kuasa dengan hak substitusi kepada Notaris dan/atau Direksi Perseroan, baik bersama-sama maupun sendiri-sendiri, untuk mengajukan permohonan pengesahan badan hukum, persetujuan, atau pemberitahuan perubahan Anggaran Dasar kepada Menteri Hukum Republik Indonesia melalui sistem AHU dalam jangka waktu yang ditentukan Undang-Undang Perseroan Terbatas.",
+  },
+  {
+    id: "cl-notaris-penutup-akta",
+    title: "Redaksi Penutup Akta & Pembacaan di Hadapan Penghadap (Pasal 16 & 38 UUJN)",
+    category: "Notaris & PPAT",
+    text: "Demikian konsep akta ini dibuat dan diselesaikan untuk dibacakan oleh Notaris/PPAT kepada Para Penghadap dan para saksi, serta segera setelah dibacakan ditandatangani oleh Para Penghadap, para saksi, dan Notaris/PPAT dengan mencantumkan sidik jari pada lembar tersendiri yang dilekatkan pada minuta akta sesuai Undang-Undang Jabatan Notaris.",
+  },
 ];
 
 const CLAUSES_KEY = "lexanusa_custom_clauses_v1";

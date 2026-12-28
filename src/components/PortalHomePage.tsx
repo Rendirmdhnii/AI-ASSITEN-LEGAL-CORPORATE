@@ -463,10 +463,10 @@ export function PortalHomePage() {
                 },
                 {
                   title: "Perusahaan (Divisi Legal)",
-                  badge: "6 Modul + CLC",
+                  badge: "6 Modul",
                   badgeClass: "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]",
                   tile: "bg-[#EFF6FF] text-[#1D4ED8] ring-1 ring-[#BFDBFE]",
-                  desc: "Legalitas PT, tata kelola RUPS, kontrak, ketenagakerjaan, aset/HKI, kepatuhan, serta supervisi Chief Legal Counsel.",
+                  desc: "Legalitas PT, tata kelola RUPS, kontrak komersial, ketenagakerjaan, aset/HKI, serta kepatuhan dan sengketa.",
                   href: "/workspace?inst=perusahaan&mode=pro",
                   icon: Building2,
                 },
@@ -514,6 +514,15 @@ export function PortalHomePage() {
                   desc: "Pengurusan PKPU, pencocokan piutang, proposal perdamaian, pemberesan boedel, lelang gagal, kalkulator 45/270 hari, & 10 register.",
                   href: "/workspace?inst=kurator_pkpu&mode=pro",
                   icon: ClipboardCheck,
+                },
+                {
+                  title: "Notaris & PPAT",
+                  badge: "6 Modul + 7 Register",
+                  badgeClass: "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]",
+                  tile: "bg-[#EFF6FF] text-[#1D4ED8] ring-1 ring-[#BFDBFE]",
+                  desc: "Konsep akta badan usaha (AHU), PPJB/AJB/APHT, jaminan fidusia, PMPJ, generator komparisi, kalkulator pajak properti, & 7 register wajib.",
+                  href: "/workspace?inst=notaris_ppat&mode=pro",
+                  icon: PenLine,
                 },
               ].map((role) => {
                 const Icon = role.icon;
@@ -875,9 +884,9 @@ export function PortalHomePage() {
                   tierLabel: "Skema Tim",
                   unit: "Menyesuaikan kebutuhan tim",
                   features: [
-                    "Seluruh 29 modul di 6 ruang kerja instansi",
+                    "Seluruh 35 modul di 7 ruang kerja instansi",
                     "Rekam Rapat hingga 50 MB & Bandingkan Dokumen",
-                    "Memo Internal, Legal Opinion, Mode Audit LHA & Kurator PKPU",
+                    "Memo Internal, Legal Opinion, Audit LHA, Kurator PKPU & Notaris/PPAT",
                   ],
                   href: "/workspace?inst=perusahaan&mode=pro",
                   highlight: true,
@@ -889,7 +898,7 @@ export function PortalHomePage() {
                   unit: "Lisensi & pengaturan khusus",
                   features: [
                     "Standar Playbook & Pustaka SOP internal khusus",
-                    "Supervisi Chief Legal Counsel & Jejak Audit penuh",
+                    "Standar tim terpusat & riwayat audit lengkap",
                     "Integrasi JDIH & penyesuaian keamanan instansi",
                   ],
                   href: "/workspace?inst=pemerintahan&mode=pro",

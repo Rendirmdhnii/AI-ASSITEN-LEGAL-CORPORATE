@@ -19,7 +19,6 @@ import {
   X,
 } from "lucide-react";
 import { CitationPill } from "@/components/CitationInspectorDrawer";
-import { DivisionSelector } from "@/components/DivisionSelector";
 import { FourPerspectivePanel } from "@/components/FourPerspectivePanel";
 import {
   CompliancePill,
@@ -355,21 +354,6 @@ export function ReviewWorkspace({
                 <X className="h-4 w-4" strokeWidth={1.75} />
               </button>
             </div>
-          </div>
-        )}
-
-        {/* Dynamic Institution Sub-Context & Corporate Hierarchy Selector */}
-        {!hideDivisionSelector && (
-          <div className="mt-6">
-            <DivisionSelector
-              institution={institution}
-              subContextId={subContextId}
-              chiefCounselReview={chiefCounselReview}
-              litigationSubMode={litigationSubMode}
-              onChangeSubContext={onChangeSubContext}
-              onToggleChiefCounsel={onToggleChiefCounsel}
-              onChangeLitigationSubMode={onChangeLitigationSubMode}
-            />
           </div>
         )}
 

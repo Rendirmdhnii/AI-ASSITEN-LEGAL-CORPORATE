@@ -17,22 +17,22 @@ export const INSTITUTION_CONTEXT_CONFIG: Record<
   InstitutionContextConfig
 > = {
   perusahaan: {
-    sectionLabel: "Divisi Legal Perusahaan",
-    hasChiefCounselLayer: true,
+    sectionLabel: "Bidang Hukum Perusahaan",
+    hasChiefCounselLayer: false,
     options: [
       {
         id: "legal_corporate",
-        label: "Legal Corporate",
-        desc: "PT, RUPS, M&A & Tata Kelola",
+        label: "Korporasi & Tata Kelola",
+        desc: "PT, RUPS, M&A & Legalitas",
       },
       {
         id: "legal_operation",
-        label: "Legal Operation",
-        desc: "Compliance, SLA, Kontrak & SOP",
+        label: "Kontrak & Kepatuhan",
+        desc: "Kontrak Komersial, Ketenagakerjaan & SOP",
       },
       {
         id: "legal_litigasi",
-        label: "Legal Litigasi",
+        label: "Sengketa & Mitigasi",
         desc: "Perdata, Pidana & Arbitrase",
       },
     ],
@@ -179,6 +179,42 @@ export const INSTITUTION_CONTEXT_CONFIG: Record<
         id: "kur_register",
         label: "Register & Laporan",
         desc: "10 Register, Kalkulator UU 37/2004 & LPJ",
+      },
+    ],
+  },
+  notaris_ppat: {
+    sectionLabel: "Bidang Jabatan Notaris & PPAT",
+    hasChiefCounselLayer: false,
+    options: [
+      {
+        id: "not_badan_usaha",
+        label: "Badan Usaha & AHU",
+        desc: "PT, CV, Yayasan, RUPS & SABH/SABU",
+      },
+      {
+        id: "not_perjanjian",
+        label: "Perjanjian, Kuasa & Waris",
+        desc: "PPJB, PKS, Kuasa, Perjanjian Kawin & Wasiat",
+      },
+      {
+        id: "not_ppat",
+        label: "Akta PPAT & Pertanahan",
+        desc: "AJB, Hibah, APHB, APHT, SKMHT & Balik Nama BPN",
+      },
+      {
+        id: "not_jaminan",
+        label: "Jaminan & Perbankan",
+        desc: "Akta Kredit, Fidusia, Borgtocht & Cover Note",
+      },
+      {
+        id: "not_pmpj",
+        label: "PMPJ & Pelaporan Wajib",
+        desc: "CDD/EDD, Beneficial Owner, MPD, BPN & Wasiat",
+      },
+      {
+        id: "not_protokol",
+        label: "Protokol, Register & Kalkulator",
+        desc: "Komparisi, Pajak Properti, 7 Register & Tenggat",
       },
     ],
   },

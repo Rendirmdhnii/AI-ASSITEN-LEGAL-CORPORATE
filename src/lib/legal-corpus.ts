@@ -906,6 +906,113 @@ const RAW_STATUTE_CORPUS: RawStatuteEntry[] = [
       "akuntabilitas",
     ],
   },
+
+  // UU No. 2 Tahun 2014 tentang Perubahan atas UU No. 30 Tahun 2004 (UUJN)
+  {
+    source_id: "SRC-UUJN-2-2014",
+    regulasi:
+      "UU No. 2 Tahun 2014 tentang Perubahan atas UU No. 30 Tahun 2004 tentang Jabatan Notaris (UUJN)",
+    pasal: "Pasal 15, 16, 36, 38, 58 & 61",
+    judul:
+      "Kewenangan, Kewajiban, Honorarium, Bentuk Akta & Repertorium Notaris",
+    kategori: "Notaris & PPAT",
+    status_berlaku: "Berlaku",
+    keterangan_status:
+      "Berlaku sebagai hukum positif Jabatan Notaris (periksa pembaruan peraturan pelaksana Kemenkum/MPD di JDIH resmi)",
+    teks_substansi:
+      "Mengatur kewenangan Notaris membuat akta autentik, pengesahan tanda tangan (legalisasi), pembukuan surat di bawah tangan (waarmerking), kewajiban pembacaan akta dan pelaporan daftar wasiat paling lambat tanggal 5 (Pasal 16), batas atas honorarium berdasarkan nilai ekonomis (Pasal 36), bentuk dan susunan akta meliputi awal/komparisi, badan, dan akhir akta (Pasal 38), serta pencatatan repertorium dan pengiriman laporan bulanan ke MPD paling lambat tanggal 15 (Pasal 58 & 61).",
+    url_resmi: "https://peraturan.bpk.go.id/Details/38577/uu-no-2-tahun-2014",
+    kata_kunci: [
+      "notaris",
+      "uujn",
+      "uu 2 2014",
+      "komparisi",
+      "repertorium",
+      "legalisasi",
+      "waarmerking",
+      "wasiat",
+      "mpd",
+      "honorarium notaris",
+    ],
+  },
+
+  // PP No. 24 Tahun 2016 tentang Perubahan atas PP No. 37 Tahun 1998 (PPAT)
+  {
+    source_id: "SRC-PP24-2016-PPAT",
+    regulasi:
+      "PP No. 24 Tahun 2016 tentang Perubahan atas PP No. 37 Tahun 1998 tentang Peraturan Jabatan PPAT",
+    pasal: "Ketentuan Tugas, Daerah Kerja, Daftar Akta & Pelaporan PPAT",
+    judul:
+      "Kewenangan Pejabat Pembuat Akta Tanah (PPAT) & Pelaporan Kantor Pertanahan",
+    kategori: "Notaris & PPAT",
+    status_berlaku: "Berlaku",
+    keterangan_status:
+      "Berlaku (periksa keselarasan dengan peraturan Menteri ATR/BPN terbaru di JDIH resmi)",
+    teks_substansi:
+      "Mengatur tugas pokok PPAT dalam melaksanakan sebagian kegiatan pendaftaran tanah melalui pembuatan akta peralihan dan pembebanan hak atas tanah (AJB, Tukar Menukar, Hibah, Inbreng, APHB, APHT, SKMHT), batas honorarium PPAT paling tinggi 1% dari harga transaksi, kewajiban pembuatan buku daftar akta PPAT, serta kewajiban penyampaian laporan bulanan kepada Kepala Kantor Pertanahan paling lambat tanggal 10 bulan berikutnya.",
+    url_resmi: "https://peraturan.bpk.go.id/Details/5754/pp-no-24-tahun-2016",
+    kata_kunci: [
+      "ppat",
+      "pp 24 2016",
+      "ajb",
+      "hibah",
+      "aphb",
+      "inbreng",
+      "bpn",
+      "laporan ppat",
+      "balik nama",
+    ],
+  },
+
+  // UU No. 4 Tahun 1996 tentang Hak Tanggungan atas Tanah Beserta Benda-Benda yang Berkaitan dengan Tanah (UUHT)
+  {
+    source_id: "SRC-UUHT-4-1996",
+    regulasi:
+      "UU No. 4 Tahun 1996 tentang Hak Tanggungan (UUHT)",
+    pasal: "Pasal 10, 11, 13 & 15",
+    judul:
+      "Pemberian Hak Tanggungan (APHT), Pendaftaran 7 Hari Kerja & Batas Waktu SKMHT",
+    kategori: "Notaris & PPAT",
+    status_berlaku: "Berlaku",
+    keterangan_status:
+      "Berlaku (pelaksanaan pendaftaran Hak Tanggungan Elektronik / HT-el mengikuti Permen ATR/BPN terbaru di JDIH)",
+    teks_substansi:
+      "Mengatur pemberian Hak Tanggungan melalui Akta Pemberian Hak Tanggungan (APHT) oleh PPAT (Pasal 10–11), kewajiban PPAT mengirimkan APHT dan warkah terkait ke Kantor Pertanahan selambat-lambatnya 7 hari kerja setelah penandatanganan (Pasal 13 ayat 2), serta batas waktu tindak lanjut SKMHT menjadi APHT paling lama 1 bulan untuk hak atas tanah terdaftar dan 3 bulan untuk hak atas tanah yang belum terdaftar (Pasal 15 ayat 3–4).",
+    url_resmi: "https://peraturan.bpk.go.id/Details/46088/uu-no-4-tahun-1996",
+    kata_kunci: [
+      "hak tanggungan",
+      "uuht",
+      "apht",
+      "skmht",
+      "ht-el",
+      "7 hari kerja",
+      "jaminan tanah",
+    ],
+  },
+
+  // UU No. 42 Tahun 1999 tentang Jaminan Fidusia
+  {
+    source_id: "SRC-UUFIDUSIA-42-1999",
+    regulasi: "UU No. 42 Tahun 1999 tentang Jaminan Fidusia",
+    pasal: "Pasal 5, 11, 14 & 29",
+    judul:
+      "Akta Notaris Jaminan Fidusia, Pendaftaran AHU & Eksekusi (jo. Putusan MK)",
+    kategori: "Notaris & PPAT",
+    status_berlaku: "Berlaku Sebagian / Diubah",
+    keterangan_status:
+      "Berlaku dengan memperhatikan Putusan Mahkamah Konstitusi No. 18/PUU-XVII/2019 terkait mekanisme eksekusi cidera janji (periksa JDIH resmi)",
+    teks_substansi:
+      "Pembebanan benda dengan Jaminan Fidusia wajib dibuat dengan akta Notaris dalam bahasa Indonesia dan merupakan akta Jaminan Fidusia (Pasal 5), wajib didaftarkan pada Kantor Pendaftaran Fidusia (AHU Online) untuk memperoleh Sertifikat Jaminan Fidusia (Pasal 11 & 14), serta ketentuan eksekusi titel eksekutorial yang dalam praktiknya wajib memperhatikan Putusan MK terkait kesepakatan cidera janji atau penyerahan sukarela.",
+    url_resmi: "https://peraturan.bpk.go.id/Details/45354/uu-no-42-tahun-1999",
+    kata_kunci: [
+      "fidusia",
+      "jaminan fidusia",
+      "uu 42 1999",
+      "ahu fidusia",
+      "eksekusi fidusia",
+      "benda bergerak",
+    ],
+  },
 ];
 
 function resolveDefaultValidity(entry: RawStatuteEntry): {

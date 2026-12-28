@@ -4,7 +4,8 @@ export interface GoldenSampleTemplate {
     | "nda"
     | "pkwt"
     | "somasi"
-    | "memo_internal_sidang";
+    | "memo_internal_sidang"
+    | "konsep_akta_notaris";
   title: string;
   keywords: string[];
   guidanceExcerpt: string;
@@ -52,6 +53,28 @@ export const GOLDEN_SAMPLES: GoldenSampleTemplate[] = [
 - Jelaskan istilah hukum secara singkat dalam tanda kurung (mis. eksepsi (nota keberatan), putusan sela (putusan awal hakim)).
 - Dalam sidang pidana, tanggapan penuntut umum atas eksepsi disebut "Tanggapan Jaksa Penuntut Umum", BUKAN "Replik".
 - Ketat berdasar fakta masukan pengguna; jangan mengarang dampak reputasi atau protokol krisis yang tidak ada pada masukan.`,
+  },
+  {
+    id: "konsep_akta_notaris",
+    title: "Konsep / Rancangan Akta Notaris & PPAT (Standar Pasal 38 UUJN)",
+    keywords: [
+      "akta",
+      "notaris",
+      "ppat",
+      "ajb",
+      "ppjb",
+      "apht",
+      "skmht",
+      "fidusia",
+      "cover note",
+      "komparisi",
+      "hibah",
+      "wasiat",
+    ],
+    guidanceExcerpt: `ACUAN GAYA PENULISAN (KONSEP AKTA NOTARIS / PPAT):
+- Selalu beri judul tegas "KONSEP / RANCANGAN AKTA ..." agar jelas ini rancangan kerja untuk ditelaah & dibacakan oleh Notaris/PPAT yang berwenang.
+- Ikuti anatomi Pasal 38 UUJN: Kepala Akta (Pukul, Hari, Tanggal, Identitas Notaris/PPAT), Komparisi Penghadap (identitas lengkap, kapasitas bertindak, persetujuan pasangan/RUPS), Premis (Menerangkan Terlebih Dahulu), Isi Akta dalam Pasal-pasal bernomor, dan Penutup Akta (pembacaan, 2 saksi, tanda tangan).
+- Jangan mengarang nomor akta, nomor SK AHU, atau nomor sertifikat tanah yang tidak diberikan pengguna; gunakan placeholder kurung siku seperti [Nomor Sertifikat], [Tanggal Akta].`,
   },
 ];
 

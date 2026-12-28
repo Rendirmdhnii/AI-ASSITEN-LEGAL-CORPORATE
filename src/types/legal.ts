@@ -21,7 +21,8 @@ export type InstitutionType =
   | "lbh"
   | "audit"
   | "pemerintahan"
-  | "kurator_pkpu";
+  | "kurator_pkpu"
+  | "notaris_ppat";
 
 export type DocumentHandlingMode = "manage_and_check_only" | "draft_and_check";
 

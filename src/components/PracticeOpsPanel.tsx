@@ -47,6 +47,12 @@ const AGENDA_STORAGE_KEY = "lexanusa_practice_agenda_v1";
 const ROLE_OPTIONS = [
   "Managing Partner",
   "Advokat Senior",
+  "Notaris / PPAT",
+  "Notaris Pengganti",
+  "Staf Minuta",
+  "Staf AHU / OSS",
+  "Staf Lapangan BPN",
+  "Admin Keuangan",
   "Kurator",
   "Pengurus PKPU",
   "Associate",
@@ -84,7 +90,11 @@ export function PracticeOpsPanel({ institution }: PracticeOpsPanelProps) {
   const [activePicId, setActivePicId] = useState<string>("");
   const [newName, setNewName] = useState("");
   const [newRole, setNewRole] = useState(
-    institution === "kurator_pkpu" ? "Kurator" : "Advokat Senior"
+    institution === "kurator_pkpu"
+      ? "Kurator"
+      : institution === "notaris_ppat"
+        ? "Notaris / PPAT"
+        : "Advokat Senior"
   );
   const [newLicense, setNewLicense] = useState("");
   const [newEmail, setNewEmail] = useState("");

@@ -6,6 +6,7 @@ import {
   Briefcase,
   Building2,
   ClipboardCheck,
+  FileSignature,
   HeartHandshake,
   Landmark,
   Mic,
@@ -39,6 +40,7 @@ const INSTITUTION_ICONS: Record<
   audit: ClipboardCheck,
   pemerintahan: Landmark,
   kurator_pkpu: Briefcase,
+  notaris_ppat: FileSignature,
 };
 
 export function InstitutionPortal({

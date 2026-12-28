@@ -12,7 +12,8 @@ export function PortalFooter() {
             <LexaNusaLogo variant="dark" />
             <p className="max-w-sm text-xs leading-relaxed text-[#BFDBFE]/90">
               Platform kerja hukum terpadu untuk masyarakat, UMKM, perusahaan,
-              kantor hukum, LBH, auditor, dan instansi pemerintahan di Indonesia.
+              kantor hukum, notaris &amp; PPAT, kurator PKPU, LBH, auditor, dan
+              instansi pemerintahan di Indonesia.
             </p>
             <p className="text-[11px] font-medium text-[#93C5FD]">
               Dikelola oleh PT Digital Nusantara
@@ -95,6 +96,14 @@ export function PortalFooter() {
                   className="transition hover:text-white"
                 >
                   Kurator &amp; Pengurus PKPU
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/workspace?inst=notaris_ppat&mode=pro"
+                  className="transition hover:text-white"
+                >
+                  Notaris &amp; PPAT
                 </Link>
               </li>
               <li>

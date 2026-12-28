@@ -136,7 +136,8 @@ export const LegalStorageService = {
       raw === "lbh" ||
       raw === "audit" ||
       raw === "pemerintahan" ||
-      raw === "kurator_pkpu"
+      raw === "kurator_pkpu" ||
+      raw === "notaris_ppat"
     ) {
       return raw;
     }
@@ -154,7 +155,8 @@ export const LegalStorageService = {
       raw === "lbh" ||
       raw === "audit" ||
       raw === "pemerintahan" ||
-      raw === "kurator_pkpu"
+      raw === "kurator_pkpu" ||
+      raw === "notaris_ppat"
     ) {
       return raw;
     }

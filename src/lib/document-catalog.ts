@@ -3,6 +3,11 @@ import {
   KURATOR_DOCUMENTS,
   KURATOR_MODULES,
 } from "@/lib/kurator-catalog";
+import {
+  NOTARIS_CASE_BUNDLES,
+  NOTARIS_DOCUMENTS,
+  NOTARIS_MODULES,
+} from "@/lib/notaris-catalog";
 import type {
   CaseBundlePreset,
   CatalogDocumentItem,
@@ -46,7 +51,7 @@ export const INSTITUTION_PROFILES: InstitutionProfile[] = [
     label: "Lembaga Bantuan Hukum (LBH)",
     shortLabel: "LBH",
     description:
-      "Penerimaan perkara bahasa sederhana & VN, pendampingan, mediasi, dan advokasi.",
+      "Penerimaan perkara bahasa sederhana & rekaman suara, pendampingan, mediasi, dan advokasi.",
     defaultDivision: "Legal Litigasi",
     reviewFocusSummary:
       "UU Bantuan Hukum No. 16/2011, hak konstitusional & pembuktian pro bono, serta argumentasi HAM/kebijakan publik.",
@@ -80,6 +85,16 @@ export const INSTITUTION_PROFILES: InstitutionProfile[] = [
     defaultDivision: "Legal Litigasi",
     reviewFocusSummary:
       "UU No. 37/2004 tentang Kepailitan & PKPU (batas 45/270 hari, verifikasi piutang, kuorum voting Pasal 281, pemberesan boedel, dan lelang gagal).",
+  },
+  {
+    id: "notaris_ppat",
+    label: "Notaris & PPAT",
+    shortLabel: "Notaris & PPAT",
+    description:
+      "Konsep akta badan usaha (AHU), perjanjian/waris, akta PPAT pertanahan (AJB/APHT), jaminan fidusia, PMPJ, 7 register wajib, komparisi, & kalkulator pajak.",
+    defaultDivision: "Legal Corporate",
+    reviewFocusSummary:
+      "UU No. 2/2014 (Perubahan UUJN), PP No. 24/2016 (PPAT), UU No. 4/1996 (Hak Tanggungan), UU No. 42/1999 (Fidusia), Permenkumham PMPJ, dan kepatuhan laporan berkala MPD/BPN/AHU.",
   },
 ];
 
@@ -300,6 +315,7 @@ export const INSTITUTION_MODULES: InstitutionModuleDef[] = [
       "Kelola dan periksa publikasi JDIH, Lembaran Negara/Daerah, serta Berita Negara/Daerah resmi.",
   },
   ...KURATOR_MODULES,
+  ...NOTARIS_MODULES,
 ];
 
 export function getModulesForInstitution(
@@ -1818,6 +1834,7 @@ export const DOCUMENT_CATALOG: CatalogDocumentItem[] = [
       "Dokumen resmi Berita Negara / Berita Daerah (BN/BD) yang diundangkan pejabat berwenang.",
   },
   ...KURATOR_DOCUMENTS,
+  ...NOTARIS_DOCUMENTS,
 ];
 
 export const CASE_BUNDLE_PRESETS: CaseBundlePreset[] = [
@@ -1934,6 +1951,7 @@ export const CASE_BUNDLE_PRESETS: CaseBundlePreset[] = [
     ],
   },
   ...KURATOR_CASE_BUNDLES,
+  ...NOTARIS_CASE_BUNDLES,
 ];
 
 export function getCategoriesForInstitution(

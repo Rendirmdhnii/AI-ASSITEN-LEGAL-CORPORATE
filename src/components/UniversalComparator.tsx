@@ -207,6 +207,21 @@ Pasal 15: Raperda ini berlaku surut sejak 1 Januari tahun berjalan.`,
 2. Kreditur Separatis dibayar selama 5 tahun disertai rekening penampungan (escrow) dan laporan arus kas triwulanan.
 3. Apabila Debitor lalai membayar 2 kali angsuran berturut-turut dan tidak memperbaiki dalam 30 hari, Kreditur berhak mengajukan pembatalan perdamaian sesuai Pasal 291 UU No. 37/2004.`,
   },
+  notaris_ppat: {
+    buttonLabel: "Muat Contoh: Konsep PPJB V1 vs Revisi Pembeli V2",
+    mode: "revisi_versi",
+    label1: "Konsep PPJB V1 (Rancangan Awal)",
+    label2: "Konsep PPJB V2 (Usulan Perubahan Pembeli)",
+    focus: "Periksa perubahan jadwal AJB, klausul pembatalan, tanggungan PPh/BPHTB, dan serah terima sertifikat.",
+    doc1: `KONSEP PPJB TANAH DAN BANGUNAN (V1)
+Pasal 2 - Harga & Pembayaran: Harga disepakati Rp 2.500.000.000,- dengan uang muka 30% dan pelunasan saat penandatanganan AJB paling lambat 60 hari.
+Pasal 4 - Pajak & Biaya: PPh Final 2,5% ditanggung Penjual, BPHTB 5% ditanggung Pembeli, dan biaya akta PPAT ditanggung bersama 50:50.
+Pasal 5 - Pembatalan: Jika Pembeli batal sepihak, uang muka hangus; jika Penjual batal sepihak, Penjual mengembalikan uang muka 100% ditambah denda 10%.`,
+    doc2: `KONSEP PPJB TANAH DAN BANGUNAN (V2 - USULAN PEMBELI)
+Pasal 2 - Harga & Pembayaran: Uang muka 20% dan pelunasan setelah sertifikat selesai dibalik nama atas nama Pembeli di BPN.
+Pasal 4 - Pajak & Biaya: Seluruh pajak termasuk BPHTB dan biaya akta PPAT ditanggung sepenuhnya oleh Penjual.
+Pasal 5 - Pembatalan: Pembeli berhak membatalkan sepihak sewaktu-waktu dengan pengembalian uang muka 100% tanpa potongan.`,
+  },
 };
 
 const IMPACT_BADGE: Record<UniversalImpactLevel, string> = {

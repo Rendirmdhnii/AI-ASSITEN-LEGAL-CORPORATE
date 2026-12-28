@@ -23,12 +23,15 @@ import {
 } from "lucide-react";
 import { CaseRegistersView } from "@/components/CaseRegistersView";
 import { CitationPill } from "@/components/CitationInspectorDrawer";
-import { DivisionSelector } from "@/components/DivisionSelector";
 import { DraftingStudio } from "@/components/DraftingStudio";
 import { LbhIntakeStudio } from "@/components/LbhIntakeStudio";
 import { LegalAuditStudio } from "@/components/LegalAuditStudio";
 import { LegalMemoStudio } from "@/components/LegalMemoStudio";
 import { MeetingVoiceStudio } from "@/components/MeetingVoiceStudio";
+import { NotarisDeadlinePresets } from "@/components/NotarisDeadlinePresets";
+import { NotarisKomparisiBuilder } from "@/components/NotarisKomparisiBuilder";
+import { NotarisRegistersView } from "@/components/NotarisRegistersView";
+import { NotarisTaxCalculator } from "@/components/NotarisTaxCalculator";
 import { PiiAnonymizerBar } from "@/components/PiiAnonymizerBar";
 import { PkpuDeadlineCalculator } from "@/components/PkpuDeadlineCalculator";
 import { ReviewWorkspace } from "@/components/ReviewWorkspace";
@@ -72,7 +75,11 @@ export type ModuleToolView =
   | "kurator_registers"
   | "kurator_calc"
   | "kurator_forms"
-  | "kurator_training";
+  | "kurator_training"
+  | "notaris_komparisi"
+  | "notaris_tax"
+  | "notaris_registers"
+  | "notaris_deadlines";
 
 interface ModuleWorkspaceProps {
   institution: InstitutionType;
@@ -597,34 +604,7 @@ export function ModuleWorkspace({
         )}
       </section>
 
-      {/* 2. PERUSAHAAN ONLY: Corporate Division Hierarchy Banner (Chief Legal Counsel ABOVE 3 peer divisions) */}
-      {institution === "perusahaan" && (
-        <div className="space-y-2">
-          <DivisionSelector
-            institution="perusahaan"
-            subContextId={subContextId}
-            chiefCounselReview={chiefCounselReview}
-            litigationSubMode={litigationSubMode}
-            onChangeSubContext={onChangeSubContext}
-            onToggleChiefCounsel={onToggleChiefCounsel}
-            onChangeLitigationSubMode={onChangeLitigationSubMode}
-          />
-          {subContextId === "legal_litigasi" &&
-            (activeModule.id === "corp-legalitas" ||
-              activeModule.id === "corp-tatakelola") && (
-              <p className="rounded-lg border border-[#E5E5E3] bg-white px-3.5 py-2 text-xs leading-relaxed text-[#52525B]">
-                <strong className="font-medium text-[#18181B]">
-                  Mode Legal Litigasi:
-                </strong>{" "}
-                dokumen legalitas diperiksa untuk validasi legal standing,
-                kewenangan tanda tangan Direksi/RUPS, dan celah eksepsi cacat
-                formil.
-              </p>
-            )}
-        </div>
-      )}
-
-      {/* 3. Universal 3-Pillar Workspace Switch (Available in EVERY module across ALL 5 institutions) */}
+      {/* 2. Universal 3-Pillar Workspace Switch (Available in EVERY module across ALL 7 institutions) */}
       <SlidingPillTabs
         layoutId="module-3pillar-tabs"
         fullWidth
@@ -783,6 +763,55 @@ export function ModuleWorkspace({
                 </button>
               </>
             )}
+
+            {institution === "notaris_ppat" && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onChangeToolView("notaris_komparisi")}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                    toolView === "notaris_komparisi"
+                      ? "bg-[#1D4ED8] text-white"
+                      : "border border-[#DCE4EF] bg-white text-[#0B2545] hover:border-[#1D4ED8]"
+                  }`}
+                >
+                  Generator Komparisi
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeToolView("notaris_tax")}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                    toolView === "notaris_tax"
+                      ? "bg-[#1D4ED8] text-white"
+                      : "border border-[#DCE4EF] bg-white text-[#0B2545] hover:border-[#1D4ED8]"
+                  }`}
+                >
+                  Kalkulator Pajak &amp; Biaya
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeToolView("notaris_registers")}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                    toolView === "notaris_registers"
+                      ? "bg-[#1D4ED8] text-white"
+                      : "border border-[#DCE4EF] bg-white text-[#0B2545] hover:border-[#1D4ED8]"
+                  }`}
+                >
+                  7 Register Wajib
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeToolView("notaris_deadlines")}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                    toolView === "notaris_deadlines"
+                      ? "bg-[#1D4ED8] text-white"
+                      : "border border-[#DCE4EF] bg-white text-[#0B2545] hover:border-[#1D4ED8]"
+                  }`}
+                >
+                  Preset Tenggat Lapor
+                </button>
+              </>
+            )}
           </div>
 
           {toolView !== "directory" && !isFlagshipToolModule && (
@@ -799,6 +828,24 @@ export function ModuleWorkspace({
       )}
 
       {/* 4. Active View Body */}
+      {toolView === "notaris_komparisi" && (
+        <NotarisKomparisiBuilder
+          onSendToDraft={() => {
+            handleOpenDraftForDoc(null);
+          }}
+        />
+      )}
+
+      {toolView === "notaris_tax" && <NotarisTaxCalculator />}
+
+      {toolView === "notaris_registers" && (
+        <NotarisRegistersView onAddDeadline={onAddDeadlineFromDoc} />
+      )}
+
+      {toolView === "notaris_deadlines" && (
+        <NotarisDeadlinePresets onAddDeadline={onAddDeadlineFromDoc} />
+      )}
+
       {toolView === "kurator_registers" && <CaseRegistersView />}
 
       {toolView === "kurator_calc" && (

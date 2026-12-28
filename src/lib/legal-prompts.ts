@@ -80,6 +80,8 @@ export function getInstitutionRubricPrompt(
       return "PROFIL INSTANSI: Lembaga Pemerintahan. Prioritaskan pengujian berdasarkan teknik penyusunan peraturan perundang-undangan (UU No. 12/2011 jo. UU No. 13/2022 — hierarki Pasal 7, konsiderans Menimbang/Mengingat, kewenangan atribusi/delegasi), Asas-Asas Umum Pemerintahan yang Baik / AUPB (UU No. 30/2014), syarat sah KTUN & risiko gugatan PTUN (UU No. 5/1986 jo. UU No. 51/2009), serta tata naskah dinas.";
     case "kurator_pkpu":
       return "PROFIL INSTANSI: Kurator & Pengurus PKPU (Pengadilan Niaga). Prioritaskan kepatuhan terhadap UU No. 37 Tahun 2004 tentang Kepailitan dan Penundaan Kewajiban Pembayaran Utang (PKPU), independensi & bebas benturan kepentingan, batas waktu PKPU Sementara (45 hari) dan kumulatif PKPU Tetap (maksimal 270 hari), verifikasi piutang (Separatis, Preferen, Konkuren), kuorum voting Pasal 281, pengumuman 2 surat kabar & Berita Negara RI, serta pemberesan boedel dan penanganan lelang gagal.";
+    case "notaris_ppat":
+      return "PROFIL INSTANSI: Kantor Notaris & PPAT. Seluruh rancangan akta WAJIB diberi judul/tanda 'KONSEP / RANCANGAN AKTA' (untuk ditelaah dan dibacakan di hadapan Notaris/PPAT yang berwenang — bukan minuta otentik siap tanda tangan otomatis). Prioritaskan kepatuhan terhadap UU No. 2 Tahun 2014 tentang Perubahan UUJN (Pasal 15, 16, 36, 38), PP No. 24 Tahun 2016 tentang Perubahan Peraturan Jabatan PPAT, UU No. 4 Tahun 1996 tentang Hak Tanggungan (batas pendaftaran 7 hari kerja, SKMHT 1/3 bulan), UU No. 42 Tahun 1999 tentang Jaminan Fidusia, verifikasi kewenangan penghadap & persetujuan pasangan/RUPS, penerapan PMPJ (Permenkumham No. 9/2017), serta batas laporan wajib (Wasiat AHU tgl 5, PPAT BPN tgl 10, Notaris MPD tgl 15).";
   }
 }
 

@@ -97,6 +97,7 @@ function getDefaultToolViewForModule(
   if (mod.shortcut === "lbh_intake") return "lbh_intake";
   if (mod.shortcut === "audit_lha") return "audit_lha";
   if (mod.id === "kur-register") return "kurator_registers";
+  if (mod.id === "not-protokol") return "notaris_komparisi";
   return "directory";
 }
 
@@ -225,6 +226,7 @@ export function LexaNusaApp() {
       "audit",
       "pemerintahan",
       "kurator_pkpu",
+      "notaris_ppat",
     ];
     const resolvedInst: InstitutionType | null =
       paramInst && validInsts.includes(paramInst as InstitutionType)
@@ -253,6 +255,14 @@ export function LexaNusaApp() {
         "lbh_intake",
         "audit_lha",
         "legal_memo",
+        "kurator_registers",
+        "kurator_calc",
+        "kurator_forms",
+        "kurator_training",
+        "notaris_komparisi",
+        "notaris_tax",
+        "notaris_registers",
+        "notaris_deadlines",
       ];
       if (paramTool && validTools.includes(paramTool as ModuleToolView)) {
         setModuleToolView(paramTool as ModuleToolView);
@@ -1262,11 +1272,6 @@ export function LexaNusaApp() {
             <span className="font-medium text-[#52525B]">
               {currentHeaderTitle}
             </span>
-            {institution === "perusahaan" && chiefCounselReview && (
-              <span className="rounded-md border border-[#E5E5E3] bg-[#F8F8F7] px-2 py-0.5 text-[11px] font-medium text-[#18181B]">
-                Supervisi CLC Aktif
-              </span>
-            )}
           </div>
 
           <div className="flex items-center gap-2.5">

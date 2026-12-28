@@ -11,7 +11,6 @@ import {
   X,
 } from "lucide-react";
 import { CitationPill } from "@/components/CitationInspectorDrawer";
-import { DivisionSelector } from "@/components/DivisionSelector";
 import { DocumentPaperPreview } from "@/components/DocumentPaperPreview";
 import { FourPerspectivePanel } from "@/components/FourPerspectivePanel";
 import { RiskPill } from "@/components/LegalBadges";
@@ -367,18 +366,6 @@ export function LegalMemoStudio({
             onSubmit={handleSubmit}
             className="space-y-4 rounded-xl border border-[#E5E5E3] bg-white p-6"
           >
-            {!hideDivisionSelector && (
-              <DivisionSelector
-                institution={institution}
-                subContextId={subContextId}
-                chiefCounselReview={chiefCounselReview}
-                litigationSubMode={litigationSubMode}
-                onChangeSubContext={setSubContextId}
-                onToggleChiefCounsel={setChiefCounselReview}
-                onChangeLitigationSubMode={setLitigationSubMode}
-              />
-            )}
-
             {/* Document Format Switcher: Memo Internal vs Legal Opinion */}
             <div className="space-y-2 rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-3">
               <p className="text-[11px] font-semibold text-[#18181B]">

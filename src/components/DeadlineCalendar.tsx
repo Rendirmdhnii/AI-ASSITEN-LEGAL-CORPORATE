@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { Calendar, Check, Download, Plus, Trash2 } from "lucide-react";
+import { NotarisDeadlinePresets } from "@/components/NotarisDeadlinePresets";
 import { getInstitutionProfile } from "@/lib/document-catalog";
 import { exportDeadlinesIcs } from "@/lib/exporters";
 import type {
@@ -161,6 +162,10 @@ export function DeadlineCalendar({
         >
           {icsStatus.text}
         </div>
+      )}
+
+      {institution === "notaris_ppat" && (
+        <NotarisDeadlinePresets onAddDeadline={onAddDeadline} />
       )}
 
       {/* Clean KPI Strip */}

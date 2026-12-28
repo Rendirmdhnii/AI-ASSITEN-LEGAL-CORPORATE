@@ -184,6 +184,28 @@ const OUTPUT_OPTIONS_BY_INSTITUTION: Record<InstitutionType, OutputOption[]> = {
       desc: "Susun berita acara, pengumuman, surat pemberitahuan, atau proposal perdamaian.",
     },
   ],
+  notaris_ppat: [
+    {
+      id: "draf_berkas",
+      label: "Konsep / Rancangan Akta",
+      desc: "Susun konsep awal akta PT, PPJB, AJB, APHT, Fidusia, atau Cover Note dari hasil pertemuan.",
+    },
+    {
+      id: "risalah_rapat",
+      label: "Catatan Persiapan Akad / RUPS",
+      desc: "Rekam kesepakatan para penghadap, objek transaksi, syarat pajak, dan dokumen kurang.",
+    },
+    {
+      id: "notulen_keputusan",
+      label: "Daftar Periksa & Rencana Tindak Lanjut",
+      desc: "Rangkum kekurangan berkas penghadap, PIC staf minuta/BPN/AHU, dan tenggat.",
+    },
+    {
+      id: "legal_memo",
+      label: "Catatan Kewenangan & Risiko Akta",
+      desc: "Telaah kewenangan bertindak, persetujuan pasangan/RUPS, dan kepatuhan UUJN/PPAT.",
+    },
+  ],
 };
 
 const SAMPLE_MEETING_TRANSCRIPTS: Record<
@@ -231,6 +253,13 @@ const SAMPLE_MEETING_TRANSCRIPTS: Record<
     outputType: "risalah_rapat",
     transcript:
       "Pembicara 1 (Tim Pengurus): Pada rapat pencocokan piutang hari ini tercatat 18 kreditur telah mengajukan tagihan dengan total Rp 42,5 miliar. Sebesar Rp 38,2 miliar diakui dalam Daftar Piutang Sementara, sementara Rp 4,3 miliar masih dibantah karena denda keterlambatan belum didukung bukti perhitungan sesuai perjanjian.\n\nPembicara 2 (Kurator): Untuk perkara pemberesan boedel gudang Bekasi, lelang pertama melalui KPKNL berstatus Lelang Gagal (Tidak Ada Peminat) pada nilai limit Rp 14 miliar. Sesuai arahan Hakim Pengawas, kami akan mengajukan penetapan penyesuaian nilai limit berdasarkan appraisal KJPP terbaru atau permohonan penjualan di bawah tangan dalam 14 hari kerja.",
+  },
+  notaris_ppat: {
+    title: "Pertemuan Pra-Akad Jual Beli Rumah & Pemasangan APHT Bank Mitra",
+    participants: "Notaris/PPAT, Penjual (Suami-Istri), Pembeli, Account Officer Bank",
+    outputType: "risalah_rapat",
+    transcript:
+      "Pembicara 1 (Notaris/PPAT): Terima kasih Bapak Ibu sudah hadir untuk persiapan akad jual beli rumah SHM No. 1420/Kebayoran Baru luas tanah 180 m2 dengan harga transaksi Rp 3,2 miliar (NJOP Rp 2,6 miliar). Pengecekan sertifikat di BPN sudah selesai dan bersih dari blokir.\n\nPembicara 2 (Account Officer Bank): Plafon kredit KPR yang disetujui Rp 2,4 miliar dan membutuhkan Cover Note dari kantor Notaris/PPAT untuk pencairan dana, diikuti pemasangan APHT peringkat pertama melalui HT-el dalam batas 7 hari kerja setelah penandatanganan.\n\nPembicara 1: Baik. Sebelum penandatanganan AJB hari Jumat, mohon Penjual memastikan bukti lunas PPh Final 2,5% tervalidasi DJP dan istri hadir menandatangani persetujuan pasangan. Pembeli menyiapkan validasi SSPD BPHTB. Staf BPN segera catat Cover Note di register dan Kalender Tenggat.",
   },
 };
 
