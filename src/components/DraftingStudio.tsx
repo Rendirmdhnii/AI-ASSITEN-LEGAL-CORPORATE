@@ -21,7 +21,10 @@ import { LiveMarkdownPaper } from "@/components/LiveMarkdownPaper";
 import { VoiceNoteTrigger } from "@/components/VoiceNoteTrigger";
 import { anonymizeIndonesianPii } from "@/lib/anonymizer";
 import {
+  detectBlueprintFamily,
+  getLayoutProfileMeta,
   isNaskahAkademikPrompt,
+  mapBlueprintFamilyToLayout,
   resolveSafeFallbackTitle,
   type NaskahAkademikPart,
 } from "@/lib/document-blueprints";
@@ -99,15 +102,17 @@ const QUICK_CUSTOM_CHIPS = [
 ];
 
 const CUSTOM_DOC_TYPE_HINTS = [
-  "Deteksi Otomatis dari Perintah",
+  "Sesuaikan Otomatis dari Instruksi",
   "Perjanjian Kerja Sama / Bagi Hasil",
-  "Perjanjian Kerahasiaan (NDA)",
-  "Perjanjian Pengadaan / Vendor",
-  "Somasi / Teguran Hukum",
+  "Konsep Akta Notaris / PPAT (PPJB / AJB / PT)",
+  "Naskah Akademik (Standar BPHN UU 12/2011)",
+  "Surat Somasi / Teguran Hukum",
   "Surat Kuasa Khusus",
-  "Gugatan / Jawaban Perdata",
-  "Surat Keputusan / Naskah Dinas",
-  "Laporan Audit / Management Letter",
+  "Gugatan / Jawaban / Memori Pengadilan",
+  "Surat Keputusan (SK) / Naskah Dinas",
+  "Rancangan Peraturan (RUU / Raperda / Permen)",
+  "Memo Internal / Legal Opinion / Audit LHA",
+  "Berita Acara Rapat / PKPU / Lelang",
 ];
 
 const CUSTOM_POSTURES = ["Seimbang", "Lindungi Pihak 1", "Lindungi Pihak 2"];
@@ -1315,6 +1320,25 @@ export function DraftingStudio({
                 placeholder="Tulis instruksi bebas... Contoh: Buatkan perjanjian kerja sama bagi hasil dengan pembagian Pihak 1 sebesar 70% dan Pihak 2 sebesar 30%, jangka waktu 2 tahun, penyelesaian sengketa di PN Surabaya."
                 className="mt-2 w-full rounded-lg border border-[#E5E5E3] bg-[#F8F8F7] p-3 text-sm leading-relaxed text-[#18181B] placeholder:text-[#71717A] focus:border-[#111827] focus:bg-white focus:outline-none"
               />
+              {(customPrompt.trim() || documentTypeHint !== CUSTOM_DOC_TYPE_HINTS[0]) && (
+                <div className="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-1 text-[11px] font-medium text-[#1D4ED8]">
+                  <span>Format Otomatis:</span>
+                  <strong className="font-semibold text-[#0B2545]">
+                    {
+                      getLayoutProfileMeta(
+                        mapBlueprintFamilyToLayout(
+                          detectBlueprintFamily(
+                            institution,
+                            "contract",
+                            `${documentTypeHint} ${customPrompt}`
+                          ),
+                          `${documentTypeHint} ${customPrompt}`
+                        )
+                      ).shortBadge
+                    }
+                  </strong>
+                </div>
+              )}
             </div>
 
             {/* 3 Subtle 1-Click Quick-Fill Chips */}

@@ -137,8 +137,8 @@ export async function buildLegalDocxBlob(
   type DocChild = InstanceType<typeof Paragraph> | InstanceType<typeof Table>;
   const children: DocChild[] = [];
 
-  // 1. Institution Header (Kop Surat)
-  if (ast.institutionHeader?.orgName) {
+  // 1. Institution Header (Kop Surat — omitted on Notarial Deed Concepts per UUJN)
+  if (ast.documentLayout !== "notarial_deed" && ast.institutionHeader?.orgName) {
     children.push(
       new Paragraph({
         alignment: isModern ? AlignmentType.LEFT : AlignmentType.CENTER,

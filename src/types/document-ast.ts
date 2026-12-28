@@ -4,9 +4,16 @@ export type DocumentStylePreset =
   | "naskah_dinas";
 
 export type DocumentLayoutMode =
-  | "standard_legal"
+  | "contract_agreement"
+  | "notarial_deed"
+  | "formal_letter"
+  | "court_pleading"
+  | "government_decree"
+  | "government_regulation"
   | "academic_book"
-  | "government_decree";
+  | "memo_opinion_audit"
+  | "minutes_pkpu"
+  | "standard_legal";
 
 export type DocumentCategoryAST =
   | "contract"

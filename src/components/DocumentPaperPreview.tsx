@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import { PaperStackFrame } from "@/components/motion/PaperStackFrame";
 import { SlidingPillTabs } from "@/components/motion/SlidingPillTabs";
+import { QuickFillPanel } from "@/components/QuickFillPanel";
+import { getLayoutProfileMeta } from "@/lib/document-blueprints";
 import {
   documentASTToPlainText,
   plainTextToDocumentAST,
@@ -684,24 +686,23 @@ export function DocumentPaperPreview({
         </div>
       )}
 
-      {/* Missing Placeholders Checklist Strip */}
-      {ast.missingPlaceholders.length > 0 && (
-        <div className="no-print rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-4 py-2.5 text-xs text-[#92400E]">
-          <p className="font-semibold">
-            Bagian Perlu Dilengkapi ({ast.missingPlaceholders.length}):
-          </p>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {ast.missingPlaceholders.map((p, idx) => (
-              <span
-                key={idx}
-                className="rounded border border-[#FDE68A] bg-white px-2 py-0.5 text-[11px] font-medium text-[#92400E]"
-              >
-                [{p}]
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
+      {/* Interactive QuickFill Panel (Replaces static placeholder chips!) */}
+      <QuickFillPanel ast={ast} onChangeAst={onChangeAst} />
+
+      {/* Practical Next-Steps Helper Strip (Web UI ONLY — NEVER printed in PDF/DOCX) */}
+      <div className="no-print rounded-xl border border-[#DCE4EF] bg-[#F8FAFC] px-4 py-3 text-xs">
+        <p className="font-semibold text-[#0B2545]">
+          Langkah Praktis Selanjutnya —{" "}
+          <span className="text-[#1D4ED8]">
+            {getLayoutProfileMeta(ast.documentLayout).shortBadge}
+          </span>
+        </p>
+        <ul className="mt-1.5 space-y-1 text-[11.5px] leading-relaxed text-[#475569]">
+          {getLayoutProfileMeta(ast.documentLayout).nextSteps.map((tip, i) => (
+            <li key={i}>• {tip}</li>
+          ))}
+        </ul>
+      </div>
 
       {/* Manual Text Edit Mode OR Multi-Page A4 Paper Desk */}
       {manualMode ? (

@@ -204,6 +204,24 @@ export function parseLegalMarkdownToAST(
       /BAB\s+IV\b/i.test(normalizedRaw) &&
       /DAFTAR\s+PUSTAKA/i.test(normalizedRaw));
 
+  const looksLikeNotarial =
+    !looksLikeNA &&
+    (/konsep\s*\/?\s*rancangan\s+akta/i.test(normalizedRaw) ||
+      /menghadap\s+kepada\s+saya,?\s+.*notaris/i.test(normalizedRaw) ||
+      /akta\s+(ppjb|ajb|apht|skmht|fidusia|pendirian\s+pt|pendirian\s+cv|hibah|aphb)/i.test(
+        meta?.fallbackTitle ?? ""
+      ));
+
+  const looksLikeMinutes =
+    !looksLikeNA &&
+    !looksLikeNotarial &&
+    (/berita\s+acara|risalah\s+rapat|proposal\s+perdamaian|daftar\s+piutang/i.test(
+      meta?.fallbackTitle ?? ""
+    ) ||
+      /^#\s*(BERITA\s+ACARA|RISALAH\s+RAPAT|PROPOSAL\s+PERDAMAIAN)/im.test(
+        normalizedRaw
+      ));
+
   const category: DocumentCategoryAST = looksLikeNA
     ? "naskah_akademik"
     : meta?.category ?? "contract";
@@ -211,9 +229,19 @@ export function parseLegalMarkdownToAST(
     meta?.stylePreset ?? defaultStylePresetForCategory(category);
   const documentLayout: DocumentLayoutMode = looksLikeNA
     ? "academic_book"
-    : category === "government"
-      ? "government_decree"
-      : "standard_legal";
+    : looksLikeNotarial
+      ? "notarial_deed"
+      : looksLikeMinutes
+        ? "minutes_pkpu"
+        : category === "letter"
+          ? "formal_letter"
+          : category === "litigation"
+            ? "court_pleading"
+            : category === "government"
+              ? "government_decree"
+              : category === "memo" || category === "audit"
+                ? "memo_opinion_audit"
+                : "contract_agreement";
 
   const lines = normalizedRaw.split("\n");
 

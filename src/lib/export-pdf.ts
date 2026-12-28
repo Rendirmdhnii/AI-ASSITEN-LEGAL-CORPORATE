@@ -835,7 +835,12 @@ export async function buildLegalPdfBlob(
   // =========================================================================
   // PATH B: STANDARD LEGAL DOCUMENT / CONTRACT / LETTER / SK / AKTA
   // =========================================================================
-  if (ast.institutionHeader?.orgName) {
+  const isNotarialDeed = ast.documentLayout === "notarial_deed";
+  const isFormalLetter =
+    ast.documentLayout === "formal_letter" || ast.category === "letter";
+
+  // Authentic UUJN rule: NEVER draw corporate Kop Surat box on a Notarial Deed Concept!
+  if (!isNotarialDeed && ast.institutionHeader?.orgName) {
     drawRichParagraph(cleanPlainPdf(ast.institutionHeader.orgName).toUpperCase(), {
       size: 13,
       forceBold: true,
@@ -909,34 +914,54 @@ export async function buildLegalPdfBlob(
   y += 5;
 
   if (ast.metadataTable && ast.metadataTable.length > 0) {
-    autoTable(doc, {
-      startY: y,
-      margin: { left: marginX, right: marginRight },
-      theme: "grid",
-      styles: {
-        font: fontFamily,
-        fontSize: 9,
-        cellPadding: 2.5,
-        lineColor: [212, 212, 208],
-        lineWidth: 0.2,
-        textColor: [24, 24, 27],
-      },
-      columnStyles: {
-        0: {
-          cellWidth: 46,
-          fillColor: [241, 245, 249],
-          fontStyle: "bold",
-          textColor: [11, 37, 69],
+    if (isFormalLetter) {
+      // Authentic Indonesian formal letter header: crisp colon-aligned two-column block (no boxy border!)
+      ast.metadataTable.forEach((m) => {
+        ensureSpace(lineH * 1.4);
+        doc.setFont(fontFamily, "bold");
+        doc.setFontSize(bodySize - 0.5);
+        doc.setTextColor(11, 37, 69);
+        doc.text(cleanPlainPdf(m.label), marginX, y);
+        doc.text(":", marginX + 30, y);
+        drawRichParagraph(m.value, {
+          x: marginX + 34,
+          width: maxWidth - 34,
+          size: bodySize - 0.5,
+          align: "left",
+          spaceAfter: 1.4,
+        });
+      });
+      y += 3;
+    } else {
+      autoTable(doc, {
+        startY: y,
+        margin: { left: marginX, right: marginRight },
+        theme: "grid",
+        styles: {
+          font: fontFamily,
+          fontSize: 9,
+          cellPadding: 2.5,
+          lineColor: [212, 212, 208],
+          lineWidth: 0.2,
+          textColor: [24, 24, 27],
         },
-      },
-      body: ast.metadataTable.map((m) => [
-        cleanPlainPdf(m.label),
-        cleanPlainPdf(m.value),
-      ]),
-    });
-    const lastY = (doc as unknown as { lastAutoTable?: { finalY?: number } })
-      .lastAutoTable?.finalY;
-    y = (lastY ?? y + 16) + 5;
+        columnStyles: {
+          0: {
+            cellWidth: 46,
+            fillColor: [241, 245, 249],
+            fontStyle: "bold",
+            textColor: [11, 37, 69],
+          },
+        },
+        body: ast.metadataTable.map((m) => [
+          cleanPlainPdf(m.label),
+          cleanPlainPdf(m.value),
+        ]),
+      });
+      const lastY = (doc as unknown as { lastAutoTable?: { finalY?: number } })
+        .lastAutoTable?.finalY;
+      y = (lastY ?? y + 16) + 5;
+    }
   }
 
   if (ast.konsiderans?.menimbang && ast.konsiderans.menimbang.length > 0) {

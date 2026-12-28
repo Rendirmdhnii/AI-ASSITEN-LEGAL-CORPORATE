@@ -1,5 +1,151 @@
-import type { DocumentCategoryAST } from "@/types/document-ast";
+import type {
+  DocumentCategoryAST,
+  DocumentLayoutMode,
+} from "@/types/document-ast";
 import type { InstitutionType } from "@/types/legal";
+
+export interface DocumentLayoutProfileMeta {
+  id: DocumentLayoutMode;
+  label: string;
+  shortBadge: string;
+  nextSteps: string[];
+}
+
+export const DOCUMENT_LAYOUT_PROFILES: DocumentLayoutProfileMeta[] = [
+  {
+    id: "contract_agreement",
+    label: "Perjanjian / Kontrak (12–16 Pasal)",
+    shortBadge: "Perjanjian / Kontrak (KUHPerdata)",
+    nextSteps: [
+      "Lengkapi seluruh bagian dalam tanda kurung [ ] melalui panel Isi Cepat di atas sebelum dicetak.",
+      "Cetak 2 (dua) rangkap asli di kertas A4, tempel Meterai Rp10.000 pada tanda tangan para pihak, dan pastikan penanda tangan memiliki kewenangan sah.",
+      "Simpan salinan pindai bertanda tangan beserta tanggal jatuh tempo kontrak ke Kalender Tenggat.",
+    ],
+  },
+  {
+    id: "notarial_deed",
+    label: "Konsep Akta Notaris / PPAT (Standar UUJN)",
+    shortBadge: "Konsep Akta Notaris / PPAT (Standar UUJN)",
+    nextSteps: [
+      "Dokumen ini adalah konsep/rancangan akta (bukan minuta final). Serahkan ke Notaris/PPAT bersama KTP, KK, NPWP, akta nikah/pisah harta, dan sertipikat/AD asli.",
+      "Pastikan Notaris/PPAT memverifikasi identitas penghadap, pengecekan sertipikat BPN, dan validasi pajak (PPh/BPHTB) sebelum pembacaan & penandatanganan minuta.",
+      "Catat tenggat pendaftaran BPN (7 hari kerja) atau AHU (30/60 hari) ke Kalender Tenggat.",
+    ],
+  },
+  {
+    id: "formal_letter",
+    label: "Surat Resmi / Somasi / Surat Kuasa",
+    shortBadge: "Surat Resmi / Somasi / Kuasa",
+    nextSteps: [
+      "Sesuaikan Kop Surat dan identitas penanda tangan pada panel di atas sebelum mengunduh PDF/Word.",
+      "Untuk Surat Kuasa atau Surat Pernyataan, bubuhkan Meterai Rp10.000 pada tanda tangan pemberi kuasa/pernyataan.",
+      "Kirim melalui kurir tercatat/pos resmi atau email resmi agar memiliki bukti tanda terima untuk perhitungan batas waktu.",
+    ],
+  },
+  {
+    id: "court_pleading",
+    label: "Berkas Pengadilan (Gugatan / Jawaban / Memori)",
+    shortBadge: "Berkas Pengadilan (Litigasi)",
+    nextSteps: [
+      "Periksa kembali kompetensi absolut/relatif pengadilan tujuan, nomor perkara, dan susunan alat bukti (P-1/T-1) sebelum pendaftaran e-Court.",
+      "Pastikan Surat Kuasa Khusus telah didaftarkan di Kepaniteraan Pengadilan yang berwenang.",
+      "Verifikasi ketentuan hukum acara terbaru (termasuk KUHAP Baru & KUHP UU No. 1/2023 untuk perkara pidana) melalui JDIH resmi.",
+    ],
+  },
+  {
+    id: "government_decree",
+    label: "Surat Keputusan / Naskah Dinas (SK / SE)",
+    shortBadge: "Keputusan / Naskah Dinas (UU 12/2011)",
+    nextSteps: [
+      "Verifikasi seluruh konsiderans Mengingat di portal JDIH resmi untuk memastikan status keberlakuan peraturan rujukan.",
+      "Lengkapi nomor keputusan, tanggal penetapan, NIP pejabat berwenang, serta daftar Tembusan sesuai tata naskah dinas instansi.",
+    ],
+  },
+  {
+    id: "government_regulation",
+    label: "Rancangan Peraturan (RUU / Raperda / Permen)",
+    shortBadge: "Rancangan Peraturan (UU 12/2011 jo. UU 13/2022)",
+    nextSteps: [
+      "Lakukan harmonisasi vertikal dan horizontal bersama Biro Hukum / Kanwil Kemenkum serta sertakan Naskah Akademik pendamping.",
+      "Pastikan tahapan partisipasi masyarakat bermakna (meaningful participation) terdokumentasi sesuai UU No. 13 Tahun 2022.",
+    ],
+  },
+  {
+    id: "academic_book",
+    label: "Naskah Akademik (Standar BPHN — Lampiran I UU 12/2011)",
+    shortBadge: "Naskah Akademik (Lampiran I UU 12/2011)",
+    nextSteps: [
+      "Lengkapi placeholder data empiris dengan statistik resmi terbaru (BPS, KPAI, KemenPPPA, atau kementerian/dinas terkait) dan sesuaikan Nama Instansi Sampul.",
+      "PDF secara otomatis menghasilkan Halaman Sampul, Kata Pengantar, Daftar Isi bernomor halaman riil, BAB I–VI, dan Daftar Pustaka siap jilid.",
+      "Verifikasi status berlaku seluruh peraturan pada BAB III melalui JDIH resmi sebelum pengajuan Prolegnas/Propemperda.",
+    ],
+  },
+  {
+    id: "memo_opinion_audit",
+    label: "Memo Internal / Legal Opinion / Audit LHA",
+    shortBadge: "Memo Internal / Legal Opinion / Audit LHA",
+    nextSteps: [
+      "Tinjau Matriks Risiko dan Rencana Tindak Lanjut bersama pimpinan/klien untuk menetapkan PIC dan batas waktu penyelesaian.",
+      "Verifikasi sitasi peraturan pada panel Pustaka sebelum menjadikan dokumen sebagai dasar keputusan bisnis final.",
+    ],
+  },
+  {
+    id: "minutes_pkpu",
+    label: "Berita Acara / Risalah Rapat / PKPU & Lelang",
+    shortBadge: "Berita Acara / Risalah / PKPU (UU 37/2004)",
+    nextSteps: [
+      "Lampirkan daftar hadir, bukti pengumuman koran/Berita Negara RI, atau daftar piutang pendukung yang relevan.",
+      "Pastikan berita acara ditandatangani pimpinan rapat/Tim Kurator & Pengurus serta dicatat ke Register Perkara dan Kalender Tenggat.",
+    ],
+  },
+];
+
+export function getLayoutProfileMeta(
+  layout?: DocumentLayoutMode
+): DocumentLayoutProfileMeta {
+  return (
+    DOCUMENT_LAYOUT_PROFILES.find((p) => p.id === layout) ??
+    DOCUMENT_LAYOUT_PROFILES[0]
+  );
+}
+
+export function mapBlueprintFamilyToLayout(
+  family: BlueprintFamily,
+  hint?: string
+): DocumentLayoutMode {
+  const h = (hint ?? "").toLowerCase();
+  if (
+    h.includes("berita acara") ||
+    h.includes("risalah") ||
+    h.includes("proposal perdamaian") ||
+    h.includes("daftar piutang") ||
+    h.includes("lelang") ||
+    family === "kurator_pkpu"
+  ) {
+    return "minutes_pkpu";
+  }
+  switch (family) {
+    case "naskah_akademik":
+      return "academic_book";
+    case "notaris_akta":
+      return "notarial_deed";
+    case "formal_letter":
+      return "formal_letter";
+    case "litigation":
+      return "court_pleading";
+    case "surat_keputusan":
+    case "government_naskah":
+      return "government_decree";
+    case "rancangan_peraturan":
+      return "government_regulation";
+    case "memo_internal":
+    case "legal_opinion":
+    case "audit_lha":
+      return "memo_opinion_audit";
+    default:
+      return "contract_agreement";
+  }
+}
 
 export type BlueprintFamily =
   | "contract"
@@ -44,6 +190,7 @@ export function resolveSafeFallbackTitle(
   const isPlaceholder =
     !cleanHint ||
     /deteksi otomatis/i.test(cleanHint) ||
+    /sesuaikan otomatis/i.test(cleanHint) ||
     /pilih jenis/i.test(cleanHint);
 
   if (!isPlaceholder) {
