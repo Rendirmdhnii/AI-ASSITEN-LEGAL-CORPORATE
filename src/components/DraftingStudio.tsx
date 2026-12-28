@@ -17,6 +17,7 @@ import {
   Send,
 } from "lucide-react";
 import { DocumentPaperPreview } from "@/components/DocumentPaperPreview";
+import { LiveMarkdownPaper } from "@/components/LiveMarkdownPaper";
 import { VoiceNoteTrigger } from "@/components/VoiceNoteTrigger";
 import { anonymizeIndonesianPii } from "@/lib/anonymizer";
 import {
@@ -28,6 +29,7 @@ import {
   documentASTToPlainText,
   plainTextToDocumentAST,
 } from "@/lib/document-normalizer";
+import { streamDraftEndpoint } from "@/lib/stream-client";
 import type { LegalDocumentAST } from "@/types/document-ast";
 import type {
   CatalogDocumentItem,
@@ -68,6 +70,13 @@ interface FieldDef {
   required?: boolean;
   options?: string[];
 }
+
+const QUICK_REVISION_CHIPS = [
+  "Perluas pasal & dasar hukum",
+  "Tambahkan pasal denda keterlambatan",
+  "Rapikan bahasa lebih formal",
+  "Tambahkan lampiran tabel rincian",
+];
 
 const QUICK_CUSTOM_CHIPS = [
   "Perjanjian bagi hasil 70% Pihak 1 dan 30% Pihak 2",
@@ -344,6 +353,7 @@ export function DraftingStudio({
   onExportLogged,
 }: DraftingStudioProps) {
   const previewRef = useRef<HTMLDivElement | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
   const [studioMode, setStudioMode] = useState<"custom" | "structured">(
     "custom"
   );
@@ -371,6 +381,10 @@ export function DraftingStudio({
   const [draftText, setDraftText] = useState("");
   const [draftAst, setDraftAst] = useState<LegalDocumentAST | null>(null);
   const [streamingMarkdown, setStreamingMarkdown] = useState("");
+  const [streamStatusText, setStreamStatusText] = useState(
+    "Menyusun kerangka & dasar hukum..."
+  );
+  const [rawMarkdown, setRawMarkdown] = useState("");
   const [preferredTier, setPreferredTier] = useState<"pro" | "standard">("pro");
   const [isGenerating, setIsGenerating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -591,6 +605,13 @@ export function DraftingStudio({
     return parseDraftApiResponse(res, fallbackMsg);
   };
 
+  const handleStopStream = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setIsGenerating(false);
+    setIsRevising(false);
+  };
+
   const runCustomDraft = async (
     overridePrompt?: string,
     overrideDocTypeHint?: string
@@ -601,19 +622,17 @@ export function DraftingStudio({
     setErrorRetryable(false);
     setLastFailedAction(null);
     setStreamingMarkdown("");
+    setStreamStatusText("Menyusun kerangka & dasar hukum...");
     setIsGenerating(true);
     scrollToPreviewOnMobile();
 
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     try {
-      const res = await fetch("/api/draft", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "text/event-stream",
-        },
-        body: JSON.stringify({
+      const result = await streamDraftEndpoint({
+        body: {
           mode: "custom",
-          stream: true,
           preferredTier,
           customPrompt: promptToUse,
           documentTypeHint: overrideDocTypeHint || documentTypeHint,
@@ -622,38 +641,33 @@ export function DraftingStudio({
           subContext: subContextLabel,
           playbookRules,
           customCorpus,
-        }),
+        },
+        signal: controller.signal,
+        onStatus: (txt) => setStreamStatusText(txt),
+        onDelta: (delta) => setStreamingMarkdown((prev) => prev + delta),
       });
-      const parsed = await consumeDraftResponse(
-        res,
-        "Gagal menyusun draf dokumen. Silakan coba kembali.",
-        (chunk) => setStreamingMarkdown((prev) => prev + chunk)
-      );
-      if (!parsed.ok || !parsed.data) {
-        console.error("[LexaNusa Studio Draf - custom]", {
-          status: res.status,
-          error: parsed.error,
-        });
+
+      if (result.aborted) return;
+
+      if (!result.ok || !result.data) {
         setErrorMessage(
-          parsed.error || "Gagal menyusun draf dokumen. Silakan coba kembali."
+          result.error || "Gagal menyusun draf dokumen. Silakan coba kembali."
         );
-        setErrorRetryable(parsed.retryable);
+        setErrorRetryable(result.retryable);
         setLastFailedAction("custom");
         return;
       }
 
-      const data = parsed.data;
+      const data = result.data;
       const title =
         typeof data.documentTitle === "string" && data.documentTitle.trim()
           ? data.documentTitle.trim()
           : "Draf Dokumen Hukum";
-      const nextDraft =
-        typeof data.draftText === "string" ? data.draftText : "";
+      const nextDraft = typeof data.draftText === "string" ? data.draftText : "";
       if (!nextDraft.trim()) {
-        const msg =
-          "Server mengembalikan naskah kosong. Silakan perjelas instruksi lalu coba lagi.";
-        console.error("[LexaNusa Studio Draf - custom] Empty draftText", data);
-        setErrorMessage(msg);
+        setErrorMessage(
+          "Naskah belum berhasil disusun. Silakan perjelas instruksi lalu coba lagi."
+        );
         setErrorRetryable(true);
         setLastFailedAction("custom");
         return;
@@ -661,21 +675,15 @@ export function DraftingStudio({
 
       setActiveDocTitle(title);
       setDraftText(nextDraft);
+      setRawMarkdown(data.rawMarkdown || nextDraft);
       const nextAst =
         data.ast && typeof data.ast === "object"
-          ? (data.ast as LegalDocumentAST)
+          ? data.ast
           : plainTextToDocumentAST(nextDraft, { title });
       setDraftAst(nextAst);
       onDraftGenerated(title, "Instruksi Langsung");
-      scrollToPreviewOnMobile();
-    } catch (err) {
-      console.error("[LexaNusa Studio Draf - custom] Network/Runtime error:", err);
-      setErrorMessage(
-        "Permintaan belum dapat diselesaikan saat ini. Silakan periksa koneksi Anda dan coba kembali."
-      );
-      setErrorRetryable(true);
-      setLastFailedAction("custom");
     } finally {
+      abortRef.current = null;
       setIsGenerating(false);
     }
   };
@@ -691,6 +699,7 @@ export function DraftingStudio({
     setErrorRetryable(false);
     setLastFailedAction(null);
     setStreamingMarkdown("");
+    setStreamStatusText("Menyusun kerangka & dasar hukum...");
     setIsGenerating(true);
     scrollToPreviewOnMobile();
 
@@ -704,53 +713,41 @@ export function DraftingStudio({
       fields,
     };
 
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     try {
-      const res = await fetch("/api/draft", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "text/event-stream",
-        },
-        body: JSON.stringify({
+      const result = await streamDraftEndpoint({
+        body: {
           mode: "structured",
-          stream: true,
           preferredTier,
           studioPayload: payload,
           institution: selectedDoc.institution,
           playbookRules,
           customCorpus,
-        }),
+        },
+        signal: controller.signal,
+        onStatus: (txt) => setStreamStatusText(txt),
+        onDelta: (delta) => setStreamingMarkdown((prev) => prev + delta),
       });
-      const parsed = await consumeDraftResponse(
-        res,
-        "Gagal menyusun naskah berkas. Silakan coba kembali.",
-        (chunk) => setStreamingMarkdown((prev) => prev + chunk)
-      );
-      if (!parsed.ok || !parsed.data) {
-        console.error("[LexaNusa Studio Draf - structured]", {
-          status: res.status,
-          docId: selectedDoc.id,
-          error: parsed.error,
-        });
+
+      if (result.aborted) return;
+
+      if (!result.ok || !result.data) {
         setErrorMessage(
-          parsed.error || "Gagal menyusun naskah berkas. Silakan coba kembali."
+          result.error || "Gagal menyusun naskah berkas. Silakan coba kembali."
         );
-        setErrorRetryable(parsed.retryable);
+        setErrorRetryable(result.retryable);
         setLastFailedAction("structured");
         return;
       }
 
-      const data = parsed.data;
-      const nextDraft =
-        typeof data.draftText === "string" ? data.draftText : "";
+      const data = result.data;
+      const nextDraft = typeof data.draftText === "string" ? data.draftText : "";
       if (!nextDraft.trim()) {
-        const msg =
-          "Server mengembalikan naskah kosong. Silakan lengkapi parameter lalu coba lagi.";
-        console.error(
-          "[LexaNusa Studio Draf - structured] Empty draftText",
-          data
+        setErrorMessage(
+          "Naskah belum berhasil disusun. Silakan lengkapi parameter lalu coba lagi."
         );
-        setErrorMessage(msg);
         setErrorRetryable(true);
         setLastFailedAction("structured");
         return;
@@ -758,24 +755,15 @@ export function DraftingStudio({
 
       setActiveDocTitle(selectedDoc.name);
       setDraftText(nextDraft);
+      setRawMarkdown(data.rawMarkdown || nextDraft);
       const nextAst =
         data.ast && typeof data.ast === "object"
-          ? (data.ast as LegalDocumentAST)
+          ? data.ast
           : plainTextToDocumentAST(nextDraft, { title: selectedDoc.name });
       setDraftAst(nextAst);
       onDraftGenerated(selectedDoc.name, selectedDoc.category);
-      scrollToPreviewOnMobile();
-    } catch (err) {
-      console.error(
-        "[LexaNusa Studio Draf - structured] Network/Runtime error:",
-        err
-      );
-      setErrorMessage(
-        "Permintaan belum dapat diselesaikan saat ini. Silakan periksa koneksi Anda dan coba kembali."
-      );
-      setErrorRetryable(true);
-      setLastFailedAction("structured");
     } finally {
+      abortRef.current = null;
       setIsGenerating(false);
     }
   };
@@ -791,49 +779,52 @@ export function DraftingStudio({
     setErrorMessage(null);
     setErrorRetryable(false);
     setLastFailedAction(null);
+    setStreamingMarkdown("");
+    setStreamStatusText("Menerapkan revisi pada naskah dokumen...");
     setIsRevising(true);
+    scrollToPreviewOnMobile();
+
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     try {
-      const res = await fetch("/api/draft", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const result = await streamDraftEndpoint({
+        body: {
           mode: "revise",
-          currentDraft: draftText,
+          preferredTier,
+          currentDraft: rawMarkdown || draftText,
           currentAst: draftAst ?? undefined,
           revisionInstruction: instruction,
           documentTitle: activeDocTitle,
           institution,
           subContext: subContextLabel,
-          chiefCounselReview,
           playbookRules,
           customCorpus,
-        }),
+        },
+        signal: controller.signal,
+        onStatus: (txt) => setStreamStatusText(txt),
+        onDelta: (delta) => setStreamingMarkdown((prev) => prev + delta),
       });
-      const parsed = await parseDraftApiResponse(
-        res,
-        "Gagal menerapkan revisi pada draf. Silakan coba lagi."
-      );
-      if (!parsed.ok || !parsed.data) {
-        console.error("[LexaNusa Studio Draf - revise]", {
-          status: res.status,
-          error: parsed.error,
-        });
+
+      if (result.aborted) return;
+
+      if (!result.ok || !result.data) {
         setErrorMessage(
-          parsed.error ||
+          result.error ||
             "Gagal menerapkan revisi pada draf. Silakan coba lagi."
         );
-        setErrorRetryable(parsed.retryable);
+        setErrorRetryable(result.retryable);
         setLastFailedAction("revise");
         return;
       }
 
-      const data = parsed.data;
+      const data = result.data;
       if (typeof data.draftText === "string" && data.draftText.trim()) {
         setDraftText(data.draftText);
+        setRawMarkdown(data.rawMarkdown || data.draftText);
       }
       if (data.ast && typeof data.ast === "object") {
-        setDraftAst(data.ast as LegalDocumentAST);
+        setDraftAst(data.ast);
       } else if (typeof data.draftText === "string" && data.draftText.trim()) {
         setDraftAst(
           plainTextToDocumentAST(data.draftText, {
@@ -846,14 +837,8 @@ export function DraftingStudio({
       setRevisionSavedNotice(true);
       setTimeout(() => setRevisionSavedNotice(false), 2200);
       onDraftRevised(activeDocTitle, instruction);
-    } catch (err) {
-      console.error("[LexaNusa Studio Draf - revise] Network/Runtime error:", err);
-      setErrorMessage(
-        "Permintaan belum dapat diselesaikan saat ini. Silakan periksa koneksi Anda dan coba kembali."
-      );
-      setErrorRetryable(true);
-      setLastFailedAction("revise");
     } finally {
+      abortRef.current = null;
       setIsRevising(false);
     }
   };
@@ -1002,40 +987,12 @@ export function DraftingStudio({
       {errorMessage && <div className="mb-3">{renderInlineErrorAlert()}</div>}
 
       {/* Multi-Page A4 Legal Paper Sheet */}
-      {isGenerating ? (
-        streamingMarkdown.trim() ? (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-2.5 text-xs text-[#1D4ED8]">
-              <span className="inline-flex items-center gap-2 font-semibold">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={2} />
-                Menyusun bagian dokumen secara langsung...
-              </span>
-              <span className="text-[11px] text-[#475569]">
-                {streamingMarkdown.trim().split(/\s+/).length} kata
-              </span>
-            </div>
-            <div className="rounded-xl border border-[#DCE4EF] bg-[#ECECE9] p-4 sm:p-6">
-              <div className="rounded-lg border border-[#E5E5E3] bg-white px-6 py-8 shadow-sm sm:px-12 sm:py-10">
-                <pre className="font-legal-serif whitespace-pre-wrap text-[13.5px] leading-[1.65] text-[#18181B]">
-                  {streamingMarkdown}
-                </pre>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="flex min-h-[520px] flex-1 flex-col items-center justify-center rounded-xl border border-[#E5E5E3] bg-white p-8 text-center">
-            <Loader2
-              className="h-6 w-6 animate-spin text-[#1D4ED8]"
-              strokeWidth={1.75}
-            />
-            <p className="mt-3 text-sm font-medium text-[#0B2545]">
-              Menyusun Naskah Resmi Berstandar Firma Hukum...
-            </p>
-            <p className="mt-1 text-xs text-[#64748B]">
-              Teks dokumen akan mulai tampil dalam beberapa detik.
-            </p>
-          </div>
-        )
+      {isGenerating || isRevising ? (
+        <LiveMarkdownPaper
+          markdown={streamingMarkdown}
+          statusText={streamStatusText}
+          onStop={handleStopStream}
+        />
       ) : draftAst ? (
         <DocumentPaperPreview
           ast={draftAst}
@@ -1061,11 +1018,27 @@ export function DraftingStudio({
       )}
 
       {/* Inline Revision Bar directly below Paper Preview */}
-      {draftText && (
+      {draftText && !isGenerating && (
         <form
           onSubmit={handleApplyRevision}
-          className="mt-3 rounded-xl border border-[#E5E5E3] bg-white p-3"
+          className="mt-3 space-y-2.5 rounded-xl border border-[#DCE4EF] bg-white p-3.5"
         >
+          <div className="flex flex-wrap items-center gap-1.5">
+            {QUICK_REVISION_CHIPS.map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                disabled={isRevising}
+                onClick={() => {
+                  setRevisionInput(chip);
+                  void runApplyRevision(chip);
+                }}
+                className="rounded-full border border-[#DCE4EF] bg-[#F4F7FB] px-2.5 py-1 text-[11px] font-medium text-[#0B2545] transition hover:border-[#1D4ED8] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] disabled:opacity-50"
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <div className="relative flex-1">
               <PenLine

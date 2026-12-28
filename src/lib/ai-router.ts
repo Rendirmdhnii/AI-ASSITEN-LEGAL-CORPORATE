@@ -1,8 +1,8 @@
-import {
-  extractJsonFromText,
-  generateContentWithRetry,
-  getGeminiClient,
-} from "@/lib/gemini";
+/**
+ * 100% Web-Standard (Vercel Edge & Node.js compatible) Hybrid AI Router.
+ * Uses pure Fetch API + ReadableStream + TextDecoder (ZERO Node-only imports,
+ * ZERO @google/genai SDK bloat in Edge bundles).
+ */
 
 export type AiTaskType =
   | "audio_transcribe"
@@ -41,6 +41,14 @@ export interface StructuredLegalOutputResult {
   elapsedMs: number;
 }
 
+export interface StreamLegalOutputResult {
+  text: string;
+  providerUsed: AiProviderUsed;
+  modelUsed: string;
+  ttftMs: number;
+  elapsedMs: number;
+}
+
 class GatewayHttpError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -52,6 +60,7 @@ class GatewayHttpError extends Error {
 
 const TRANSIENT_STATUSES = new Set([429, 502, 503, 504]);
 const NON_RETRYABLE_STATUSES = new Set([401, 402, 403, 404]);
+const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 export function hasGatewayConfigured(): boolean {
   return Boolean(
@@ -84,6 +93,10 @@ function isFastTask(taskType: AiTaskType): boolean {
   );
 }
 
+function isClaudeModel(model: string): boolean {
+  return model.trim().toLowerCase().includes("claude");
+}
+
 function defaultMaxTokensForTask(taskType: AiTaskType): number {
   switch (taskType) {
     case "final_contract":
@@ -91,39 +104,45 @@ function defaultMaxTokensForTask(taskType: AiTaskType): number {
     case "litigation_draft":
     case "risk_audit":
     case "contract_compare":
-      return 4_500;
+      return 6_000;
     case "memo_polish":
     case "clause_revision":
-      return 3_200;
+      return 4_000;
     case "voice_intent":
     case "completeness":
     case "simple_qa":
     case "quick_classify":
       return 1_800;
     default:
-      return 3_000;
+      return 3_500;
   }
-}
-
-function isClaudeModel(model: string): boolean {
-  return model.trim().toLowerCase().includes("claude");
 }
 
 function repairAndExtractJson(raw: string): string {
   const trimmed = raw.trim();
-  const extracted = extractJsonFromText(trimmed);
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidate = fenced?.[1]?.trim() || trimmed;
   try {
-    JSON.parse(extracted);
-    return extracted;
+    JSON.parse(candidate);
+    return candidate;
   } catch {
-    // Fallback: locate outermost balanced { ... } block
-    const start = trimmed.indexOf("{");
-    const end = trimmed.lastIndexOf("}");
+    const start = candidate.indexOf("{");
+    const end = candidate.lastIndexOf("}");
     if (start !== -1 && end > start) {
-      return trimmed.slice(start, end + 1);
+      return candidate.slice(start, end + 1);
     }
-    return extracted;
+    return candidate;
   }
+}
+
+function getGeminiCandidateModels(): string[] {
+  const primary = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+  const fallbackRaw = process.env.GEMINI_FALLBACK_MODELS ?? "";
+  const fallbacks = fallbackRaw
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
+  return Array.from(new Set([primary, ...fallbacks]));
 }
 
 export async function callOpenAICompatibleChat(params: {
@@ -231,13 +250,11 @@ export async function callOpenAICompatibleChat(params: {
       return await executeOnce(useResponseFormat);
     } catch (err) {
       if (err instanceof GatewayHttpError) {
-        // If upstream rejects response_format with 400, retry once without response_format
         if (err.status === 400 && useResponseFormat && !downgradedFormat) {
           useResponseFormat = false;
           downgradedFormat = true;
           continue;
         }
-        // Never retry 401, 402, 403
         if (NON_RETRYABLE_STATUSES.has(err.status)) {
           throw err;
         }
@@ -248,7 +265,6 @@ export async function callOpenAICompatibleChat(params: {
         throw err;
       }
 
-      // Network / Abort timeout
       if (attempt < retryDelays.length) {
         await sleep(retryDelays[attempt]);
         continue;
@@ -276,9 +292,6 @@ function resolveGatewayModels(
     return Array.from(new Set([fastModel, draftModel].filter(Boolean)));
   }
 
-  // pro_draft tier:
-  // - "standard" (Cepat): AI_MODEL_FAST first, then AI_MODEL_DRAFT
-  // - "pro" (Presisi Tinggi / Claude): AI_MODEL_PREMIUM -> AI_MODEL_DRAFT -> AI_MODEL_FAST
   const ordered =
     preferredTier === "pro"
       ? [premiumModel, draftModel, fastModel]
@@ -286,240 +299,97 @@ function resolveGatewayModels(
   return Array.from(new Set(ordered.filter(Boolean)));
 }
 
-export interface StreamLegalOutputResult {
+/**
+ * Pure Web Fetch Gemini Direct non-streaming call (Edge-safe, zero SDK).
+ */
+async function callGeminiDirectRest(params: {
+  systemInstruction: string;
+  userPrompt: string;
+  jsonMode?: boolean;
+  temperature?: number;
+}): Promise<{
   text: string;
-  providerUsed: AiProviderUsed;
   modelUsed: string;
-  ttftMs: number;
-  elapsedMs: number;
-}
-
-export async function streamOpenAICompatibleChat(params: {
-  baseUrl: string;
-  apiKey: string;
-  model: string;
-  systemInstruction: string;
-  userPrompt: string;
-  maxTokens?: number;
-  temperature?: number;
-  onToken: (chunk: string) => void;
-}): Promise<{ text: string; modelUsed: string; ttftMs: number }> {
-  const endpoint = normalizeOpenAIBaseUrl(params.baseUrl);
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 52_000);
-  const startedAt = Date.now();
-  let ttftMs = 0;
-
-  try {
-    const payload: Record<string, unknown> = {
-      model: params.model,
-      stream: true,
-      messages: [
-        { role: "system", content: params.systemInstruction },
-        { role: "user", content: params.userPrompt },
-      ],
-      temperature: params.temperature ?? 0.25,
-    };
-    if (params.maxTokens) {
-      payload.max_tokens = params.maxTokens;
-    }
-
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${params.apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(payload),
-      signal: controller.signal,
-    });
-
-    if (!res.ok || !res.body) {
-      const errText = await res.text().catch(() => "");
-      console.error(
-        `[ai-router] stream HTTP ${res.status} model=${params.model} body=${errText.slice(0, 400)}`
-      );
-      throw new GatewayHttpError(res.status || 502, errText.slice(0, 400));
-    }
-
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder("utf-8");
-    let buffer = "";
-    let fullText = "";
-    let resolvedModel = params.model;
-
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-
-      const lines = buffer.split("\n");
-      buffer = lines.pop() ?? "";
-
-      for (const rawLine of lines) {
-        const line = rawLine.trim();
-        if (!line || !line.startsWith("data:")) continue;
-        const dataStr = line.slice(5).trim();
-        if (dataStr === "[DONE]") continue;
-        try {
-          const parsed = JSON.parse(dataStr) as {
-            model?: string;
-            choices?: Array<{
-              delta?: { content?: string };
-              message?: { content?: string };
-            }>;
-          };
-          if (parsed.model) resolvedModel = parsed.model;
-          const delta =
-            parsed.choices?.[0]?.delta?.content ??
-            parsed.choices?.[0]?.message?.content ??
-            "";
-          if (delta) {
-            if (!ttftMs) ttftMs = Date.now() - startedAt;
-            fullText += delta;
-            params.onToken(delta);
-          }
-        } catch {
-          // ignore malformed keepalive/partial SSE line
-        }
-      }
-    }
-
-    if (!fullText.trim()) {
-      throw new GatewayHttpError(502, "Empty streaming completion");
-    }
-
-    return {
-      text: fullText,
-      modelUsed: resolvedModel,
-      ttftMs: ttftMs || Date.now() - startedAt,
-    };
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-export async function streamGeminiFallback(params: {
-  systemInstruction: string;
-  userPrompt: string;
-  temperature?: number;
-  onToken: (chunk: string) => void;
-}): Promise<{ text: string; modelUsed: string; ttftMs: number }> {
-  const { client } = getGeminiClient();
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
-  if (!client) {
+  promptTokens: number;
+  completionTokens: number;
+}> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
     throw new GatewayHttpError(401, "No Gemini fallback configured");
   }
-  const startedAt = Date.now();
-  let ttftMs = 0;
-  let fullText = "";
 
-  const stream = await client.models.generateContentStream({
-    model,
-    contents: [{ role: "user", parts: [{ text: params.userPrompt }] }],
-    config: {
-      systemInstruction: params.systemInstruction,
-      temperature: params.temperature ?? 0.25,
-    },
-  });
+  const candidates = getGeminiCandidateModels();
+  let lastError: unknown = new GatewayHttpError(503, "Gemini unavailable");
 
-  for await (const chunk of stream) {
-    const piece = chunk.text ?? "";
-    if (piece) {
-      if (!ttftMs) ttftMs = Date.now() - startedAt;
-      fullText += piece;
-      params.onToken(piece);
-    }
-  }
-
-  if (!fullText.trim()) {
-    throw new GatewayHttpError(502, "Empty Gemini stream");
-  }
-
-  return {
-    text: fullText,
-    modelUsed: model,
-    ttftMs: ttftMs || Date.now() - startedAt,
-  };
-}
-
-export async function streamStructuredLegalOutput(
-  req: StructuredLegalOutputRequest & { onToken: (chunk: string) => void }
-): Promise<StreamLegalOutputResult> {
-  const startedAt = Date.now();
-  const preferredTier = req.preferredTier ?? "pro";
-  const baseUrl = process.env.OPENAI_COMPAT_BASE_URL?.trim() || "";
-  const apiKey = process.env.OPENAI_COMPAT_API_KEY?.trim() || "";
-  const gatewayModels =
-    baseUrl && apiKey ? resolveGatewayModels(req.taskType, preferredTier) : [];
-
-  let lastError: unknown = null;
-
-  for (let i = 0; i < gatewayModels.length; i++) {
-    const candidateModel = gatewayModels[i];
-    let emittedAny = false;
+  for (const model of candidates) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 50_000);
     try {
-      const res = await streamOpenAICompatibleChat({
-        baseUrl,
-        apiKey,
-        model: candidateModel,
-        systemInstruction: req.systemInstruction,
-        userPrompt: req.userPrompt,
-        temperature: req.temperature,
-        maxTokens: req.maxTokens ?? defaultMaxTokensForTask(req.taskType),
-        onToken: (chunk) => {
-          emittedAny = true;
-          req.onToken(chunk);
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
         },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: params.systemInstruction }],
+          },
+          contents: [{ role: "user", parts: [{ text: params.userPrompt }] }],
+          generationConfig: {
+            temperature: params.temperature ?? 0.2,
+            ...(params.jsonMode
+              ? { responseMimeType: "application/json" }
+              : {}),
+          },
+        }),
+        signal: controller.signal,
       });
-      const elapsedMs = Date.now() - startedAt;
-      console.info(
-        `[ai-router] stream task=${req.taskType} provider=gateway model=${res.modelUsed} ttftMs=${res.ttftMs} totalMs=${elapsedMs}`
-      );
+
+      const raw = await res.text();
+      if (!res.ok) {
+        console.error(
+          `[ai-router] gemini rest HTTP ${res.status} model=${model} body=${raw.slice(0, 400)}`
+        );
+        lastError = new GatewayHttpError(res.status, raw.slice(0, 400));
+        continue;
+      }
+
+      const data = JSON.parse(raw) as {
+        candidates?: Array<{
+          content?: { parts?: Array<{ text?: string }> };
+        }>;
+        usageMetadata?: {
+          promptTokenCount?: number;
+          candidatesTokenCount?: number;
+        };
+      };
+
+      const text = (data.candidates?.[0]?.content?.parts ?? [])
+        .map((p) => p.text ?? "")
+        .join("")
+        .trim();
+
+      if (!text) {
+        lastError = new GatewayHttpError(502, "Empty Gemini response");
+        continue;
+      }
+
       return {
-        text: res.text,
-        providerUsed: "gateway",
-        modelUsed: res.modelUsed,
-        ttftMs: res.ttftMs,
-        elapsedMs,
+        text: params.jsonMode ? repairAndExtractJson(text) : text,
+        modelUsed: model,
+        promptTokens: data.usageMetadata?.promptTokenCount ?? 0,
+        completionTokens: data.usageMetadata?.candidatesTokenCount ?? 0,
       };
     } catch (err) {
       lastError = err;
-      const status = err instanceof GatewayHttpError ? err.status : 0;
-      console.error(
-        `[ai-router] stream gateway failed task=${req.taskType} model=${candidateModel} status=${status || "network"} emittedAny=${emittedAny}`
-      );
-      // If tokens were already streamed to client, don't mix another provider mid-stream
-      if (emittedAny) throw err;
-      if (status === 401 || status === 402) break;
+    } finally {
+      clearTimeout(timer);
     }
   }
 
-  // Fallback to Gemini Direct Stream
-  try {
-    const gem = await streamGeminiFallback({
-      systemInstruction: req.systemInstruction,
-      userPrompt: req.userPrompt,
-      temperature: req.temperature,
-      onToken: req.onToken,
-    });
-    const elapsedMs = Date.now() - startedAt;
-    console.info(
-      `[ai-router] stream task=${req.taskType} provider=gemini model=${gem.modelUsed} ttftMs=${gem.ttftMs} totalMs=${elapsedMs}`
-    );
-    return {
-      text: gem.text,
-      providerUsed: "gemini",
-      modelUsed: gem.modelUsed,
-      ttftMs: gem.ttftMs,
-      elapsedMs,
-    };
-  } catch (gemErr) {
-    console.error(
-      `[ai-router] stream gemini fallback failed task=${req.taskType}`
-    );
-    throw lastError ?? gemErr;
-  }
+  throw lastError;
 }
 
 export async function generateStructuredLegalOutput(
@@ -567,64 +437,342 @@ export async function generateStructuredLegalOutput(
       console.error(
         `[ai-router] gateway failed task=${req.taskType} model=${candidateModel} status=${status || "network"}`
       );
-
-      // 403/404 model restriction or not found -> try next candidate (e.g., AI_MODEL_FAST -> AI_MODEL_DRAFT)
       if ((status === 403 || status === 404) && i < gatewayModels.length - 1) {
         continue;
       }
-      // 401/402 -> do not spam other models on same key; allow Gemini fallback if configured
       if (status === 401 || status === 402) {
         break;
       }
     }
   }
 
-  // Fallback to Gemini Direct
-  const { client } = getGeminiClient();
-  if (!client) {
-    if (lastGatewayError) throw lastGatewayError;
-    throw new GatewayHttpError(401, "No AI provider configured");
-  }
-
-  const { response, model } = await generateContentWithRetry(client, {
-    contents: [{ role: "user", parts: [{ text: req.userPrompt }] }],
-    config: {
+  // Fallback to pure Web Fetch Gemini Direct REST
+  try {
+    const gem = await callGeminiDirectRest({
       systemInstruction: req.systemInstruction,
-      responseMimeType: req.jsonMode ? "application/json" : undefined,
-      temperature: req.temperature ?? 0.2,
-    },
-  });
+      userPrompt: req.userPrompt,
+      jsonMode: req.jsonMode,
+      temperature: req.temperature,
+    });
+    const elapsedMs = Date.now() - startedAt;
+    console.info(
+      `[ai-router] task=${req.taskType} provider=gemini model=${gem.modelUsed} promptTokens=${gem.promptTokens} completionTokens=${gem.completionTokens} ms=${elapsedMs}`
+    );
+    return {
+      text: gem.text,
+      providerUsed: "gemini",
+      modelUsed: gem.modelUsed,
+      promptTokens: gem.promptTokens,
+      completionTokens: gem.completionTokens,
+      elapsedMs,
+    };
+  } catch (gemErr) {
+    throw lastGatewayError ?? gemErr;
+  }
+}
 
-  const rawText = response.text?.trim() || "";
-  if (!rawText) {
-    throw new GatewayHttpError(502, "Empty response");
+export async function streamOpenAICompatibleChat(params: {
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  systemInstruction: string;
+  userPrompt: string;
+  maxTokens?: number;
+  temperature?: number;
+  onToken: (chunk: string) => void;
+}): Promise<{ text: string; modelUsed: string; ttftMs: number }> {
+  const endpoint = normalizeOpenAIBaseUrl(params.baseUrl);
+  const controller = new AbortController();
+  const totalTimer = setTimeout(() => controller.abort(), 56_000);
+  // First-Token Watchdog: if upstream stalls >22s without emitting ANY token, abort so Gemini fallback takes over!
+  let receivedFirst = false;
+  const firstTokenTimer = setTimeout(() => {
+    if (!receivedFirst) {
+      console.error(
+        `[draft-stream] first-token watchdog triggered (>22s) model=${params.model}`
+      );
+      controller.abort();
+    }
+  }, 22_000);
+  const startedAt = Date.now();
+  let ttftMs = 0;
+
+  try {
+    const payload: Record<string, unknown> = {
+      model: params.model,
+      stream: true,
+      messages: [
+        { role: "system", content: params.systemInstruction },
+        { role: "user", content: params.userPrompt },
+      ],
+      temperature: params.temperature ?? 0.25,
+    };
+    if (params.maxTokens) {
+      payload.max_tokens = params.maxTokens;
+    }
+
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${params.apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+
+    if (!res.ok || !res.body) {
+      const errText = await res.text().catch(() => "");
+      console.error(
+        `[draft-stream] HTTP ${res.status} model=${params.model} body=${errText.slice(0, 400)}`
+      );
+      throw new GatewayHttpError(res.status || 502, errText.slice(0, 400));
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder("utf-8");
+    let buffer = "";
+    let fullText = "";
+    let resolvedModel = params.model;
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line || !line.startsWith("data:")) continue;
+        const dataStr = line.slice(5).trim();
+        if (dataStr === "[DONE]") continue;
+        try {
+          const parsed = JSON.parse(dataStr) as {
+            model?: string;
+            choices?: Array<{
+              delta?: { content?: string };
+              message?: { content?: string };
+            }>;
+          };
+          if (parsed.model) resolvedModel = parsed.model;
+          const delta =
+            parsed.choices?.[0]?.delta?.content ??
+            parsed.choices?.[0]?.message?.content ??
+            "";
+          if (delta) {
+            if (!receivedFirst) {
+              receivedFirst = true;
+              clearTimeout(firstTokenTimer);
+              ttftMs = Date.now() - startedAt;
+            }
+            fullText += delta;
+            params.onToken(delta);
+          }
+        } catch {
+          // ignore keepalive/partial SSE line
+        }
+      }
+    }
+
+    if (!fullText.trim()) {
+      throw new GatewayHttpError(502, "Empty streaming completion");
+    }
+
+    return {
+      text: fullText,
+      modelUsed: resolvedModel,
+      ttftMs: ttftMs || Date.now() - startedAt,
+    };
+  } finally {
+    clearTimeout(firstTokenTimer);
+    clearTimeout(totalTimer);
+  }
+}
+
+/**
+ * Pure Web Fetch Gemini SSE Stream fallback (Edge-safe, zero SDK, x-goog-api-key header).
+ */
+export async function streamGeminiFallback(params: {
+  systemInstruction: string;
+  userPrompt: string;
+  temperature?: number;
+  onToken: (chunk: string) => void;
+}): Promise<{ text: string; modelUsed: string; ttftMs: number }> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    throw new GatewayHttpError(401, "No Gemini fallback configured");
   }
 
-  const elapsedMs = Date.now() - startedAt;
-  const usage = (
-    response as unknown as {
-      usageMetadata?: {
-        promptTokenCount?: number;
-        candidatesTokenCount?: number;
-      };
+  const candidates = getGeminiCandidateModels();
+  let lastError: unknown = new GatewayHttpError(503, "Gemini stream unavailable");
+
+  for (const model of candidates) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 54_000);
+    const startedAt = Date.now();
+    let ttftMs = 0;
+    let fullText = "";
+
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: params.systemInstruction }],
+          },
+          contents: [{ role: "user", parts: [{ text: params.userPrompt }] }],
+          generationConfig: {
+            temperature: params.temperature ?? 0.25,
+          },
+        }),
+        signal: controller.signal,
+      });
+
+      if (!res.ok || !res.body) {
+        const errText = await res.text().catch(() => "");
+        console.error(
+          `[draft-stream] gemini sse HTTP ${res.status} model=${model} body=${errText.slice(0, 400)}`
+        );
+        lastError = new GatewayHttpError(res.status || 502, errText.slice(0, 400));
+        continue;
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let buffer = "";
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line || !line.startsWith("data:")) continue;
+          const dataStr = line.slice(5).trim();
+          if (dataStr === "[DONE]") continue;
+          try {
+            const parsed = JSON.parse(dataStr) as {
+              candidates?: Array<{
+                content?: { parts?: Array<{ text?: string }> };
+              }>;
+            };
+            const piece = (parsed.candidates?.[0]?.content?.parts ?? [])
+              .map((p) => p.text ?? "")
+              .join("");
+            if (piece) {
+              if (!ttftMs) ttftMs = Date.now() - startedAt;
+              fullText += piece;
+              params.onToken(piece);
+            }
+          } catch {
+            // ignore partial SSE line
+          }
+        }
+      }
+
+      if (fullText.trim()) {
+        return {
+          text: fullText,
+          modelUsed: model,
+          ttftMs: ttftMs || Date.now() - startedAt,
+        };
+      }
+      lastError = new GatewayHttpError(502, "Empty Gemini SSE stream");
+    } catch (err) {
+      lastError = err;
+      if (fullText.trim()) throw err;
+    } finally {
+      clearTimeout(timer);
     }
-  ).usageMetadata;
+  }
 
-  const promptTokens = usage?.promptTokenCount ?? 0;
-  const completionTokens = usage?.candidatesTokenCount ?? 0;
+  throw lastError;
+}
 
-  console.info(
-    `[ai-router] task=${req.taskType} provider=gemini model=${model} promptTokens=${promptTokens} completionTokens=${completionTokens} ms=${elapsedMs}`
-  );
+export async function streamStructuredLegalOutput(
+  req: StructuredLegalOutputRequest & { onToken: (chunk: string) => void }
+): Promise<StreamLegalOutputResult> {
+  const startedAt = Date.now();
+  const preferredTier = req.preferredTier ?? "pro";
+  const baseUrl = process.env.OPENAI_COMPAT_BASE_URL?.trim() || "";
+  const apiKey = process.env.OPENAI_COMPAT_API_KEY?.trim() || "";
+  const gatewayModels =
+    baseUrl && apiKey ? resolveGatewayModels(req.taskType, preferredTier) : [];
 
-  return {
-    text: req.jsonMode ? repairAndExtractJson(rawText) : rawText,
-    providerUsed: "gemini",
-    modelUsed: model,
-    promptTokens,
-    completionTokens,
-    elapsedMs,
-  };
+  let lastError: unknown = null;
+
+  for (let i = 0; i < gatewayModels.length; i++) {
+    const candidateModel = gatewayModels[i];
+    let emittedAny = false;
+    try {
+      const res = await streamOpenAICompatibleChat({
+        baseUrl,
+        apiKey,
+        model: candidateModel,
+        systemInstruction: req.systemInstruction,
+        userPrompt: req.userPrompt,
+        temperature: req.temperature,
+        maxTokens: req.maxTokens ?? defaultMaxTokensForTask(req.taskType),
+        onToken: (chunk) => {
+          emittedAny = true;
+          req.onToken(chunk);
+        },
+      });
+      const elapsedMs = Date.now() - startedAt;
+      console.info(
+        `[draft-stream] task=${req.taskType} provider=gateway model=${res.modelUsed} ttftMs=${res.ttftMs} totalMs=${elapsedMs}`
+      );
+      return {
+        text: res.text,
+        providerUsed: "gateway",
+        modelUsed: res.modelUsed,
+        ttftMs: res.ttftMs,
+        elapsedMs,
+      };
+    } catch (err) {
+      lastError = err;
+      const status = err instanceof GatewayHttpError ? err.status : 0;
+      console.error(
+        `[draft-stream] gateway failed task=${req.taskType} model=${candidateModel} status=${status || "network"} emittedAny=${emittedAny}`
+      );
+      if (emittedAny) throw err;
+      if (status === 401 || status === 402) break;
+    }
+  }
+
+  // Seamless Live Fallback to Gemini Direct SSE
+  try {
+    const gem = await streamGeminiFallback({
+      systemInstruction: req.systemInstruction,
+      userPrompt: req.userPrompt,
+      temperature: req.temperature,
+      onToken: req.onToken,
+    });
+    const elapsedMs = Date.now() - startedAt;
+    console.info(
+      `[draft-stream] task=${req.taskType} provider=gemini model=${gem.modelUsed} ttftMs=${gem.ttftMs} totalMs=${elapsedMs}`
+    );
+    return {
+      text: gem.text,
+      providerUsed: "gemini",
+      modelUsed: gem.modelUsed,
+      ttftMs: gem.ttftMs,
+      elapsedMs,
+    };
+  } catch (gemErr) {
+    console.error(`[draft-stream] gemini fallback failed task=${req.taskType}`);
+    throw lastError ?? gemErr;
+  }
 }
 
 export interface SanitizedRouterError {
@@ -645,7 +793,9 @@ export function formatAiRouterError(error: unknown): SanitizedRouterError {
         ? (error as { status: number }).status
         : 0;
   const rawMsg =
-    error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+    error instanceof Error
+      ? error.message.toLowerCase()
+      : String(error).toLowerCase();
 
   if (
     status === 401 ||

@@ -6,7 +6,6 @@ import {
   hasAnyAiProviderConfigured,
 } from "@/lib/ai-router";
 import { runCitationVerificationGate } from "@/lib/citation-gate";
-import { extractJsonFromText } from "@/lib/gemini";
 import {
   formatCorpusForPrompt,
   retrieveRelevantStatutes,
@@ -14,8 +13,7 @@ import {
 } from "@/lib/rag-retriever";
 import type { StatuteCorpusEntry, VerifiedCitation } from "@/types/legal";
 
-export const runtime = "nodejs";
-export const maxDuration = 60;
+export const runtime = "edge";
 
 export interface AskLawResponse {
   jawaban_singkat: string;
