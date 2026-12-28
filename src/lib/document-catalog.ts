@@ -1,3 +1,8 @@
+import {
+  KURATOR_CASE_BUNDLES,
+  KURATOR_DOCUMENTS,
+  KURATOR_MODULES,
+} from "@/lib/kurator-catalog";
 import type {
   CaseBundlePreset,
   CatalogDocumentItem,
@@ -65,6 +70,16 @@ export const INSTITUTION_PROFILES: InstitutionProfile[] = [
     defaultDivision: "Chief Legal Counsel",
     reviewFocusSummary:
       "Teknik penyusunan peraturan (UU 12/2011 jo. UU 13/2022), kewenangan & AUPB (UU 30/2014), UU PTUN, dan tata naskah dinas.",
+  },
+  {
+    id: "kurator_pkpu",
+    label: "Kurator & Pengurus PKPU",
+    shortLabel: "Kurator & PKPU",
+    description:
+      "Pengurusan PKPU, pencocokan piutang, proposal perdamaian, pemberesan boedel pailit, lelang, 10 register, dan kalkulator UU No. 37/2004.",
+    defaultDivision: "Legal Litigasi",
+    reviewFocusSummary:
+      "UU No. 37/2004 tentang Kepailitan & PKPU (batas 45/270 hari, verifikasi piutang, kuorum voting Pasal 281, pemberesan boedel, dan lelang gagal).",
   },
 ];
 
@@ -284,6 +299,7 @@ export const INSTITUTION_MODULES: InstitutionModuleDef[] = [
     description:
       "Kelola dan periksa publikasi JDIH, Lembaran Negara/Daerah, serta Berita Negara/Daerah resmi.",
   },
+  ...KURATOR_MODULES,
 ];
 
 export function getModulesForInstitution(
@@ -1801,6 +1817,7 @@ export const DOCUMENT_CATALOG: CatalogDocumentItem[] = [
     structureGuide:
       "Dokumen resmi Berita Negara / Berita Daerah (BN/BD) yang diundangkan pejabat berwenang.",
   },
+  ...KURATOR_DOCUMENTS,
 ];
 
 export const CASE_BUNDLE_PRESETS: CaseBundlePreset[] = [
@@ -1916,6 +1933,7 @@ export const CASE_BUNDLE_PRESETS: CaseBundlePreset[] = [
       "gov-lembaran-negara",
     ],
   },
+  ...KURATOR_CASE_BUNDLES,
 ];
 
 export function getCategoriesForInstitution(

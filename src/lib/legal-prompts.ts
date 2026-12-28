@@ -78,6 +78,8 @@ export function getInstitutionRubricPrompt(
       return "PROFIL INSTANSI: Audit & Audit Hukum (Legal Audit / LDD). Prioritaskan identifikasi red flags dan material adverse findings (cacat legalitas akta/SABH, masa jabatan direksi habis, penjaminan >50% aset tanpa RUPS, izin OSS RBA tidak sesuai KBLI, pelanggaran PKWT/UU PDP, perkara aktif), serta rumuskan rekomendasi konkret bergaya Management Letter & Conditions Precedent.";
     case "pemerintahan":
       return "PROFIL INSTANSI: Lembaga Pemerintahan. Prioritaskan pengujian berdasarkan teknik penyusunan peraturan perundang-undangan (UU No. 12/2011 jo. UU No. 13/2022 — hierarki Pasal 7, konsiderans Menimbang/Mengingat, kewenangan atribusi/delegasi), Asas-Asas Umum Pemerintahan yang Baik / AUPB (UU No. 30/2014), syarat sah KTUN & risiko gugatan PTUN (UU No. 5/1986 jo. UU No. 51/2009), serta tata naskah dinas.";
+    case "kurator_pkpu":
+      return "PROFIL INSTANSI: Kurator & Pengurus PKPU (Pengadilan Niaga). Prioritaskan kepatuhan terhadap UU No. 37 Tahun 2004 tentang Kepailitan dan Penundaan Kewajiban Pembayaran Utang (PKPU), independensi & bebas benturan kepentingan, batas waktu PKPU Sementara (45 hari) dan kumulatif PKPU Tetap (maksimal 270 hari), verifikasi piutang (Separatis, Preferen, Konkuren), kuorum voting Pasal 281, pengumuman 2 surat kabar & Berita Negara RI, serta pemberesan boedel dan penanganan lelang gagal.";
   }
 }
 

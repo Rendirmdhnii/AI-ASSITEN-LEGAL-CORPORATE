@@ -20,7 +20,8 @@ export type InstitutionType =
   | "lawfirm"
   | "lbh"
   | "audit"
-  | "pemerintahan";
+  | "pemerintahan"
+  | "kurator_pkpu";
 
 export type DocumentHandlingMode = "manage_and_check_only" | "draft_and_check";
 
@@ -505,7 +506,12 @@ export interface InstitutionModuleDef {
   shortcut?: "compare" | "lbh_intake" | "audit_lha" | "legal_memo";
 }
 
-export type ActiveNavView = "module" | "calendar" | "library" | "history";
+export type ActiveNavView =
+  | "module"
+  | "practice_ops"
+  | "calendar"
+  | "library"
+  | "history";
 
 // =========================================================================
 // MEETING & VN RECORDER -> STRUCTURED LEGAL DOCUMENT

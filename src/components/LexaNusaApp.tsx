@@ -15,6 +15,7 @@ import {
   MessageSquare,
   Mic,
   Scale,
+  Users,
   X,
 } from "lucide-react";
 import { CitationInspectorDrawer } from "@/components/CitationInspectorDrawer";
@@ -27,6 +28,7 @@ import {
   type ModuleToolView,
 } from "@/components/ModuleWorkspace";
 import { PlaybookManager } from "@/components/PlaybookManager";
+import { PracticeOpsPanel } from "@/components/PracticeOpsPanel";
 import { VoiceNoteTrigger } from "@/components/VoiceNoteTrigger";
 import { anonymizeIndonesianPii } from "@/lib/anonymizer";
 import {
@@ -79,6 +81,7 @@ const UTILITY_NAV: {
   label: string;
   icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
 }[] = [
+  { id: "practice_ops", label: "Tim, Agenda & Invoice", icon: Users },
   { id: "calendar", label: "Kalender Tenggat", icon: Calendar },
   { id: "library", label: "Pustaka & Standar", icon: BookOpen },
   { id: "history", label: "Riwayat & Audit", icon: Clock },
@@ -93,6 +96,7 @@ function getDefaultToolViewForModule(
 ): ModuleToolView {
   if (mod.shortcut === "lbh_intake") return "lbh_intake";
   if (mod.shortcut === "audit_lha") return "audit_lha";
+  if (mod.id === "kur-register") return "kurator_registers";
   return "directory";
 }
 
@@ -220,6 +224,7 @@ export function LexaNusaApp() {
       "lbh",
       "audit",
       "pemerintahan",
+      "kurator_pkpu",
     ];
     const resolvedInst: InstitutionType | null =
       paramInst && validInsts.includes(paramInst as InstitutionType)
@@ -262,6 +267,7 @@ export function LexaNusaApp() {
       }
 
       if (
+        paramNav === "practice_ops" ||
         paramNav === "calendar" ||
         paramNav === "library" ||
         paramNav === "history"
@@ -1504,6 +1510,11 @@ export function LexaNusaApp() {
             />
           )}
 
+          {/* Utility 0: Tim, Agenda & Invoice */}
+          {activeNav === "practice_ops" && (
+            <PracticeOpsPanel institution={institution} />
+          )}
+
           {/* Utility 1: Kalender Tenggat */}
           {activeNav === "calendar" && (
             <DeadlineCalendar
@@ -1529,6 +1540,16 @@ export function LexaNusaApp() {
                 onAddBulkCustomCorpus={handleAddBulkCustomCorpus}
                 onDeleteCustomCorpus={handleDeleteCustomCorpus}
                 onInspectCitation={setInspectedCitation}
+                onUseClauseInDraft={(clauseText, clauseTitle) => {
+                  setActiveNav("module");
+                  setModuleToolView("draft");
+                  setPendingVoiceDraft({
+                    id: Date.now(),
+                    prompt: `Susun draf dokumen dengan memasukkan klausul "${clauseTitle}" berikut:\n\n${clauseText}`,
+                    transcript: `Klausul dari Bank Klausul: ${clauseTitle}`,
+                    mode: "draft",
+                  });
+                }}
               />
             </div>
           )}

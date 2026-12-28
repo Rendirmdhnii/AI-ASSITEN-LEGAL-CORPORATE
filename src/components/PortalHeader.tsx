@@ -437,6 +437,13 @@ export function PortalHeader() {
                         icon: Landmark,
                         tile: "bg-[#F0FDFA] text-[#0F766E]",
                       },
+                      {
+                        label: "Kurator & Pengurus PKPU",
+                        desc: "UU 37/2004, 10 register, kalkulator 270 hari, & lelang.",
+                        href: "/workspace?inst=kurator_pkpu&mode=pro",
+                        icon: ClipboardCheck,
+                        tile: "bg-[#FFF1F2] text-[#BE123C]",
+                      },
                     ].map((item) => {
                       const Icon = item.icon;
                       return (
@@ -713,6 +720,7 @@ export function PortalHeader() {
                   { label: "Lembaga Bantuan Hukum (LBH)", href: "/workspace?inst=lbh&mode=simpel" },
                   { label: "Audit & Audit Hukum", href: "/workspace?inst=audit&mode=pro" },
                   { label: "Lembaga Pemerintahan", href: "/workspace?inst=pemerintahan&mode=pro" },
+                  { label: "Kurator & Pengurus PKPU", href: "/workspace?inst=kurator_pkpu&mode=pro" },
                 ].map((link) => (
                   <Link
                     key={link.label}

@@ -192,6 +192,21 @@ Pasal 15: Raperda ini berlaku surut sejak 1 Januari tahun berjalan.`,
 2. Keputusan sanksi administratif/pencabutan izin wajib memenuhi Asas-Asas Umum Pemerintahan yang Baik (AUPB — Pasal 10 UU 30/2014), termasuk asas kecermatan dan hak dengar pendapat.
 3. Peraturan perundang-undangan pada prinsipnya tidak berlaku surut (asas non-retroaktif) sesuai teknik penyusunan UU 12/2011.`,
   },
+  kurator_pkpu: {
+    buttonLabel: "Muat Contoh: Proposal Perdamaian V1 vs V2 (PKPU)",
+    mode: "revisi_versi",
+    label1: "Proposal Perdamaian V1 (Usulan Awal Debitor)",
+    label2: "Proposal Perdamaian V2 (Revisi Pasca Pembahasan Kreditur)",
+    focus: "Periksa perubahan tenor, grace period, haircut bunga, dan klausul cidera janji (UU 37/2004).",
+    doc1: `PROPOSAL PERDAMAIAN V1 — PT DEBITOR NUSANTARA (DALAM PKPU)
+1. Kreditur Konkuren dibayar bertahap selama 10 tahun dengan grace period 3 tahun dan penghapusan bunga/denda 100%.
+2. Kreditur Separatis dibayar selama 8 tahun tanpa pengawasan arus kas.
+3. Apabila Debitor terlambat membayar cicilan, tidak ada mekanisme pembatalan perdamaian otomatis.`,
+    doc2: `PROPOSAL PERDAMAIAN V2 — PT DEBITOR NUSANTARA (DALAM PKPU)
+1. Kreditur Konkuren dibayar bertahap selama 6 tahun dengan grace period 12 bulan, pokok 100% dibayar dan bunga berjalan 4%/tahun.
+2. Kreditur Separatis dibayar selama 5 tahun disertai rekening penampungan (escrow) dan laporan arus kas triwulanan.
+3. Apabila Debitor lalai membayar 2 kali angsuran berturut-turut dan tidak memperbaiki dalam 30 hari, Kreditur berhak mengajukan pembatalan perdamaian sesuai Pasal 291 UU No. 37/2004.`,
+  },
 };
 
 const IMPACT_BADGE: Record<UniversalImpactLevel, string> = {

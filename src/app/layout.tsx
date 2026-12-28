@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Newsreader, Plus_Jakarta_Sans } from "next/font/google";
+import { OfflineReadyBanner } from "@/components/OfflineReadyBanner";
 import { AmbientBackdrop } from "@/components/motion/AmbientBackdrop";
 import { MotionProvider } from "@/components/motion/MotionProvider";
 import "./globals.css";
@@ -17,9 +18,14 @@ const newsreader = Newsreader({
 });
 
 export const metadata: Metadata = {
-  title: "LexaNusa — Asisten Kerja Hukum Indonesia",
+  title: "LexaNusa — Platform Kerja Hukum Indonesia",
   description:
-    "Asisten kerja hukum berbasis AI, dari berkas masuk sampai laporan selesai — kelengkapan berkas, pemeriksaan & pembanding kontrak, studio draf, memo & audit hukum, mode LBH, dan kalender tenggat.",
+    "Platform kerja hukum terpadu Indonesia — kelengkapan berkas, pemeriksaan risiko, pembanding dokumen, studio draf, memo & audit hukum, kurator & PKPU, mode LBH, dan kalender tenggat.",
+  manifest: "/manifest.json",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0B2545",
 };
 
 export default function RootLayout({
@@ -36,6 +42,7 @@ export default function RootLayout({
         <MotionProvider>
           <AmbientBackdrop />
           {children}
+          <OfflineReadyBanner />
         </MotionProvider>
       </body>
     </html>

@@ -3,6 +3,7 @@
 import React from "react";
 import {
   ArrowRight,
+  Briefcase,
   Building2,
   ClipboardCheck,
   HeartHandshake,
@@ -37,6 +38,7 @@ const INSTITUTION_ICONS: Record<
   lbh: HeartHandshake,
   audit: ClipboardCheck,
   pemerintahan: Landmark,
+  kurator_pkpu: Briefcase,
 };
 
 export function InstitutionPortal({

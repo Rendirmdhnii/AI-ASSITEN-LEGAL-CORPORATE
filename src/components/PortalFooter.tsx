@@ -90,6 +90,14 @@ export function PortalFooter() {
                 </Link>
               </li>
               <li>
+                <Link
+                  href="/workspace?inst=kurator_pkpu&mode=pro"
+                  className="transition hover:text-white"
+                >
+                  Kurator &amp; Pengurus PKPU
+                </Link>
+              </li>
+              <li>
                 <Link href="/pusat-data" className="transition hover:text-white">
                   Pusat Data Peraturan RI
                 </Link>

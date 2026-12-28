@@ -162,6 +162,28 @@ const OUTPUT_OPTIONS_BY_INSTITUTION: Record<InstitutionType, OutputOption[]> = {
       desc: "Susun draf Raperda, SK, SE, atau jawaban PTUN dari rapat.",
     },
   ],
+  kurator_pkpu: [
+    {
+      id: "risalah_rapat",
+      label: "Risalah Rapat Kreditur / Pencocokan",
+      desc: "Dokumentasi resmi rapat kreditur, bantahan tagihan, & arahan Hakim Pengawas.",
+    },
+    {
+      id: "notulen_keputusan",
+      label: "Laporan Hakim Pengawas",
+      desc: "Ringkasan perkembangan PKPU/Pailit, hasil voting, atau evaluasi lelang gagal.",
+    },
+    {
+      id: "legal_memo",
+      label: "Analisis Verifikasi Piutang / Boedel",
+      desc: "Telaah sifat tagihan separatis/preferen/konkuren & risiko hukum boedel.",
+    },
+    {
+      id: "draf_berkas",
+      label: "Draf Berkas Kurator / Pengurus",
+      desc: "Susun berita acara, pengumuman, surat pemberitahuan, atau proposal perdamaian.",
+    },
+  ],
 };
 
 const SAMPLE_MEETING_TRANSCRIPTS: Record<
@@ -202,6 +224,13 @@ const SAMPLE_MEETING_TRANSCRIPTS: Record<
     outputType: "nota_dinas",
     transcript:
       "Pembicara 1 (Perancang): Dalam draf Raperda Retribusi Layanan Digital Pasal 9 masih memuat pengenaan pungutan tambahan di luar objek retribusi yang ditetapkan UU HKPD No. 1 Tahun 2022, dan belum mencantumkan landasan sosiologis yang memadai pada Naskah Akademik.\n\nPembicara 2 (Kepala Biro Hukum): Sesuai UU No. 12 Tahun 2011 jo. UU No. 13 Tahun 2022 dan asas kecermatan AUPB UU 30/2014, Pasal 9 wajib disesuaikan agar tidak bertentangan secara vertikal dengan UU HKPD dan tidak dibatalkan saat evaluasi Kemendagri. Tolong susun Nota Dinas kepada Sekretaris Daerah untuk revisi Pasal 9 dan jadwalkan rapat harmonisasi ulang dengan Kanwil Kemenkum dalam 10 hari kerja.",
+  },
+  kurator_pkpu: {
+    title: "Rapat Pencocokan Piutang & Evaluasi Lelang Boedel PT Manufaktur Nusantara",
+    participants: "Hakim Pengawas, Tim Kurator & Pengurus, Kuasa Kreditur Separatis & Konkuren",
+    outputType: "risalah_rapat",
+    transcript:
+      "Pembicara 1 (Tim Pengurus): Pada rapat pencocokan piutang hari ini tercatat 18 kreditur telah mengajukan tagihan dengan total Rp 42,5 miliar. Sebesar Rp 38,2 miliar diakui dalam Daftar Piutang Sementara, sementara Rp 4,3 miliar masih dibantah karena denda keterlambatan belum didukung bukti perhitungan sesuai perjanjian.\n\nPembicara 2 (Kurator): Untuk perkara pemberesan boedel gudang Bekasi, lelang pertama melalui KPKNL berstatus Lelang Gagal (Tidak Ada Peminat) pada nilai limit Rp 14 miliar. Sesuai arahan Hakim Pengawas, kami akan mengajukan penetapan penyesuaian nilai limit berdasarkan appraisal KJPP terbaru atau permohonan penjualan di bawah tangan dalam 14 hari kerja.",
   },
 };
 

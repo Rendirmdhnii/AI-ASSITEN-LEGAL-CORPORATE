@@ -506,6 +506,15 @@ export function PortalHomePage() {
                   href: "/workspace?inst=pemerintahan&mode=pro",
                   icon: Landmark,
                 },
+                {
+                  title: "Kurator & Pengurus PKPU",
+                  badge: "UU 37/2004 + 10 Register",
+                  badgeClass: "bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3]",
+                  tile: "bg-[#FFF1F2] text-[#BE123C] ring-1 ring-[#FECDD3]",
+                  desc: "Pengurusan PKPU, pencocokan piutang, proposal perdamaian, pemberesan boedel, lelang gagal, kalkulator 45/270 hari, & 10 register.",
+                  href: "/workspace?inst=kurator_pkpu&mode=pro",
+                  icon: ClipboardCheck,
+                },
               ].map((role) => {
                 const Icon = role.icon;
                 return (
@@ -866,9 +875,9 @@ export function PortalHomePage() {
                   tierLabel: "Skema Tim",
                   unit: "Menyesuaikan kebutuhan tim",
                   features: [
-                    "Seluruh 24 modul 5 instansi",
+                    "Seluruh 29 modul di 6 ruang kerja instansi",
                     "Rekam Rapat hingga 50 MB & Bandingkan Dokumen",
-                    "Memo Internal, Legal Opinion & Mode Audit LHA",
+                    "Memo Internal, Legal Opinion, Mode Audit LHA & Kurator PKPU",
                   ],
                   href: "/workspace?inst=perusahaan&mode=pro",
                   highlight: true,
@@ -1003,6 +1012,7 @@ export function PortalHomePage() {
                   { label: "Lembaga Bantuan Hukum (LBH)", inst: "lbh" as const, ux: "simpel" as const },
                   { label: "Auditor / Audit Hukum", inst: "audit" as const, ux: "pro" as const },
                   { label: "Lembaga Pemerintahan", inst: "pemerintahan" as const, ux: "pro" as const },
+                  { label: "Kurator & Pengurus PKPU", inst: "kurator_pkpu" as const, ux: "pro" as const },
                 ].map((opt) => (
                   <button
                     key={opt.label}

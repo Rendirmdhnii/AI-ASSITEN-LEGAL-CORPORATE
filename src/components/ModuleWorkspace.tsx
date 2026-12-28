@@ -21,6 +21,7 @@ import {
   ShieldCheck,
   Upload,
 } from "lucide-react";
+import { CaseRegistersView } from "@/components/CaseRegistersView";
 import { CitationPill } from "@/components/CitationInspectorDrawer";
 import { DivisionSelector } from "@/components/DivisionSelector";
 import { DraftingStudio } from "@/components/DraftingStudio";
@@ -29,11 +30,14 @@ import { LegalAuditStudio } from "@/components/LegalAuditStudio";
 import { LegalMemoStudio } from "@/components/LegalMemoStudio";
 import { MeetingVoiceStudio } from "@/components/MeetingVoiceStudio";
 import { PiiAnonymizerBar } from "@/components/PiiAnonymizerBar";
+import { PkpuDeadlineCalculator } from "@/components/PkpuDeadlineCalculator";
 import { ReviewWorkspace } from "@/components/ReviewWorkspace";
+import { StaffTrainingGuide } from "@/components/StaffTrainingGuide";
 import { UniversalComparator } from "@/components/UniversalComparator";
 import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
 import { SlidingPillTabs } from "@/components/motion/SlidingPillTabs";
 import { getDocumentsForModule } from "@/lib/document-catalog";
+import { KURATOR_18_FORMS } from "@/lib/kurator-catalog";
 import type { SampleContract } from "@/lib/sample-contracts";
 import type {
   ActionPlanStatus,
@@ -64,7 +68,11 @@ export type ModuleToolView =
   | "compare"
   | "lbh_intake"
   | "audit_lha"
-  | "legal_memo";
+  | "legal_memo"
+  | "kurator_registers"
+  | "kurator_calc"
+  | "kurator_forms"
+  | "kurator_training";
 
 interface ModuleWorkspaceProps {
   institution: InstitutionType;
@@ -718,13 +726,62 @@ export function ModuleWorkspace({
                 onClick={() => onChangeToolView("legal_memo")}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                   toolView === "legal_memo"
-                    ? "bg-[#111827] text-white"
-                    : "border border-[#E5E5E3] bg-white text-[#18181B] hover:border-[#111827]"
+                    ? "bg-[#1D4ED8] text-white"
+                    : "border border-[#DCE4EF] bg-white text-[#0B2545] hover:border-[#1D4ED8]"
                 }`}
               >
                 <Scale className="h-3.5 w-3.5" strokeWidth={1.75} />
                 Memo Internal Manajemen / LO
               </button>
+            )}
+
+            {institution === "kurator_pkpu" && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onChangeToolView("kurator_registers")}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                    toolView === "kurator_registers"
+                      ? "bg-[#1D4ED8] text-white"
+                      : "border border-[#DCE4EF] bg-white text-[#0B2545] hover:border-[#1D4ED8]"
+                  }`}
+                >
+                  10 Register &amp; Dasbor
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeToolView("kurator_calc")}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                    toolView === "kurator_calc"
+                      ? "bg-[#1D4ED8] text-white"
+                      : "border border-[#DCE4EF] bg-white text-[#0B2545] hover:border-[#1D4ED8]"
+                  }`}
+                >
+                  Kalkulator UU 37/2004
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeToolView("kurator_forms")}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                    toolView === "kurator_forms"
+                      ? "bg-[#1D4ED8] text-white"
+                      : "border border-[#DCE4EF] bg-white text-[#0B2545] hover:border-[#1D4ED8]"
+                  }`}
+                >
+                  18 Formulir Siap Isi
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeToolView("kurator_training")}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                    toolView === "kurator_training"
+                      ? "bg-[#1D4ED8] text-white"
+                      : "border border-[#DCE4EF] bg-white text-[#0B2545] hover:border-[#1D4ED8]"
+                  }`}
+                >
+                  8 Modul Panduan Staf
+                </button>
+              </>
             )}
           </div>
 
@@ -742,6 +799,65 @@ export function ModuleWorkspace({
       )}
 
       {/* 4. Active View Body */}
+      {toolView === "kurator_registers" && <CaseRegistersView />}
+
+      {toolView === "kurator_calc" && (
+        <PkpuDeadlineCalculator
+          onPushDeadlinesToCalendar={onPushDeadlinesToCalendar}
+        />
+      )}
+
+      {toolView === "kurator_training" && (
+        <StaffTrainingGuide onJumpToDraftDoc={handleOpenDraftForDoc} />
+      )}
+
+      {toolView === "kurator_forms" && (
+        <section className="space-y-4">
+          <div className="rounded-xl border border-[#DCE4EF] bg-white p-5">
+            <h2 className="text-base font-semibold text-[#0B2545]">
+              Daftar 18 Formulir Siap Isi — Kurator &amp; Pengurus PKPU
+            </h2>
+            <p className="mt-1 text-xs text-[#475569]">
+              Pilih formulir operasional di bawah ini untuk langsung membuka
+              Studio Draf dengan panduan penyusunan lengkap.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {KURATOR_18_FORMS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => {
+                  onSelectDraftDoc(null);
+                  onChangeToolView("draft");
+                }}
+                className="flex flex-col justify-between rounded-xl border border-[#DCE4EF] bg-white p-4 text-left transition hover:border-[#1D4ED8] hover:bg-[#EFF6FF]/40"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-bold text-[#1D4ED8]">
+                      Form #{String(f.number).padStart(2, "0")}
+                    </span>
+                    <span className="rounded bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-medium text-[#475569]">
+                      {f.stage}
+                    </span>
+                  </div>
+                  <p className="text-xs font-semibold text-[#0B2545]">
+                    {f.title}
+                  </p>
+                  <p className="text-[11px] leading-relaxed text-[#475569]">
+                    {f.promptTemplate}
+                  </p>
+                </div>
+                <p className="mt-3 text-[11px] font-semibold text-[#1D4ED8]">
+                  Buka di Studio Draf →
+                </p>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       {toolView === "directory" && (
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">

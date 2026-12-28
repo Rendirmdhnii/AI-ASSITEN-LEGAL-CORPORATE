@@ -12,6 +12,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import { ClauseBankAndJurisprudence } from "@/components/ClauseBankAndJurisprudence";
 import { RiskPill } from "@/components/LegalBadges";
 import { VERIFIED_STATUTE_CORPUS } from "@/lib/legal-corpus";
 import type {
@@ -32,6 +33,7 @@ interface PlaybookManagerProps {
   onAddBulkCustomCorpus: (entries: StatuteCorpusEntry[]) => void;
   onDeleteCustomCorpus: (sourceId: string) => void;
   onInspectCitation: (citation: VerifiedCitation) => void;
+  onUseClauseInDraft?: (clauseText: string, clauseTitle: string) => void;
 }
 
 const CATEGORIES = [
@@ -55,9 +57,12 @@ export function PlaybookManager({
   onAddBulkCustomCorpus,
   onDeleteCustomCorpus,
   onInspectCitation,
+  onUseClauseInDraft,
 }: PlaybookManagerProps) {
   const libFileRef = useRef<HTMLInputElement | null>(null);
-  const [activeTab, setActiveTab] = useState<"playbook" | "corpus">("playbook");
+  const [activeTab, setActiveTab] = useState<
+    "playbook" | "corpus" | "clauses"
+  >("playbook");
 
   // Playbook Form State
   const [title, setTitle] = useState("");
@@ -200,33 +205,45 @@ export function PlaybookManager({
             Pustaka &amp; Standar Legal
           </h1>
           <p className="mt-1 text-sm text-[#52525B]">
-            Kelola Standar Perusahaan (Corporate Playbook) serta Pustaka UU
-            Terverifikasi &amp; SOP Internal yang menjadi dasar sitasi Lexara.
+            Kelola Standar Perusahaan (Corporate Playbook), Pustaka UU
+            Terverifikasi &amp; SOP Internal, Bank Klausul Siap Pakai, serta
+            Catatan Yurisprudensi LexaNusa.
           </p>
         </div>
 
-        <div className="flex rounded-lg border border-[#E5E5E3] bg-white p-1">
+        <div className="flex flex-wrap rounded-lg border border-[#DCE4EF] bg-white p-1">
           <button
             type="button"
             onClick={() => setActiveTab("playbook")}
             className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
               activeTab === "playbook"
-                ? "bg-[#111827] text-white"
-                : "text-[#52525B] hover:text-[#18181B]"
+                ? "bg-[#1D4ED8] text-white"
+                : "text-[#475569] hover:text-[#0B2545]"
             }`}
           >
-            Standar Perusahaan ({activeCount}/{playbookRules.length})
+            Standar ({activeCount}/{playbookRules.length})
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("corpus")}
             className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
               activeTab === "corpus"
-                ? "bg-[#111827] text-white"
-                : "text-[#52525B] hover:text-[#18181B]"
+                ? "bg-[#1D4ED8] text-white"
+                : "text-[#475569] hover:text-[#0B2545]"
             }`}
           >
             Pustaka UU &amp; SOP ({allCorpus.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("clauses")}
+            className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
+              activeTab === "clauses"
+                ? "bg-[#1D4ED8] text-white"
+                : "text-[#475569] hover:text-[#0B2545]"
+            }`}
+          >
+            Bank Klausul &amp; Yurisprudensi
           </button>
         </div>
       </div>
@@ -620,6 +637,11 @@ export function PlaybookManager({
             </div>
           </div>
         </div>
+      )}
+
+      {/* TAB 3: Bank Klausul & Catatan Yurisprudensi */}
+      {activeTab === "clauses" && (
+        <ClauseBankAndJurisprudence onUseClauseInDraft={onUseClauseInDraft} />
       )}
     </div>
   );

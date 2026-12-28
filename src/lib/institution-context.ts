@@ -151,6 +151,37 @@ export const INSTITUTION_CONTEXT_CONFIG: Record<
       },
     ],
   },
+  kurator_pkpu: {
+    sectionLabel: "Tahap Pengurusan PKPU & Kepailitan",
+    hasChiefCounselLayer: false,
+    options: [
+      {
+        id: "kur_permohonan",
+        label: "Permohonan & Pengangkatan",
+        desc: "Independensi, Rencana Kerja & Pengumuman",
+      },
+      {
+        id: "kur_verifikasi",
+        label: "Pencocokan Piutang",
+        desc: "DPS, DPT, Rapat Kreditur & Hakim Pengawas",
+      },
+      {
+        id: "kur_pkpu",
+        label: "PKPU & Perdamaian",
+        desc: "Perpanjangan 270 Hari, Proposal & Voting",
+      },
+      {
+        id: "kur_pemberesan",
+        label: "Pemberesan & Lelang",
+        desc: "Boedel, Appraisal, Lelang Gagal & Pembagian",
+      },
+      {
+        id: "kur_register",
+        label: "Register & Laporan",
+        desc: "10 Register, Kalkulator UU 37/2004 & LPJ",
+      },
+    ],
+  },
 };
 
 export function getDefaultSubContext(institution: InstitutionType): string {
