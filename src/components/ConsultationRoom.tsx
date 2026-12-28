@@ -7,11 +7,13 @@ import {
   Check,
   CheckCheck,
   Clock,
+  Copy,
   Download,
   ExternalLink,
   FileCheck2,
   FileText,
   Image as ImageIcon,
+  Link2,
   Lock,
   Mic,
   PanelRightClose,
@@ -29,6 +31,7 @@ import {
   Trash2,
   User,
   Users,
+  Wifi,
   X,
   ZoomIn,
   ZoomOut,
@@ -38,9 +41,11 @@ import { formatRupiahIdr } from "@/lib/partner-lawyers";
 import {
   CONSULTATION_CHANNEL_NAME,
   ConsultationStore,
+  mapDbRowToMessage,
   type ConsultationMessage,
   type ConsultationSession,
 } from "@/lib/consultation-store";
+import { getSupabaseBrowserClient } from "@/lib/supabase-client";
 import type { LegalDocumentAST } from "@/types/document-ast";
 import { exportLegalPdf } from "@/lib/export-pdf";
 import { exportLegalDocx } from "@/lib/export-docx";
@@ -49,6 +54,7 @@ import { triggerBlobDownload } from "@/lib/safe-download";
 interface ConsultationRoomProps {
   session: ConsultationSession;
   lawyer: PartnerLawyer;
+  initialRoleView?: "client" | "lawyer";
   onExit: () => void;
   onSessionChange: (updated: ConsultationSession) => void;
 }
@@ -88,6 +94,20 @@ function dataUrlToBlob(dataUrl: string, fallbackMime: string): Blob {
     arr[i] = bin.charCodeAt(i);
   }
   return new Blob([arr], { type: mime });
+}
+
+async function resolveMediaToBlob(
+  urlOrDataUrl: string,
+  fallbackMime: string
+): Promise<Blob> {
+  if (urlOrDataUrl.startsWith("data:")) {
+    return dataUrlToBlob(urlOrDataUrl, fallbackMime);
+  }
+  const res = await fetch(urlOrDataUrl);
+  if (!res.ok) {
+    throw new Error("Gagal mengambil media");
+  }
+  return res.blob();
 }
 
 function VoiceNoteBubble({
@@ -245,14 +265,25 @@ function VoiceNoteBubble({
 export function ConsultationRoom({
   session,
   lawyer,
+  initialRoleView = "client",
   onExit,
   onSessionChange,
 }: ConsultationRoomProps) {
-  const [roleView, setRoleView] = useState<"client" | "lawyer">("client");
-  const [simulateLawyer, setSimulateLawyer] = useState(true);
+  const [roleView, setRoleView] = useState<"client" | "lawyer">(initialRoleView);
+  const [simulateLawyer, setSimulateLawyer] = useState(
+    initialRoleView !== "lawyer"
+  );
+  const [realtimeConnected, setRealtimeConnected] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
   const [lawyerTyping, setLawyerTyping] = useState(false);
   const [rightPanelOpen, setRightPanelOpen] = useState(true);
   const [rightTab, setRightTab] = useState<"summary" | "gallery">("summary");
+
+  const sessionRef = useRef<ConsultationSession>(session);
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
 
   const [draftText, setDraftText] = useState("");
   const [maskPiiOnAttach, setMaskPiiOnAttach] = useState(true);
@@ -317,7 +348,7 @@ export function ConsultationRoom({
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [session.messages.length, lawyerTyping]);
 
-  // Real-time 2-tab sync via BroadcastChannel + storage event
+  // Real-time sync: Supabase Realtime (cross-device) + BroadcastChannel/storage fallback
   useEffect(() => {
     const reload = () => {
       const latest = ConsultationStore.getSessionById(session.id);
@@ -347,11 +378,113 @@ export function ConsultationRoom({
       }
     }
 
+    // Live Supabase Realtime subscription
+    const sb = getSupabaseBrowserClient();
+    const sbChannel = sb
+      ? sb
+          .channel(`session:${session.id}`)
+          .on(
+            "postgres_changes",
+            {
+              event: "INSERT",
+              schema: "public",
+              table: "consultation_messages",
+              filter: `session_id=eq.${session.id}`,
+            },
+            (payload) => {
+              const incoming = mapDbRowToMessage(
+                payload.new as Record<string, unknown>
+              );
+              const cur = sessionRef.current;
+              if (cur.messages.some((m) => m.id === incoming.id)) return;
+              const next: ConsultationSession = {
+                ...cur,
+                messages: [...cur.messages, incoming],
+              };
+              ConsultationStore.upsertSession(next);
+              onSessionChange(next);
+            }
+          )
+          .on(
+            "postgres_changes",
+            {
+              event: "UPDATE",
+              schema: "public",
+              table: "consultation_messages",
+              filter: `session_id=eq.${session.id}`,
+            },
+            (payload) => {
+              const incoming = mapDbRowToMessage(
+                payload.new as Record<string, unknown>
+              );
+              const cur = sessionRef.current;
+              const next: ConsultationSession = {
+                ...cur,
+                messages: cur.messages.map((m) =>
+                  m.id === incoming.id ? { ...m, ...incoming } : m
+                ),
+              };
+              ConsultationStore.upsertSession(next);
+              onSessionChange(next);
+            }
+          )
+          .on(
+            "postgres_changes",
+            {
+              event: "UPDATE",
+              schema: "public",
+              table: "consultation_sessions",
+              filter: `id=eq.${session.id}`,
+            },
+            (payload) => {
+              const row = payload.new as Record<string, unknown>;
+              const cur = sessionRef.current;
+              const next: ConsultationSession = {
+                ...cur,
+                status: row.status === "completed" ? "completed" : "active",
+                durationMinutes: Number(
+                  row.duration_minutes ?? cur.durationMinutes
+                ),
+                expiresAt: String(row.expires_at ?? cur.expiresAt),
+                rating:
+                  typeof row.rating === "number" ? row.rating : cur.rating,
+                reviewText:
+                  typeof row.review_text === "string"
+                    ? row.review_text
+                    : cur.reviewText,
+              };
+              ConsultationStore.upsertSession(next);
+              onSessionChange(next);
+            }
+          )
+          .subscribe((status) => {
+            setRealtimeConnected(status === "SUBSCRIBED");
+          })
+      : null;
+
     return () => {
       window.removeEventListener("storage", onStorage);
       if (channel) channel.close();
+      if (sb && sbChannel) {
+        void sb.removeChannel(sbChannel);
+      }
+      setRealtimeConnected(false);
     };
   }, [session.id, onSessionChange]);
+
+  const handleCopyLawyerLink = async () => {
+    if (typeof window === "undefined") return;
+    const shareUrl = `${window.location.origin}/konsultasi?session=${encodeURIComponent(
+      session.id
+    )}&role=lawyer`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2500);
+    } catch {
+      setRoomError(`Salin tautan berikut: ${shareUrl}`);
+    }
+  };
 
   // Cleanup recorder on unmount
   useEffect(() => {
@@ -384,6 +517,7 @@ export function ConsultationRoom({
       if (updated) {
         onSessionChange(updated);
       }
+      void ConsultationStore.sendMessageLive(session.id, full);
       return full;
     },
     [session.id, onSessionChange]
@@ -563,35 +697,58 @@ export function ConsultationRoom({
 
     if (!recorder) return;
 
-    recorder.onstop = () => {
+    recorder.onstop = async () => {
       if (recordStreamRef.current) {
         recordStreamRef.current.getTracks().forEach((t) => t.stop());
         recordStreamRef.current = null;
       }
       if (cancel || audioChunksRef.current.length === 0) return;
 
-      const blob = new Blob(audioChunksRef.current, {
-        type: recorder.mimeType || "audio/webm",
+      const mime = recorder.mimeType || "audio/webm";
+      const blob = new Blob(audioChunksRef.current, { type: mime });
+      const ext = mime.includes("mp4") ? "m4a" : "webm";
+      const audioFile = new File([blob], `pesan-suara-${Date.now()}.${ext}`, {
+        type: mime,
       });
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const dataUrl = typeof reader.result === "string" ? reader.result : "";
-        if (!dataUrl) return;
+
+      setUploadingMedia(true);
+      try {
+        const uploaded = await ConsultationStore.uploadConsultationMedia({
+          file: audioFile,
+          sessionId: session.id,
+          kind: "voice",
+        });
+
+        let audioUrl = uploaded?.url || "";
+        if (!audioUrl) {
+          audioUrl = await new Promise<string>((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () =>
+              resolve(typeof reader.result === "string" ? reader.result : "");
+            reader.readAsDataURL(blob);
+          });
+        }
+
+        if (!audioUrl) return;
+
         pushMessage({
           sender: roleView,
           senderName: roleView === "client" ? session.clientName : lawyer.name,
           kind: "voice",
           text: `Pesan Suara (${formatClock(durationCaptured)})`,
-          audioDataUrl: dataUrl,
+          audioDataUrl: audioUrl,
           audioDurationSec: durationCaptured,
+          attachmentName: audioFile.name,
+          attachmentMime: mime,
         });
         if (roleView === "client") {
           void triggerSimulatedLawyerReply(
             `[Klien mengirimkan Pesan Suara berdurasi ${formatClock(durationCaptured)} mengenai ${session.caseTopic}]`
           );
         }
-      };
-      reader.readAsDataURL(blob);
+      } finally {
+        setUploadingMedia(false);
+      }
     };
 
     try {
@@ -605,7 +762,7 @@ export function ConsultationRoom({
     if (!msg.audioDataUrl) return;
     setTranscribingId(msg.id);
     try {
-      const blob = dataUrlToBlob(msg.audioDataUrl, "audio/webm");
+      const blob = await resolveMediaToBlob(msg.audioDataUrl, "audio/webm");
       const ext = blob.type.includes("mp4") ? "m4a" : "webm";
       const file = new File([blob], `pesan-suara.${ext}`, { type: blob.type });
       const fd = new FormData();
@@ -639,6 +796,7 @@ export function ConsultationRoom({
       };
       ConsultationStore.upsertSession(updated);
       onSessionChange(updated);
+      void ConsultationStore.updateMessageTranscriptLive(msg.id, finalTranscript);
     } catch {
       setRoomError("Gagal menyusun transkrip pesan suara saat ini.");
     } finally {
@@ -647,24 +805,44 @@ export function ConsultationRoom({
   };
 
   // Image / File attachment upload
-  const handleFileSelected = (ev: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelected = async (
+    ev: React.ChangeEvent<HTMLInputElement>
+  ) => {
     const file = ev.target.files?.[0];
     ev.target.value = "";
     if (!file) return;
     setRoomError(null);
 
-    if (file.size > 4 * 1024 * 1024) {
+    if (file.size > 15 * 1024 * 1024) {
       setRoomError(
-        "Ukuran lampiran melebihi batas 4 MB per berkas agar ruang konsultasi tetap cepat dan aman."
+        "Ukuran lampiran melebihi batas 15 MB per berkas agar ruang konsultasi tetap cepat dan aman."
       );
       return;
     }
 
     const isImage = file.type.startsWith("image/");
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const dataUrl = typeof reader.result === "string" ? reader.result : "";
-      if (!dataUrl) return;
+    setUploadingMedia(true);
+    try {
+      const uploaded = await ConsultationStore.uploadConsultationMedia({
+        file,
+        sessionId: session.id,
+        kind: isImage ? "image" : "file",
+      });
+
+      let attachmentUrl = uploaded?.url || "";
+      if (!attachmentUrl) {
+        attachmentUrl = await new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () =>
+            resolve(typeof reader.result === "string" ? reader.result : "");
+          reader.readAsDataURL(file);
+        });
+      }
+
+      if (!attachmentUrl) {
+        setRoomError("Gagal memproses berkas lampiran. Silakan coba kembali.");
+        return;
+      }
 
       pushMessage({
         sender: roleView,
@@ -676,7 +854,7 @@ export function ConsultationRoom({
         attachmentName: file.name,
         attachmentMime: file.type || "application/octet-stream",
         attachmentSizeBytes: file.size,
-        attachmentDataUrl: dataUrl,
+        attachmentDataUrl: attachmentUrl,
         piiMasked: maskPiiOnAttach,
       });
 
@@ -685,8 +863,9 @@ export function ConsultationRoom({
           `[Klien melampirkan ${isImage ? "gambar bukti" : "dokumen"} bernama "${file.name}" terkait ${session.caseTopic}]`
         );
       }
-    };
-    reader.readAsDataURL(file);
+    } finally {
+      setUploadingMedia(false);
+    }
   };
 
   // Lawyer quick card submissions
@@ -733,26 +912,30 @@ export function ConsultationRoom({
   const handleExtendSession = () => {
     const baseMs = Math.max(Date.now(), new Date(session.expiresAt).getTime());
     const nextExpiry = new Date(baseMs + 30 * 60 * 1000).toISOString();
+    const sysMsg: ConsultationMessage = {
+      id: `sys-ext-${Date.now()}`,
+      sessionId: session.id,
+      sender: "system",
+      senderName: "Sistem LexaNusa",
+      kind: "text",
+      text: "Durasi sesi konsultasi diperpanjang +30 menit.",
+      timestamp: new Date().toISOString(),
+      read: true,
+    };
     const updated: ConsultationSession = {
       ...session,
       durationMinutes: session.durationMinutes + 30,
       expiresAt: nextExpiry,
-      messages: [
-        ...session.messages,
-        {
-          id: `sys-ext-${Date.now()}`,
-          sessionId: session.id,
-          sender: "system",
-          senderName: "Sistem LexaNusa",
-          kind: "text",
-          text: "Durasi sesi konsultasi diperpanjang +30 menit.",
-          timestamp: new Date().toISOString(),
-          read: true,
-        },
-      ],
+      messages: [...session.messages, sysMsg],
     };
     ConsultationStore.upsertSession(updated);
     onSessionChange(updated);
+    void ConsultationStore.patchSessionLive({
+      id: session.id,
+      action: "extend_minutes",
+      extendMinutes: 30,
+    });
+    void ConsultationStore.sendMessageLive(session.id, sysMsg);
   };
 
   // Build Official Consultation Summary AST for PDF / DOCX export
@@ -932,28 +1115,33 @@ export function ConsultationRoom({
   };
 
   const handleFinishSession = () => {
+    const endMsg: ConsultationMessage = {
+      id: `sys-end-${Date.now()}`,
+      sessionId: session.id,
+      sender: "system",
+      senderName: "Sistem LexaNusa",
+      kind: "text",
+      text: `Sesi konsultasi selesai. Terima kasih atas ulasan bintang ${ratingVal}/5 Anda.`,
+      timestamp: new Date().toISOString(),
+      read: true,
+    };
     const updated: ConsultationSession = {
       ...session,
       status: "completed",
       rating: ratingVal,
       reviewText: reviewInput.trim() || undefined,
-      messages: [
-        ...session.messages,
-        {
-          id: `sys-end-${Date.now()}`,
-          sessionId: session.id,
-          sender: "system",
-          senderName: "Sistem LexaNusa",
-          kind: "text",
-          text: `Sesi konsultasi selesai. Terima kasih atas ulasan bintang ${ratingVal}/5 Anda.`,
-          timestamp: new Date().toISOString(),
-          read: true,
-        },
-      ],
+      messages: [...session.messages, endMsg],
     };
     ConsultationStore.upsertSession(updated);
     onSessionChange(updated);
     setShowEndModal(false);
+    void ConsultationStore.patchSessionLive({
+      id: session.id,
+      action: "submit_rating",
+      rating: ratingVal,
+      reviewText: reviewInput.trim() || undefined,
+    });
+    void ConsultationStore.sendMessageLive(session.id, endMsg);
   };
 
   const studioBridgeHref = useMemo(() => {
@@ -1008,12 +1196,45 @@ export function ConsultationRoom({
               </span>
             </div>
             <p className="text-[11px] text-[#64748B]">
-              {session.ticketNumber} · {session.packageName}
+              Kode Sesi: <strong className="text-[#0B2545]">{session.ticketNumber}</strong> ·{" "}
+              {session.packageName}
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Live Realtime Connection Pill */}
+          <span
+            className={`hidden items-center gap-1.5 rounded-lg border px-2 py-1 text-[10px] font-semibold sm:inline-flex ${
+              realtimeConnected
+                ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
+                : "border-[#DCE4EF] bg-[#F8FAFC] text-[#64748B]"
+            }`}
+          >
+            <Wifi className="h-3 w-3" strokeWidth={2} />
+            {realtimeConnected ? "Terhubung Real-Time" : "Mode Lokal"}
+          </span>
+
+          {/* 1-Click Share Link for Cross-Device Lawyer Join */}
+          <button
+            type="button"
+            onClick={handleCopyLawyerLink}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-1.5 text-[11px] font-semibold text-[#1D4ED8] transition hover:bg-[#DBEAFE]"
+            title="Salin tautan untuk dibuka Advokat di HP atau perangkat lain"
+          >
+            {copiedLink ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-[#047857]" strokeWidth={2} />
+                <span className="text-[#047857]">Tautan Tersalin</span>
+              </>
+            ) : (
+              <>
+                <Link2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <span>Salin Tautan Advokat</span>
+              </>
+            )}
+          </button>
+
           {/* Live Countdown Timer */}
           <div className="flex items-center gap-1.5 rounded-lg border border-[#DCE4EF] bg-[#F8FAFC] px-2.5 py-1 text-xs">
             <Clock
@@ -1086,14 +1307,14 @@ export function ConsultationRoom({
 
       {/* SUB-STRIP: Dual-tab sync info & Simulation toggle */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-1.5 text-[11px] text-[#475569]">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="h-3.5 w-3.5 text-[#047857]" strokeWidth={1.75} />
-          <span>
-            {roleView === "client"
-              ? "Anda masuk sebagai Klien. Pesan tersinkronisasi seketika apabila Advokat membuka sesi ini di tab terpisah."
-              : "Mode Advokat Mitra aktif. Anda dapat mengirim jawaban, Nota Nasihat Singkat, atau Rekomendasi Dokumen."}
-          </span>
-        </div>
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#047857]" strokeWidth={1.75} />
+            <span>
+              {roleView === "client"
+                ? "Anda masuk sebagai Klien. Bagikan Tautan Advokat agar Advokat dapat bergabung secara langsung dari perangkat lain."
+                : "Mode Advokat Mitra aktif. Anda dapat mengirim jawaban, Pesan Suara, Nota Nasihat Singkat, atau Rekomendasi Dokumen."}
+            </span>
+          </div>
 
         {roleView === "client" && session.status === "active" && (
           <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-[#0B2545]">
@@ -1294,15 +1515,24 @@ export function ConsultationRoom({
                           {msg.attachmentDataUrl && (
                             <button
                               type="button"
-                              onClick={() => {
-                                const blob = dataUrlToBlob(
-                                  msg.attachmentDataUrl!,
-                                  msg.attachmentMime || "application/octet-stream"
-                                );
-                                triggerBlobDownload(
-                                  blob,
-                                  msg.attachmentName || "lampiran.pdf"
-                                );
+                              onClick={async () => {
+                                try {
+                                  const blob = await resolveMediaToBlob(
+                                    msg.attachmentDataUrl!,
+                                    msg.attachmentMime ||
+                                      "application/octet-stream"
+                                  );
+                                  triggerBlobDownload(
+                                    blob,
+                                    msg.attachmentName || "lampiran.pdf"
+                                  );
+                                } catch {
+                                  window.open(
+                                    msg.attachmentDataUrl!,
+                                    "_blank",
+                                    "noopener,noreferrer"
+                                  );
+                                }
                               }}
                               className={`rounded-lg p-1.5 ${
                                 isMine
@@ -1505,7 +1735,9 @@ export function ConsultationRoom({
                   </span>
                 </label>
                 <span className="hidden sm:inline">
-                  Mendukung Teks, Pesan Suara, JPG/PNG, PDF &amp; Word (maks. 4 MB)
+                  {uploadingMedia
+                    ? "Mengunggah media..."
+                    : "Mendukung Teks, Pesan Suara, JPG/PNG, PDF & Word (maks. 15 MB)"}
                 </span>
               </div>
 
@@ -1821,9 +2053,20 @@ export function ConsultationRoom({
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  const blob = dataUrlToBlob(lightboxImg.url, "image/png");
-                  triggerBlobDownload(blob, lightboxImg.name);
+                onClick={async () => {
+                  try {
+                    const blob = await resolveMediaToBlob(
+                      lightboxImg.url,
+                      "image/png"
+                    );
+                    triggerBlobDownload(blob, lightboxImg.name);
+                  } catch {
+                    window.open(
+                      lightboxImg.url,
+                      "_blank",
+                      "noopener,noreferrer"
+                    );
+                  }
                 }}
                 className="inline-flex items-center gap-1 rounded-lg bg-white/15 px-3 py-2 text-xs font-semibold hover:bg-white/25"
               >

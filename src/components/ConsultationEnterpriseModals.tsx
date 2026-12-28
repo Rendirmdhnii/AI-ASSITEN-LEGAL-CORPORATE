@@ -198,26 +198,57 @@ export function PartnerOnboardingModal({ onClose }: { onClose: () => void }) {
   const [bankAccountInfo, setBankAccountInfo] = useState("");
   const [ktpaFileName, setKtpaFileName] = useState("");
   const [basFileName, setBasFileName] = useState("");
+  const [ktpaFile, setKtpaFile] = useState<File | null>(null);
+  const [basFile, setBasFile] = useState<File | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState<AdvocateApplicationRecord | null>(
     null
   );
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fullName.trim() || !licenseNumber.trim() || !city.trim()) return;
-    const rec = ConsultationStore.submitApplication({
-      fullName: fullName.trim(),
-      barAssociation,
-      licenseNumber: licenseNumber.trim(),
-      city: city.trim(),
-      specialties: specialties.trim() || "Hukum Bisnis & Litigasi",
-      proposedRate30: rate30,
-      proposedRate60: rate60,
-      bankAccountInfo: bankAccountInfo.trim(),
-      ktpaFileName: ktpaFileName || undefined,
-      basFileName: basFileName || undefined,
-    });
-    setSubmitted(rec);
+    if (!fullName.trim() || !licenseNumber.trim() || !city.trim() || submitting)
+      return;
+    setSubmitting(true);
+    try {
+      let ktpaUrl: string | undefined;
+      let basUrl: string | undefined;
+
+      if (ktpaFile) {
+        const up = await ConsultationStore.uploadConsultationMedia({
+          file: ktpaFile,
+          sessionId: "onboarding-ktpa",
+          kind: "onboarding",
+        });
+        ktpaUrl = up?.url;
+      }
+      if (basFile) {
+        const up = await ConsultationStore.uploadConsultationMedia({
+          file: basFile,
+          sessionId: "onboarding-bas",
+          kind: "onboarding",
+        });
+        basUrl = up?.url;
+      }
+
+      const rec = await ConsultationStore.submitApplicationLive({
+        fullName: fullName.trim(),
+        barAssociation,
+        licenseNumber: licenseNumber.trim(),
+        city: city.trim(),
+        specialties: specialties.trim() || "Hukum Bisnis & Litigasi",
+        proposedRate30: rate30,
+        proposedRate60: rate60,
+        bankAccountInfo: bankAccountInfo.trim(),
+        ktpaFileName: ktpaFileName || undefined,
+        basFileName: basFileName || undefined,
+        ktpaUrl,
+        basUrl,
+      });
+      setSubmitted(rec);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -384,9 +415,11 @@ export function PartnerOnboardingModal({ onClose }: { onClose: () => void }) {
                     type="file"
                     accept=".pdf,.jpg,.jpeg,.png"
                     className="hidden"
-                    onChange={(e) =>
-                      setKtpaFileName(e.target.files?.[0]?.name || "")
-                    }
+                    onChange={(e) => {
+                      const f = e.target.files?.[0] || null;
+                      setKtpaFile(f);
+                      setKtpaFileName(f?.name || "");
+                    }}
                   />
                 </label>
                 <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-[#93C5FD] bg-[#EFF6FF]/60 p-3 text-[#1D4ED8] hover:bg-[#EFF6FF]">
@@ -398,9 +431,11 @@ export function PartnerOnboardingModal({ onClose }: { onClose: () => void }) {
                     type="file"
                     accept=".pdf,.jpg,.jpeg,.png"
                     className="hidden"
-                    onChange={(e) =>
-                      setBasFileName(e.target.files?.[0]?.name || "")
-                    }
+                    onChange={(e) => {
+                      const f = e.target.files?.[0] || null;
+                      setBasFile(f);
+                      setBasFileName(f?.name || "");
+                    }}
                   />
                 </label>
               </div>

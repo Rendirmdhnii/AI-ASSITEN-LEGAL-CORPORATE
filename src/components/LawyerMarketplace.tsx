@@ -56,6 +56,7 @@ export function LawyerMarketplace({
   const [selectedCategory, setSelectedCategory] = useState<string>("Semua");
   const [sortMode, setSortMode] = useState<SortMode>("rekomendasi");
 
+  const [lawyers, setLawyers] = useState<PartnerLawyer[]>(PARTNER_LAWYERS);
   const [sessions, setSessions] = useState<ConsultationSession[]>([]);
   const [wallet, setWallet] = useState<CorporateWalletState>(
     getDefaultCorporateWallet
@@ -68,15 +69,85 @@ export function LawyerMarketplace({
   } | null>(null);
   const [activeSession, setActiveSession] =
     useState<ConsultationSession | null>(null);
+  const [activeRoleView, setActiveRoleView] = useState<"client" | "lawyer">(
+    "client"
+  );
+  const [joiningDeepLink, setJoiningDeepLink] = useState(false);
+  const [joinTicketInput, setJoinTicketInput] = useState("");
+  const [joinTicketError, setJoinTicketError] = useState<string | null>(null);
   const [showWalletModal, setShowWalletModal] = useState(false);
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
   const [showHistoryDrawer, setShowHistoryDrawer] = useState(false);
 
-  // Hydrate persisted sessions & corporate wallet on client
+  // Hydrate persisted + live Supabase data & handle ?session=...&role=lawyer deep-link
   useEffect(() => {
     setSessions(ConsultationStore.getSessions());
     setWallet(ConsultationStore.getWallet());
+
+    void ConsultationStore.fetchLawyersLive().then((list) => setLawyers(list));
+    void ConsultationStore.fetchWalletLive().then((w) => setWallet(w));
+    void ConsultationStore.fetchSessionsLive().then((list) =>
+      setSessions(list)
+    );
+
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const sessionIdParam = params.get("session")?.trim();
+      const ticketParam = params.get("ticket")?.trim();
+      const roleParam = params.get("role")?.trim();
+
+      if (sessionIdParam || ticketParam) {
+        setJoiningDeepLink(true);
+        const resolvedRole: "client" | "lawyer" =
+          roleParam === "lawyer" ? "lawyer" : "client";
+        setActiveRoleView(resolvedRole);
+
+        void ConsultationStore.fetchSessionByIdOrTicket({
+          id: sessionIdParam || undefined,
+          ticket: ticketParam || undefined,
+        })
+          .then((found) => {
+            if (found) {
+              setActiveSession(found);
+            } else {
+              setJoinTicketError(
+                "Sesi konsultasi dari tautan tidak ditemukan atau sudah berakhir."
+              );
+            }
+          })
+          .finally(() => setJoiningDeepLink(false));
+      }
+    }
   }, []);
+
+  const handleOpenSessionLive = async (
+    s: ConsultationSession,
+    role: "client" | "lawyer" = "client"
+  ) => {
+    setActiveRoleView(role);
+    const fresh = await ConsultationStore.fetchSessionByIdOrTicket({ id: s.id });
+    setActiveSession(fresh ?? s);
+  };
+
+  const handleJoinByTicket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const code = joinTicketInput.trim();
+    if (!code) return;
+    setJoinTicketError(null);
+    const found = await ConsultationStore.fetchSessionByIdOrTicket({
+      ticket: code,
+    });
+    if (!found) {
+      setJoinTicketError(
+        `Kode sesi "${code}" tidak ditemukan. Periksa kembali kode tiket Anda.`
+      );
+      return;
+    }
+    setShowHistoryDrawer(false);
+    setJoinTicketInput("");
+    setActiveRoleView("lawyer");
+    setActiveSession(found);
+  };
 
   useEffect(() => {
     onRoomActiveChange?.(activeSession !== null);
@@ -84,7 +155,7 @@ export function LawyerMarketplace({
 
   const filteredLawyers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const list = PARTNER_LAWYERS.filter((l) => {
+    const list = lawyers.filter((l) => {
       if (selectedCategory === "Tersedia Sekarang (Online)") {
         if (l.status !== "online") return false;
       } else if (selectedCategory !== "Semua") {
@@ -128,24 +199,46 @@ export function LawyerMarketplace({
       return diff !== 0 ? diff : b.rating - a.rating;
     });
     return sorted;
-  }, [searchQuery, selectedCategory, sortMode]);
+  }, [lawyers, searchQuery, selectedCategory, sortMode]);
 
   const activeLawyer = useMemo(() => {
     if (!activeSession) return null;
     return (
+      lawyers.find((l) => l.id === activeSession.lawyerId) ??
       PARTNER_LAWYERS.find((l) => l.id === activeSession.lawyerId) ??
       PARTNER_LAWYERS[0]
     );
-  }, [activeSession]);
+  }, [activeSession, lawyers]);
+
+  if (joiningDeepLink) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center bg-[#F4F7FB] p-6">
+        <div className="rounded-2xl border border-[#DCE4EF] bg-white px-6 py-5 text-center shadow-sm">
+          <p className="text-sm font-bold text-[#0B2545]">
+            Menghubungkan ke Ruang Konsultasi...
+          </p>
+          <p className="mt-1 text-xs text-[#64748B]">
+            Memuat riwayat percakapan &amp; koneksi real-time Anda.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   if (activeSession && activeLawyer) {
     return (
       <ConsultationRoom
         session={activeSession}
         lawyer={activeLawyer}
+        initialRoleView={activeRoleView}
         onExit={() => {
           setActiveSession(null);
-          setSessions(ConsultationStore.getSessions());
+          if (typeof window !== "undefined" && window.location.search) {
+            window.history.replaceState(null, "", "/konsultasi");
+          }
+          void ConsultationStore.fetchSessionsLive().then((list) =>
+            setSessions(list)
+          );
         }}
         onSessionChange={(updated) => {
           setActiveSession(updated);
@@ -334,7 +427,7 @@ export function LawyerMarketplace({
           {sessions.length > 0 && (
             <button
               type="button"
-              onClick={() => setActiveSession(sessions[0])}
+              onClick={() => void handleOpenSessionLive(sessions[0], "client")}
               className="inline-flex items-center gap-1.5 font-semibold text-[#1D4ED8] hover:underline"
             >
               Lanjutkan Sesi Terakhir ({sessions[0].ticketNumber})
@@ -550,6 +643,7 @@ export function LawyerMarketplace({
             setWallet(updatedWallet);
             setSessions(ConsultationStore.getSessions());
             setCheckoutTarget(null);
+            setActiveRoleView("client");
             setActiveSession(session);
           }}
         />
@@ -593,6 +687,34 @@ export function LawyerMarketplace({
             </div>
 
             <div className="flex-1 space-y-3 overflow-y-auto p-4">
+              {/* Join by Ticket Code across devices */}
+              <form
+                onSubmit={handleJoinByTicket}
+                className="space-y-2 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF]/60 p-3"
+              >
+                <p className="text-[11px] font-bold text-[#0B2545]">
+                  Gabung Sesi dari Perangkat Lain (Kode Tiket)
+                </p>
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={joinTicketInput}
+                    onChange={(e) => setJoinTicketInput(e.target.value)}
+                    placeholder="LXN-KONSUL-20261229-..."
+                    className="flex-1 rounded-lg border border-[#DCE4EF] bg-white px-2.5 py-1.5 text-xs text-[#0B2545] outline-none focus:border-[#1D4ED8]"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-[#1D4ED8] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+                  >
+                    Gabung
+                  </button>
+                </div>
+                {joinTicketError && (
+                  <p className="text-[11px] text-[#991B1B]">{joinTicketError}</p>
+                )}
+              </form>
+
               {sessions.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-[#CBD5E1] p-8 text-center text-xs text-[#64748B]">
                   Belum ada riwayat sesi konsultasi. Pilih Advokat Mitra untuk
@@ -634,7 +756,7 @@ export function LawyerMarketplace({
                         type="button"
                         onClick={() => {
                           setShowHistoryDrawer(false);
-                          setActiveSession(s);
+                          void handleOpenSessionLive(s, "client");
                         }}
                         className="inline-flex items-center gap-1 rounded-lg bg-[#1D4ED8] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1E40AF]"
                       >

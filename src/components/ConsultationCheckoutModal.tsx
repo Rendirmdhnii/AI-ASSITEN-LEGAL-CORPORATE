@@ -83,7 +83,7 @@ export function ConsultationCheckoutModal({
     setConflictChecked(true);
   };
 
-  const handleConfirmBooking = () => {
+  const handleConfirmBooking = async () => {
     const ticket = generateTicketNumber();
     const now = new Date();
     const expires = new Date(
@@ -143,7 +143,7 @@ export function ConsultationCheckoutModal({
       sessionId: session.id,
     }));
 
-    ConsultationStore.upsertSession(session);
+    const savedSession = await ConsultationStore.createSessionLive(session);
     let updatedWallet = wallet;
     if (paymentMethod === "corporate_quota" && remainingQuota > 0) {
       updatedWallet = ConsultationStore.consumeWalletQuota({
@@ -155,8 +155,8 @@ export function ConsultationCheckoutModal({
       });
     }
 
-    setConfirmedSession(session);
-    onSessionStarted(session, updatedWallet);
+    setConfirmedSession(savedSession);
+    onSessionStarted(savedSession, updatedWallet);
   };
 
   const handleDownloadReceiptPdf = async (sess: ConsultationSession) => {
