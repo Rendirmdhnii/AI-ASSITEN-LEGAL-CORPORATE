@@ -647,6 +647,9 @@ export const ConsultationStore = {
     app: Omit<AdvocateApplicationRecord, "id" | "submittedAt" | "status"> & {
       ktpaUrl?: string;
       basUrl?: string;
+      lawFirmName?: string;
+      practiceGroups?: string[];
+      specialtyIds?: string[];
     }
   ): Promise<AdvocateApplicationRecord> {
     const localRec = this.submitApplication(app);
@@ -656,10 +659,13 @@ export const ConsultationStore = {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           fullName: app.fullName,
+          lawFirmName: app.lawFirmName,
           barAssociation: app.barAssociation,
           licenseNumber: app.licenseNumber,
           city: app.city,
           specialties: app.specialties,
+          practiceGroups: app.practiceGroups,
+          specialtyIds: app.specialtyIds,
           proposedRate30: app.proposedRate30,
           proposedRate60: app.proposedRate60,
           bankAccountInfo: app.bankAccountInfo,

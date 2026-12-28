@@ -3,12 +3,14 @@
 -- Compliant with UU Advokat No. 18/2003 (Pasal 19) & UU PDP No. 27/2022
 -- =============================================================================
 
--- 1. Partner Lawyers Directory
+-- 1. Partner Law Firms Directory (Multi-Group & Multi-Specialty)
 create table if not exists public.partner_lawyers (
   id text primary key,
   name text not null,
   law_firm text not null,
+  firm_type text default 'Full-Service Law Firm',
   city text not null,
+  branches text[] not null default '{}',
   province text not null,
   bar_association text not null,
   license_status text not null default 'Terverifikasi Mitra',
@@ -18,7 +20,10 @@ create table if not exists public.partner_lawyers (
   response_sla_minutes integer not null default 3,
   status text not null default 'online',
   languages text[] not null default '{Indonesia}',
+  practice_groups text[] not null default '{}',
+  specialty_ids text[] not null default '{}',
   specialties text[] not null default '{}',
+  team_advocates jsonb not null default '[]'::jsonb,
   education text,
   bio text,
   pricing_packages jsonb not null default '[]'::jsonb,
@@ -83,16 +88,19 @@ create table if not exists public.consultation_messages (
   created_at timestamptz not null default now()
 );
 
--- 5. Partner Advocate Onboarding Applications
+-- 5. Partner Law Firm & Advocate Onboarding Applications
 create table if not exists public.advocate_applications (
   id uuid primary key default gen_random_uuid(),
   full_name text not null,
+  law_firm_name text,
   bar_association text not null,
   license_number text not null,
   city text not null,
+  practice_groups text[] not null default '{}',
+  specialty_ids text[] not null default '{}',
   specialties text[] not null default '{}',
-  rate_30_min integer not null default 100000,
-  rate_60_min integer not null default 190000,
+  rate_30_min integer not null default 120000,
+  rate_60_min integer not null default 220000,
   bank_account text,
   ktpa_url text,
   bas_url text,

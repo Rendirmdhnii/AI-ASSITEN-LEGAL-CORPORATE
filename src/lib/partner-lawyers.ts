@@ -1,3 +1,11 @@
+import {
+  LEGAL_SPECIALTY_MAP,
+  PRACTICE_GROUP_MAP,
+  derivePracticeGroups,
+  type LegalSpecialtyId,
+  type PracticeGroupId,
+} from "@/lib/legal-practice-taxonomy";
+
 export type LawyerAvailabilityStatus = "online" | "sibuk" | "jadwal";
 
 export type PricingPackageId =
@@ -18,14 +26,31 @@ export interface LawyerPricingPackage {
   isCustomQuote?: boolean;
 }
 
-export interface PartnerLawyer {
+export interface FirmAdvocateMember {
   id: string;
   name: string;
   initials: string;
+  role: "Managing Partner" | "Partner" | "Senior Associate" | "Associate";
+  barAssociation: "PERADI" | "KAI" | "AAI" | "IKAPI";
+  experienceYears: number;
+  specialtyIds: LegalSpecialtyId[];
+  status: LawyerAvailabilityStatus;
+  responseSlaMinutes: number;
+  education: string;
+  pricingPackages: LawyerPricingPackage[];
+}
+
+export interface PartnerLawFirm {
+  id: string;
+  // Backward-compatible fields used by ConsultationRoom & sessions
+  name: string; // Law Firm Display Name
+  lawFirm: string; // Same as Law Firm Name
+  firmType: string; // e.g. "Full-Service Law Firm"
+  initials: string;
   avatarBg: string;
   avatarText: string;
-  lawFirm: string;
   city: string;
+  branches: string[];
   province: string;
   barAssociation: "PERADI" | "KAI" | "AAI" | "IKAPI";
   licenseStatus: "Terverifikasi Mitra";
@@ -35,25 +60,23 @@ export interface PartnerLawyer {
   responseSlaMinutes: number;
   status: LawyerAvailabilityStatus;
   languages: string[];
+  // Official 3-Group / 20-Specialty Multi-Mapping
+  practiceGroups: PracticeGroupId[];
+  specialtyIds: LegalSpecialtyId[];
   primaryCategory: string;
-  specialties: string[];
+  specialties: string[]; // Human-readable Indonesian labels for all specialtyIds
   education: string;
   bio: string;
   reviewHighlights: { client: string; quote: string }[];
-  pricingPackages: LawyerPricingPackage[];
+  teamAdvocates: FirmAdvocateMember[];
+  pricingPackages: LawyerPricingPackage[]; // Lowest starting tier across firm team
 }
 
-export const CONSULTATION_CATEGORIES = [
-  "Semua",
-  "Tersedia Sekarang (Online)",
-  "Korporasi & Kontrak",
-  "Perdata & Pidana",
-  "Ketenagakerjaan",
-  "Pertanahan & Properti",
-  "PKPU & Kepailitan",
-  "Bisnis Digital & PDP",
-  "Pemerintahan & TUN",
-] as const;
+/**
+ * Backward-compatible alias so existing components importing `PartnerLawyer`
+ * continue to typecheck seamlessly.
+ */
+export type PartnerLawyer = PartnerLawFirm;
 
 export function formatRupiahIdr(amount: number): string {
   if (!amount || amount <= 0) return "Penawaran Khusus";
@@ -64,7 +87,7 @@ export function formatRupiahIdr(amount: number): string {
   }).format(amount);
 }
 
-function buildPackages(
+export function buildPackages(
   p30: number,
   p60: number,
   pDoc: number
@@ -113,15 +136,44 @@ function buildPackages(
   ];
 }
 
-export const PARTNER_LAWYERS: PartnerLawyer[] = [
-  {
-    id: "adv-ratna-wijaya",
-    name: "Ratna Kusuma Wijaya, S.H., M.H.",
-    initials: "RW",
-    avatarBg: "#EFF6FF",
-    avatarText: "#1D4ED8",
-    lawFirm: "Wijaya & Partners Corporate Counsel",
-    city: "Jakarta Selatan",
+function createLawFirm(
+  input: Omit<
+    PartnerLawFirm,
+    "lawFirm" | "practiceGroups" | "primaryCategory" | "specialties" | "pricingPackages"
+  >
+): PartnerLawFirm {
+  const practiceGroups = derivePracticeGroups(input.specialtyIds);
+  const specialties = input.specialtyIds.map(
+    (sid) => LEGAL_SPECIALTY_MAP[sid].label
+  );
+  const primaryCategory =
+    PRACTICE_GROUP_MAP[practiceGroups[0]]?.label ?? "Bisnis dan Keuangan";
+
+  // Pick the most affordable starting package across the firm's advocates
+  const lowestAdvocate = [...input.teamAdvocates].sort(
+    (a, b) => a.pricingPackages[0].priceIdr - b.pricingPackages[0].priceIdr
+  )[0];
+
+  return {
+    ...input,
+    lawFirm: input.name,
+    practiceGroups,
+    primaryCategory,
+    specialties,
+    pricingPackages: lowestAdvocate.pricingPackages,
+  };
+}
+
+export const PARTNER_LAW_FIRMS: PartnerLawFirm[] = [
+  createLawFirm({
+    id: "firm-nusantara-corporate",
+    name: "Nusantara Corporate, Tech & Dispute Partners",
+    firmType: "Full-Service Law Firm",
+    initials: "NC",
+    avatarBg: "bg-[#0B2545]",
+    avatarText: "text-white",
+    city: "Jakarta Pusat",
+    branches: ["Jakarta Pusat", "Surabaya"],
     province: "DKI Jakarta",
     barAssociation: "PERADI",
     licenseStatus: "Terverifikasi Mitra",
@@ -131,335 +183,629 @@ export const PARTNER_LAWYERS: PartnerLawyer[] = [
     responseSlaMinutes: 2,
     status: "online",
     languages: ["Indonesia", "Inggris"],
-    primaryCategory: "Korporasi & Kontrak",
-    specialties: [
-      "Korporasi & M&A",
-      "Kontrak Komersial",
-      "Tata Kelola PT & RUPS",
-      "Investasi & Joint Venture",
+    specialtyIds: [
+      "korporasi",
+      "pasar_modal",
+      "perbankan_keuangan",
+      "teknologi_siber",
+      "kekayaan_intelektual",
+      "internasional_arbitrase",
+      "perdata",
     ],
-    education: "S2 Hukum Bisnis, Universitas Indonesia",
-    bio: "Berpengalaman 14 tahun mendampingi direksi, perusahaan terbuka, dan grup bisnis dalam penyusunan kontrak strategis, akuisisi saham, serta kepatuhan UU Perseroan Terbatas.",
+    education: "Alumni FH UI, Leiden University & FH UNAIR",
+    bio: "Kantor hukum lintas praktik yang mendampingi perusahaan nasional, startup teknologi, lembaga keuangan, dan transaksi lintas negara dari tahap perizinan, IPO, hingga arbitrase BANI/SIAC.",
     reviewHighlights: [
       {
-        client: "Direktur Operasional — Perusahaan Teknologi",
-        quote: "Penjelasan sangat sistematis dan langsung memberikan rumusan pasal alternatif yang siap pakai.",
+        client: "Direktur Operasional PT Fintech Jakarta",
+        quote:
+          "Penjelasan kepatuhan UU PDP dan perjanjian pemegang saham sangat rapi dan langsung siap dipakai.",
       },
       {
-        client: "Pemilik Usaha — Distribusi Nasional",
-        quote: "Respons cepat kurang dari 2 menit dan hasil telaah kontrak bagi hasil sangat tajam.",
+        client: "Corporate Secretary Emiten Ritel",
+        quote:
+          "Tim cepat tanggap untuk telaah kontrak komersial serta korespondensi OJK.",
       },
     ],
-    pricingPackages: buildPackages(150_000, 290_000, 650_000),
-  },
-  {
-    id: "adv-hendra-pratama",
-    name: "Hendra Adi Pratama, S.H., M.H.",
-    initials: "HP",
-    avatarBg: "#EEF2FF",
-    avatarText: "#4338CA",
-    lawFirm: "Pratama & Rekan Litigasi",
+    teamAdvocates: [
+      {
+        id: "adv-dewi-kartika",
+        name: "Dewi Kartika Pramesti, S.H., LL.M.",
+        initials: "DK",
+        role: "Managing Partner",
+        barAssociation: "PERADI",
+        experienceYears: 14,
+        specialtyIds: [
+          "korporasi",
+          "pasar_modal",
+          "perbankan_keuangan",
+          "internasional_arbitrase",
+        ],
+        status: "online",
+        responseSlaMinutes: 3,
+        education: "S.H. Universitas Indonesia · LL.M. Leiden University",
+        pricingPackages: buildPackages(250_000, 450_000, 750_000),
+      },
+      {
+        id: "adv-bagas-wibowo",
+        name: "Bagas Adi Wibowo, S.H., M.H.",
+        initials: "BW",
+        role: "Senior Associate",
+        barAssociation: "PERADI",
+        experienceYears: 9,
+        specialtyIds: ["teknologi_siber", "kekayaan_intelektual", "korporasi"],
+        status: "online",
+        responseSlaMinutes: 2,
+        education: "S.H., M.H. Universitas Airlangga",
+        pricingPackages: buildPackages(150_000, 280_000, 490_000),
+      },
+      {
+        id: "adv-nadia-putri",
+        name: "Nadia Larasati Putri, S.H.",
+        initials: "NP",
+        role: "Associate",
+        barAssociation: "PERADI",
+        experienceYears: 5,
+        specialtyIds: ["perdata", "korporasi", "kekayaan_intelektual"],
+        status: "online",
+        responseSlaMinutes: 2,
+        education: "S.H. Universitas Gadjah Mada",
+        pricingPackages: buildPackages(120_000, 220_000, 380_000),
+      },
+    ],
+  }),
+
+  createLawFirm({
+    id: "firm-pratama-wijaya",
+    name: "Pratama, Wijaya & Rekan",
+    firmType: "Litigasi & Komersial",
+    initials: "PW",
+    avatarBg: "bg-[#1D4ED8]",
+    avatarText: "text-white",
     city: "Surabaya",
+    branches: ["Surabaya", "Malang"],
     province: "Jawa Timur",
     barAssociation: "PERADI",
     licenseStatus: "Terverifikasi Mitra",
     experienceYears: 12,
     rating: 4.9,
     completedSessions: 289,
-    responseSlaMinutes: 3,
-    status: "online",
-    languages: ["Indonesia", "Inggris"],
-    primaryCategory: "Perdata & Pidana",
-    specialties: [
-      "Sengketa Wanprestasi & PMH",
-      "Somasi & Penagihan Korporasi",
-      "Pidana Korporasi & KUHP Baru",
-      "Banding & Kasasi",
-    ],
-    education: "S2 Ilmu Hukum, Universitas Airlangga",
-    bio: "Advokat litigasi perdata dan pidana bisnis dengan rekam jejak penanganan sengketa kontrak komersial, eksepsi, praperadilan, serta negosiasi perdamaian di luar pengadilan.",
-    reviewHighlights: [
-      {
-        client: "Manajer Keuangan — Manufaktur",
-        quote: "Strategi somasi dan pemetaan bukti sangat jelas sehingga piutang berhasil diselesaikan damai.",
-      },
-    ],
-    pricingPackages: buildPackages(125_000, 240_000, 500_000),
-  },
-  {
-    id: "adv-dewi-anggoro",
-    name: "Dewi Kartika Anggoro, S.H., LL.M.",
-    initials: "DA",
-    avatarBg: "#ECFDF5",
-    avatarText: "#047857",
-    lawFirm: "Nusantara Digital & Privacy Law",
-    city: "Jakarta Pusat",
-    province: "DKI Jakarta",
-    barAssociation: "PERADI",
-    licenseStatus: "Terverifikasi Mitra",
-    experienceYears: 10,
-    rating: 5.0,
-    completedSessions: 215,
     responseSlaMinutes: 2,
     status: "online",
-    languages: ["Indonesia", "Inggris"],
-    primaryCategory: "Bisnis Digital & PDP",
-    specialties: [
-      "UU PDP No. 27/2022 & PP 33/2026",
-      "Kepatuhan Data & Insiden Siber",
-      "HKI, Merek & Hak Cipta",
-      "Kontrak SaaS & Vendor IT",
+    languages: ["Indonesia", "Jawa", "Inggris"],
+    specialtyIds: [
+      "pidana",
+      "perdata",
+      "keluarga",
+      "pertanahan_properti",
+      "kepailitan_pkpu",
+      "ketenagakerjaan",
+      "tata_usaha_negara",
     ],
-    education: "LL.M. Technology & Privacy Law, Leiden University",
-    bio: "Spesialis hukum teknologi, pelindungan data pribadi, dan kekayaan intelektual. Membantu perusahaan menyiapkan kepatuhan penuh PP No. 33/2026 serta penanganan kebocoran data 3x24 jam.",
+    education: "Alumni FH UNAIR & FH Universitas Brawijaya",
+    bio: "Kantor advokat berbasis Jawa Timur yang menangani perkara litigasi pidana, gugatan perdata, waris & keluarga, sengketa pertanahan, PHI, PTUN, hingga PKPU di Pengadilan Niaga Surabaya.",
     reviewHighlights: [
       {
-        client: "Head of Legal — Fintech",
-        quote: "Sangat menguasai UU PDP dan langsung memberi daftar langkah praktis untuk tim IT dan legal.",
+        client: "Pemilik Usaha Distribusi Surabaya",
+        quote:
+          "Strategi somasi hingga mediasi wanprestasi sangat terukur dan mudah dipahami.",
       },
     ],
-    pricingPackages: buildPackages(160_000, 310_000, 700_000),
-  },
-  {
-    id: "adv-bambang-suryo",
-    name: "Bambang Suryo Utomo, S.H., M.H.",
-    initials: "BS",
-    avatarBg: "#FFF1F2",
-    avatarText: "#BE123C",
-    lawFirm: "Utomo Kurator & Insolvency Practice",
-    city: "Jakarta Barat",
+    teamAdvocates: [
+      {
+        id: "adv-hendra-pratama",
+        name: "Hendra Wijaya Pratama, S.H., M.H.",
+        initials: "HP",
+        role: "Managing Partner",
+        barAssociation: "PERADI",
+        experienceYears: 12,
+        specialtyIds: ["pidana", "perdata", "kepailitan_pkpu", "tata_usaha_negara"],
+        status: "online",
+        responseSlaMinutes: 3,
+        education: "S.H., M.H. Universitas Airlangga",
+        pricingPackages: buildPackages(175_000, 320_000, 550_000),
+      },
+      {
+        id: "adv-rina-kusuma",
+        name: "Rina Kusuma Dewi, S.H., M.Kn.",
+        initials: "RK",
+        role: "Partner",
+        barAssociation: "PERADI",
+        experienceYears: 10,
+        specialtyIds: ["pertanahan_properti", "keluarga", "perdata"],
+        status: "online",
+        responseSlaMinutes: 2,
+        education: "S.H., M.Kn. Universitas Brawijaya",
+        pricingPackages: buildPackages(125_000, 230_000, 420_000),
+      },
+      {
+        id: "adv-farhan-hakim",
+        name: "Farhan Hakim, S.H.",
+        initials: "FH",
+        role: "Senior Associate",
+        barAssociation: "KAI",
+        experienceYears: 6,
+        specialtyIds: ["ketenagakerjaan", "pidana", "perdata"],
+        status: "online",
+        responseSlaMinutes: 2,
+        education: "S.H. Universitas Airlangga",
+        pricingPackages: buildPackages(85_000, 160_000, 300_000),
+      },
+    ],
+  }),
+
+  createLawFirm({
+    id: "firm-surya-mahendra",
+    name: "Surya, Mahendra & Associates",
+    firmType: "Energi, Pajak & Maritim",
+    initials: "SM",
+    avatarBg: "bg-[#0F766E]",
+    avatarText: "text-white",
+    city: "Jakarta Selatan",
+    branches: ["Jakarta Selatan", "Balikpapan"],
     province: "DKI Jakarta",
-    barAssociation: "IKAPI",
+    barAssociation: "AAI",
     licenseStatus: "Terverifikasi Mitra",
-    experienceYears: 16,
-    rating: 4.9,
-    completedSessions: 178,
+    experienceYears: 15,
+    rating: 4.8,
+    completedSessions: 214,
     responseSlaMinutes: 4,
     status: "online",
     languages: ["Indonesia", "Inggris"],
-    primaryCategory: "PKPU & Kepailitan",
-    specialties: [
-      "Kepailitan & PKPU (UU 37/2004)",
-      "Restrukturisasi Utang & Homologasi",
-      "Pencocokan Piutang Kreditur",
-      "Pemberesan Boedel & Lelang",
+    specialtyIds: [
+      "pajak",
+      "persaingan_usaha",
+      "sda_energi",
+      "lingkungan_hidup",
+      "maritim_penerbangan",
+      "internasional_arbitrase",
+      "korporasi",
     ],
-    education: "S2 Hukum Ekonomi, Universitas Gadjah Mada",
-    bio: "Advokat sekaligus Kurator & Pengurus terdaftar yang fokus pada restrukturisasi utang korporasi, pendampingan kreditur dalam rapat verifikasi piutang, dan strategi proposal perdamaian PKPU.",
+    education: "Alumni FH UI, FH Unpad & University of Melbourne",
+    bio: "Spesialis sektor industri strategis: pertambangan, migas, ketenagalistrikan, kepatuhan AMDAL/lingkungan, sengketa Pengadilan Pajak, perkara kartel KPPU, dan pelayaran/kargo internasional.",
     reviewHighlights: [
       {
-        client: "VP Credit Recovery — Bank Nasional",
-        quote: "Analisis kuorum voting dan posisi kreditur separatis sangat akurat sesuai UU 37/2004.",
+        client: "Legal Manager Perusahaan Logistik & Tambang",
+        quote:
+          "Penguasaan regulasi ESDM, pajak, dan kontrak charter kapal sangat mendalam.",
       },
     ],
-    pricingPackages: buildPackages(175_000, 350_000, 750_000),
-  },
-  {
-    id: "adv-siti-rahmawati",
-    name: "Siti Rahmawati, S.H., M.Kn.",
-    initials: "SR",
-    avatarBg: "#FFFBEB",
-    avatarText: "#B45309",
-    lawFirm: "Rahmawati Agraria & Properti Counsel",
+    teamAdvocates: [
+      {
+        id: "adv-surya-mahendra",
+        name: "Surya Mahendra Putra, S.H., LL.M.",
+        initials: "SP",
+        role: "Managing Partner",
+        barAssociation: "AAI",
+        experienceYears: 15,
+        specialtyIds: [
+          "sda_energi",
+          "lingkungan_hidup",
+          "internasional_arbitrase",
+          "korporasi",
+        ],
+        status: "online",
+        responseSlaMinutes: 4,
+        education: "S.H. Universitas Padjadjaran · LL.M. Melbourne Law School",
+        pricingPackages: buildPackages(225_000, 420_000, 720_000),
+      },
+      {
+        id: "adv-doni-setiawan",
+        name: "Doni Setiawan, S.H., M.H., BKP",
+        initials: "DS",
+        role: "Partner",
+        barAssociation: "PERADI",
+        experienceYears: 11,
+        specialtyIds: ["pajak", "persaingan_usaha", "korporasi"],
+        status: "online",
+        responseSlaMinutes: 3,
+        education: "S.H., M.H. Universitas Indonesia",
+        pricingPackages: buildPackages(180_000, 340_000, 580_000),
+      },
+      {
+        id: "adv-tiara-anggraini",
+        name: "Tiara Anggraini, S.H., M.H.",
+        initials: "TA",
+        role: "Senior Associate",
+        barAssociation: "AAI",
+        experienceYears: 7,
+        specialtyIds: ["maritim_penerbangan", "lingkungan_hidup", "sda_energi"],
+        status: "sibuk",
+        responseSlaMinutes: 5,
+        education: "S.H., M.H. Universitas Diponegoro",
+        pricingPackages: buildPackages(140_000, 260_000, 460_000),
+      },
+    ],
+  }),
+
+  createLawFirm({
+    id: "firm-dharma-keadilan",
+    name: "Dharma Keadilan & Constitutional Counsel",
+    firmType: "Hukum Publik & Advokasi",
+    initials: "DK",
+    avatarBg: "bg-[#3730A3]",
+    avatarText: "text-white",
+    city: "Jakarta Pusat",
+    branches: ["Jakarta Pusat", "Yogyakarta"],
+    province: "DKI Jakarta",
+    barAssociation: "PERADI",
+    licenseStatus: "Terverifikasi Mitra",
+    experienceYears: 13,
+    rating: 4.9,
+    completedSessions: 198,
+    responseSlaMinutes: 3,
+    status: "online",
+    languages: ["Indonesia", "Inggris"],
+    specialtyIds: [
+      "konstitusi",
+      "tata_usaha_negara",
+      "pidana",
+      "perdata",
+      "kesehatan",
+      "lingkungan_hidup",
+      "ketenagakerjaan",
+    ],
+    education: "Alumni FH UGM & FH Universitas Indonesia",
+    bio: "Tim advokat dan peneliti hukum tata negara yang berfokus pada uji materi di Mahkamah Konstitusi, gugatan SK pejabat di PTUN, advokasi kesehatan & lingkungan, serta pembelaan pidana/perdata.",
+    reviewHighlights: [
+      {
+        client: "Perwakilan Asosiasi Profesi Yogyakarta",
+        quote:
+          "Analisis legal standing dan struktur permohonan PTUN serta MK sangat sistematis.",
+      },
+    ],
+    teamAdvocates: [
+      {
+        id: "adv-wisnu-wardhana",
+        name: "Dr. Wisnu Wardhana, S.H., M.H.",
+        initials: "WW",
+        role: "Managing Partner",
+        barAssociation: "PERADI",
+        experienceYears: 13,
+        specialtyIds: ["konstitusi", "tata_usaha_negara", "lingkungan_hidup"],
+        status: "online",
+        responseSlaMinutes: 4,
+        education: "S.H., M.H., Dr. Universitas Gadjah Mada",
+        pricingPackages: buildPackages(200_000, 380_000, 650_000),
+      },
+      {
+        id: "adv-laras-widyastuti",
+        name: "Laras Widyastuti, S.H., M.H.Kes.",
+        initials: "LW",
+        role: "Partner",
+        barAssociation: "PERADI",
+        experienceYears: 9,
+        specialtyIds: ["kesehatan", "perdata", "pidana"],
+        status: "online",
+        responseSlaMinutes: 3,
+        education: "S.H. UGM · M.H.Kes. Universitas Indonesia",
+        pricingPackages: buildPackages(135_000, 250_000, 440_000),
+      },
+      {
+        id: "adv-ilham-nugroho",
+        name: "Ilham Nugroho, S.H.",
+        initials: "IN",
+        role: "Associate",
+        barAssociation: "PERADI",
+        experienceYears: 5,
+        specialtyIds: ["ketenagakerjaan", "tata_usaha_negara", "perdata"],
+        status: "online",
+        responseSlaMinutes: 2,
+        education: "S.H. Universitas Gadjah Mada",
+        pricingPackages: buildPackages(90_000, 170_000, 310_000),
+      },
+    ],
+  }),
+
+  createLawFirm({
+    id: "firm-rahmawati-santoso",
+    name: "Rahmawati, Santoso & Partners",
+    firmType: "Keluarga, Properti & UMKM",
+    initials: "RS",
+    avatarBg: "bg-[#0369A1]",
+    avatarText: "text-white",
     city: "Malang",
+    branches: ["Malang", "Sidoarjo", "Denpasar"],
     province: "Jawa Timur",
     barAssociation: "PERADI",
     licenseStatus: "Terverifikasi Mitra",
     experienceYears: 11,
     rating: 4.9,
-    completedSessions: 264,
-    responseSlaMinutes: 3,
+    completedSessions: 316,
+    responseSlaMinutes: 2,
     status: "online",
-    languages: ["Indonesia"],
-    primaryCategory: "Pertanahan & Properti",
-    specialties: [
-      "Sengketa Tanah & Sertipikat BPN",
-      "Telaah PPJB, AJB & Hak Tanggungan",
-      "Hukum Waris & Pembagian Harta",
-      "Perizinan Properti & PBG/SLF",
+    languages: ["Indonesia", "Jawa", "Inggris"],
+    specialtyIds: [
+      "keluarga",
+      "pertanahan_properti",
+      "perdata",
+      "korporasi",
+      "ketenagakerjaan",
+      "kekayaan_intelektual",
+      "kesehatan",
     ],
-    education: "Magister Kenotariatan (M.Kn.), Universitas Brawijaya",
-    bio: "Konsultan hukum agraria, properti, dan kewarisan yang membantu klien memverifikasi keamanan transaksi tanah, PPJB/AJB, pembebanan Hak Tanggungan, hingga penyelesaian sengketa kepemilikan.",
+    education: "Alumni FH Universitas Brawijaya & FH Universitas Udayana",
+    bio: "Kantor hukum ramah keluarga dan pelaku UMKM dengan bahasa sederhana yang menangani perceraian, waris, sertifikat tanah/sewa properti, pendirian badan usaha, pendaftaran merek, dan sengketa medis.",
     reviewHighlights: [
       {
-        client: "Pembeli Properti — Malang",
-        quote: "Membantu mengecek klausul PPJB dan risiko pajak BPHTB sebelum saya menandatangani akta.",
+        client: "Pengusaha Kuliner Malang",
+        quote:
+          "Tarif terjangkau, komunikatif, dan membantu pendaftaran merek serta perjanjian kemitraan.",
       },
     ],
-    pricingPackages: buildPackages(95_000, 185_000, 400_000),
-  },
-  {
-    id: "adv-arif-budiman",
-    name: "Arif Budiman Santoso, S.H., M.H.",
-    initials: "AB",
-    avatarBg: "#F0FDFA",
-    avatarText: "#0F766E",
-    lawFirm: "Santoso Industrial Relations & HR Law",
-    city: "Bandung",
-    province: "Jawa Barat",
-    barAssociation: "AAI",
+    teamAdvocates: [
+      {
+        id: "adv-siti-rahmawati",
+        name: "Siti Rahmawati, S.H., M.H.",
+        initials: "SR",
+        role: "Managing Partner",
+        barAssociation: "PERADI",
+        experienceYears: 11,
+        specialtyIds: ["keluarga", "pertanahan_properti", "perdata"],
+        status: "online",
+        responseSlaMinutes: 2,
+        education: "S.H., M.H. Universitas Brawijaya",
+        pricingPackages: buildPackages(95_000, 180_000, 340_000),
+      },
+      {
+        id: "adv-arif-santoso",
+        name: "Arif Budiman Santoso, S.H., M.H.",
+        initials: "AS",
+        role: "Partner",
+        barAssociation: "PERADI",
+        experienceYears: 9,
+        specialtyIds: ["korporasi", "ketenagakerjaan", "kekayaan_intelektual"],
+        status: "online",
+        responseSlaMinutes: 2,
+        education: "S.H., M.H. Universitas Udayana",
+        pricingPackages: buildPackages(85_000, 165_000, 320_000),
+      },
+      {
+        id: "adv-putu-mahardika",
+        name: "Putu Mahardika, S.H.",
+        initials: "PM",
+        role: "Associate",
+        barAssociation: "KAI",
+        experienceYears: 5,
+        specialtyIds: ["kesehatan", "pertanahan_properti", "keluarga"],
+        status: "online",
+        responseSlaMinutes: 3,
+        education: "S.H. Universitas Udayana",
+        pricingPackages: buildPackages(75_000, 145_000, 280_000),
+      },
+    ],
+  }),
+
+  createLawFirm({
+    id: "firm-utomo-restructuring",
+    name: "Utomo Restructuring, Banking & Capital Markets",
+    firmType: "Keuangan & Restrukturisasi",
+    initials: "UR",
+    avatarBg: "bg-[#1E3A8A]",
+    avatarText: "text-white",
+    city: "Jakarta Barat",
+    branches: ["Jakarta Barat", "Medan"],
+    province: "DKI Jakarta",
+    barAssociation: "IKAPI",
     licenseStatus: "Terverifikasi Mitra",
-    experienceYears: 13,
+    experienceYears: 16,
     rating: 4.8,
-    completedSessions: 310,
+    completedSessions: 245,
     responseSlaMinutes: 3,
     status: "online",
     languages: ["Indonesia", "Inggris"],
-    primaryCategory: "Ketenagakerjaan",
-    specialties: [
-      "PKWT, PKWTT & Alih Daya (PP 35/2021)",
-      "Penyelesaian PHK & Pesangon",
-      "Peraturan Perusahaan & PKB",
-      "Perselisihan Hubungan Industrial (PHI)",
+    specialtyIds: [
+      "kepailitan_pkpu",
+      "perbankan_keuangan",
+      "pasar_modal",
+      "pajak",
+      "persaingan_usaha",
+      "internasional_arbitrase",
+      "maritim_penerbangan",
     ],
-    education: "S2 Hukum Ketenagakerjaan, Universitas Padjadjaran",
-    bio: "Spesialis hukum ketenagakerjaan bagi tim HRD perusahaan maupun pekerja. Menangani penyusunan PKWT/PP, perhitungan pesangon dan uang kompensasi, mediasi Disnaker, serta gugatan PHI.",
+    education: "Alumni FH UI, FH USU & NUS Singapore",
+    bio: "Kantor advokat & kurator terdaftar yang berfokus pada restrukturisasi utang/PKPU, sindikasi kredit perbankan, aksi korporasi pasar modal, sengketa pajak korporasi, serta arbitrase komersial.",
     reviewHighlights: [
       {
-        client: "HR Manager — Industri Garmen",
-        quote: "Sangat membantu menyusun mekanisme PHK yang patuh PP 35/2021 tanpa menimbulkan sengketa.",
+        client: "Head of Legal Bank Swasta Nasional",
+        quote:
+          "Sangat menguasai verifikasi tagihan PKPU dan eksekusi jaminan hak tanggungan.",
       },
     ],
-    pricingPackages: buildPackages(85_000, 165_000, 350_000),
-  },
-  {
-    id: "adv-putu-mahendra",
-    name: "I Putu Mahendra Putra, S.H., M.H.",
-    initials: "PM",
-    avatarBg: "#F0F9FF",
-    avatarText: "#0369A1",
-    lawFirm: "Mahendra Hospitality & Investment Law",
-    city: "Denpasar",
-    province: "Bali",
+    teamAdvocates: [
+      {
+        id: "adv-budi-utomo",
+        name: "Budi Utomo Santosa, S.H., M.H., CLI",
+        initials: "BU",
+        role: "Managing Partner",
+        barAssociation: "IKAPI",
+        experienceYears: 16,
+        specialtyIds: [
+          "kepailitan_pkpu",
+          "perbankan_keuangan",
+          "internasional_arbitrase",
+        ],
+        status: "online",
+        responseSlaMinutes: 3,
+        education: "S.H., M.H. Universitas Indonesia",
+        pricingPackages: buildPackages(240_000, 440_000, 760_000),
+      },
+      {
+        id: "adv-melissa-tan",
+        name: "Melissa Tanuwijaya, S.H., LL.M.",
+        initials: "MT",
+        role: "Partner",
+        barAssociation: "PERADI",
+        experienceYears: 11,
+        specialtyIds: ["pasar_modal", "pajak", "persaingan_usaha"],
+        status: "online",
+        responseSlaMinutes: 3,
+        education: "S.H. USU · LL.M. National University of Singapore",
+        pricingPackages: buildPackages(190_000, 350_000, 610_000),
+      },
+      {
+        id: "adv-reza-fahlevi",
+        name: "Reza Fahlevi Siregar, S.H., M.H.",
+        initials: "RF",
+        role: "Senior Associate",
+        barAssociation: "PERADI",
+        experienceYears: 8,
+        specialtyIds: ["maritim_penerbangan", "kepailitan_pkpu", "perbankan_keuangan"],
+        status: "sibuk",
+        responseSlaMinutes: 5,
+        education: "S.H., M.H. Universitas Sumatera Utara",
+        pricingPackages: buildPackages(145_000, 270_000, 480_000),
+      },
+    ],
+  }),
+
+  createLawFirm({
+    id: "firm-medika-siber",
+    name: "Medika, Siber & Industri Legal Counsel",
+    firmType: "Industri, Kesehatan & Teknologi",
+    initials: "MS",
+    avatarBg: "bg-[#047857]",
+    avatarText: "text-white",
+    city: "Bandung",
+    branches: ["Bandung", "Semarang"],
+    province: "Jawa Barat",
     barAssociation: "PERADI",
     licenseStatus: "Terverifikasi Mitra",
-    experienceYears: 9,
+    experienceYears: 10,
     rating: 4.9,
-    completedSessions: 196,
-    responseSlaMinutes: 3,
+    completedSessions: 176,
+    responseSlaMinutes: 2,
     status: "online",
     languages: ["Indonesia", "Inggris"],
-    primaryCategory: "Korporasi & Kontrak",
-    specialties: [
-      "PMA & Perizinan OSS RBA",
-      "Sewa Lahan & Vila Komersial",
-      "Kontrak Pariwisata & Kemitraan",
-      "Pajak Usaha & Kepatuhan Daerah",
+    specialtyIds: [
+      "kesehatan",
+      "teknologi_siber",
+      "kekayaan_intelektual",
+      "ketenagakerjaan",
+      "perdata",
+      "pidana",
+      "korporasi",
     ],
-    education: "S2 Ilmu Hukum, Universitas Udayana",
-    bio: "Mendampingi pelaku usaha pariwisata, properti komersial, dan penanaman modal asing (PMA) dalam perizinan OSS RBA, sewa jangka panjang, serta struktur kontrak kemitraan.",
+    education: "Alumni FH Unpad & FH Universitas Diponegoro",
+    bio: "Pendamping hukum rumah sakit, klinik, tenaga medis, perusahaan manufaktur, dan bisnis digital dalam sengketa medis, pelindungan data pribadi (UU PDP), UU ITE, HKI, serta ketenagakerjaan.",
     reviewHighlights: [
       {
-        client: "Pemilik Vila — Badung",
-        quote: "Komunikasi ramah, dwibahasa, dan sangat teliti memeriksa kontrak sewa jangka panjang.",
+        client: "Manajemen Rumah Sakit Swasta Bandung",
+        quote:
+          "Respons cepat untuk audit informed consent dan mitigasi sengketa medis.",
       },
     ],
-    pricingPackages: buildPackages(110_000, 210_000, 450_000),
-  },
-  {
-    id: "adv-nurul-hidayah",
-    name: "Dr. Nurul Hidayah, S.H., M.H.",
-    initials: "NH",
-    avatarBg: "#F0FDFA",
-    avatarText: "#0F766E",
-    lawFirm: "Hidayah Public Law & Administrative Practice",
-    city: "Semarang",
-    province: "Jawa Tengah",
-    barAssociation: "PERADI",
-    licenseStatus: "Terverifikasi Mitra",
-    experienceYears: 15,
-    rating: 4.9,
-    completedSessions: 148,
-    responseSlaMinutes: 5,
-    status: "sibuk",
-    languages: ["Indonesia"],
-    primaryCategory: "Pemerintahan & TUN",
-    specialties: [
-      "Sengketa Tata Usaha Negara (PTUN)",
-      "Pengadaan Barang & Jasa (PBJ)",
-      "Evaluasi Raperda & Naskah Akademik",
-      "Hukum Administrasi & AUPB (UU 30/2014)",
-    ],
-    education: "Doktor Ilmu Hukum, Universitas Diponegoro",
-    bio: "Praktisi dan akademisi hukum administrasi negara yang berpengalaman mendampingi instansi daerah, BUMN/BUMD, dan badan usaha dalam sengketa KTUN, kontrak PBJ, dan harmonisasi regulasi.",
-    reviewHighlights: [
+    teamAdvocates: [
       {
-        client: "Kepala Bagian Hukum — Pemerintah Daerah",
-        quote: "Kajian AUPB dan risiko gugatan PTUN disampaikan sangat runtut serta mudah diterapkan.",
+        id: "adv-dr-hendra-kes",
+        name: "dr. Yoga Pratama, S.H., M.H.Kes.",
+        initials: "YP",
+        role: "Managing Partner",
+        barAssociation: "PERADI",
+        experienceYears: 10,
+        specialtyIds: ["kesehatan", "perdata", "pidana"],
+        status: "online",
+        responseSlaMinutes: 2,
+        education: "S.H., M.H.Kes. Universitas Padjadjaran",
+        pricingPackages: buildPackages(150_000, 280_000, 490_000),
+      },
+      {
+        id: "adv-clara-wijaya",
+        name: "Clara Wijaya, S.H., M.H.",
+        initials: "CW",
+        role: "Partner",
+        barAssociation: "PERADI",
+        experienceYears: 8,
+        specialtyIds: [
+          "teknologi_siber",
+          "kekayaan_intelektual",
+          "korporasi",
+          "ketenagakerjaan",
+        ],
+        status: "online",
+        responseSlaMinutes: 2,
+        education: "S.H., M.H. Universitas Diponegoro",
+        pricingPackages: buildPackages(115_000, 215_000, 390_000),
       },
     ],
-    pricingPackages: buildPackages(140_000, 275_000, 550_000),
-  },
-  {
-    id: "adv-rizky-harahap",
-    name: "Rizky Parlindungan Harahap, S.H., M.H.",
-    initials: "RH",
-    avatarBg: "#EFF6FF",
-    avatarText: "#1D4ED8",
-    lawFirm: "Harahap Audit & Tax Dispute Counsel",
-    city: "Medan",
-    province: "Sumatera Utara",
+  }),
+
+  createLawFirm({
+    id: "firm-bintang-timur",
+    name: "Bintang Timur Maritime, Resources & Dispute Firm",
+    firmType: "Kawasan Timur & Lintas Sektor",
+    initials: "BT",
+    avatarBg: "bg-[#B45309]",
+    avatarText: "text-white",
+    city: "Makassar",
+    branches: ["Makassar", "Surabaya"],
+    province: "Sulawesi Selatan",
     barAssociation: "KAI",
     licenseStatus: "Terverifikasi Mitra",
-    experienceYears: 11,
+    experienceYears: 12,
     rating: 4.8,
     completedSessions: 162,
-    responseSlaMinutes: 4,
+    responseSlaMinutes: 3,
     status: "online",
     languages: ["Indonesia", "Inggris"],
-    primaryCategory: "Korporasi & Kontrak",
-    specialties: [
-      "Audit Hukum (Legal Due Diligence)",
-      "Kepatuhan Perpajakan & Sengketa Pajak",
-      "Kontrak Perkebunan & Logistik",
-      "Mitigasi Risiko Korporasi",
+    specialtyIds: [
+      "maritim_penerbangan",
+      "sda_energi",
+      "lingkungan_hidup",
+      "pertanahan_properti",
+      "perdata",
+      "tata_usaha_negara",
+      "konstitusi",
+      "korporasi",
     ],
-    education: "S2 Hukum Bisnis, Universitas Sumatera Utara",
-    bio: "Fokus pada pemeriksaan kepatuhan hukum (LDD), mitigasi temuan audit perusahaan, serta penyelesaian keberatan dan banding perpajakan bagi pelaku usaha perkebunan dan logistik.",
+    education: "Alumni FH Universitas Hasanuddin & FH UNAIR",
+    bio: "Kantor hukum kawasan Indonesia Timur yang melayani industri pelayaran, kepelabuhanan, pertambangan nikel/mineral, perizinan lingkungan, pembebasan lahan, sengketa PTUN, serta uji materi konstitusi.",
     reviewHighlights: [
       {
-        client: "Komisaris — Perusahaan Logistik",
-        quote: "Berhasil memetakan seluruh celah perizinan dan pajak sebelum transaksi akuisisi dilakukan.",
+        client: "Direktur Perusahaan Pelayaran Makassar",
+        quote:
+          "Sangat membantu dalam klaim kargo, kontrak sewa kapal, dan perizinan wilayah pesisir.",
       },
     ],
-    pricingPackages: buildPackages(100_000, 195_000, 425_000),
-  },
-  {
-    id: "adv-andi-mappanyukki",
-    name: "Andi Fajar Mappanyukki, S.H., M.H.",
-    initials: "AM",
-    avatarBg: "#ECFDF5",
-    avatarText: "#047857",
-    lawFirm: "Mappanyukki Advocacy & Civil Rights",
-    city: "Makassar",
-    province: "Sulawesi Selatan",
-    barAssociation: "PERADI",
-    licenseStatus: "Terverifikasi Mitra",
-    experienceYears: 8,
-    rating: 4.9,
-    completedSessions: 224,
-    responseSlaMinutes: 3,
-    status: "jadwal",
-    languages: ["Indonesia"],
-    primaryCategory: "Perdata & Pidana",
-    specialties: [
-      "Mediasi & Penyelesaian Utang Piutang",
-      "Perlindungan Konsumen & UMKM",
-      "Pendampingan Warga & Hak Pekerja",
-      "Gugatan Sederhana Pengadilan Negeri",
-    ],
-    education: "S2 Ilmu Hukum, Universitas Hasanuddin",
-    bio: "Advokat yang komunikatif dengan pendekatan bahasa sederhana dan solutif bagi UMKM, individu, dan pekerja dalam sengketa utang piutang, gugatan sederhana, dan mediasi kekeluargaan.",
-    reviewHighlights: [
+    teamAdvocates: [
       {
-        client: "Pelaku UMKM — Makassar",
-        quote: "Penjelasannya sangat membumi, tarif terjangkau, dan langsung dibantu susun surat somasi.",
+        id: "adv-andi-mappanyukki",
+        name: "Andi Fajar Mappanyukki, S.H., M.H.",
+        initials: "AF",
+        role: "Managing Partner",
+        barAssociation: "KAI",
+        experienceYears: 12,
+        specialtyIds: [
+          "maritim_penerbangan",
+          "sda_energi",
+          "lingkungan_hidup",
+          "korporasi",
+        ],
+        status: "online",
+        responseSlaMinutes: 3,
+        education: "S.H., M.H. Universitas Hasanuddin",
+        pricingPackages: buildPackages(160_000, 300_000, 520_000),
+      },
+      {
+        id: "adv-nurul-hidayah",
+        name: "Nurul Hidayah, S.H., M.H.",
+        initials: "NH",
+        role: "Partner",
+        barAssociation: "PERADI",
+        experienceYears: 9,
+        specialtyIds: [
+          "pertanahan_properti",
+          "tata_usaha_negara",
+          "konstitusi",
+          "perdata",
+        ],
+        status: "online",
+        responseSlaMinutes: 3,
+        education: "S.H., M.H. Universitas Hasanuddin",
+        pricingPackages: buildPackages(110_000, 210_000, 380_000),
       },
     ],
-    pricingPackages: buildPackages(75_000, 150_000, 300_000),
-  },
+  }),
 ];
 
-export function getPartnerLawyerById(id: string): PartnerLawyer | undefined {
-  return PARTNER_LAWYERS.find((l) => l.id === id);
-}
+/** Backward-compatible export alias */
+export const PARTNER_LAWYERS: PartnerLawFirm[] = PARTNER_LAW_FIRMS;

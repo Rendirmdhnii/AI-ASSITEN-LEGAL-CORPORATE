@@ -15,10 +15,13 @@ export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as {
       fullName?: string;
+      lawFirmName?: string;
       barAssociation?: string;
       licenseNumber?: string;
       city?: string;
       specialties?: string | string[];
+      practiceGroups?: string[];
+      specialtyIds?: string[];
       proposedRate30?: number;
       proposedRate60?: number;
       bankAccountInfo?: string;
@@ -27,6 +30,7 @@ export async function POST(req: NextRequest) {
     };
 
     const fullName = (body.fullName || "").trim();
+    const lawFirmName = (body.lawFirmName || "").trim();
     const licenseNumber = (body.licenseNumber || "").trim();
     const city = (body.city || "").trim();
 
@@ -39,37 +43,57 @@ export async function POST(req: NextRequest) {
 
     const specialtiesArr = Array.isArray(body.specialties)
       ? body.specialties
-      : String(body.specialties || "Hukum Bisnis & Litigasi")
+      : String(body.specialties || "Korporasi, Perdata")
           .split(",")
           .map((s) => s.trim())
           .filter(Boolean);
 
-    const { data, error } = await sb
+    const corePayload = {
+      full_name: lawFirmName ? `${fullName} (${lawFirmName})` : fullName,
+      bar_association: (body.barAssociation || "PERADI").trim(),
+      license_number: licenseNumber,
+      city,
+      specialties: specialtiesArr,
+      rate_30_min: Number(body.proposedRate30 || 120_000),
+      rate_60_min: Number(body.proposedRate60 || 220_000),
+      bank_account: (body.bankAccountInfo || "").trim() || null,
+      ktpa_url: body.ktpaUrl || null,
+      bas_url: body.basUrl || null,
+      status: "pending",
+    };
+
+    const extendedPayload = {
+      ...corePayload,
+      law_firm_name: lawFirmName || null,
+      practice_groups: Array.isArray(body.practiceGroups)
+        ? body.practiceGroups
+        : [],
+      specialty_ids: Array.isArray(body.specialtyIds) ? body.specialtyIds : [],
+    };
+
+    // Try extended columns first; fall back seamlessly to core columns if DB not yet migrated
+    let result = await sb
       .from("advocate_applications")
-      .insert({
-        full_name: fullName,
-        bar_association: (body.barAssociation || "PERADI").trim(),
-        license_number: licenseNumber,
-        city,
-        specialties: specialtiesArr,
-        rate_30_min: Number(body.proposedRate30 || 100_000),
-        rate_60_min: Number(body.proposedRate60 || 190_000),
-        bank_account: (body.bankAccountInfo || "").trim() || null,
-        ktpa_url: body.ktpaUrl || null,
-        bas_url: body.basUrl || null,
-        status: "pending",
-      })
+      .insert(extendedPayload)
       .select("*")
       .single();
 
-    if (error || !data) {
+    if (result.error) {
+      result = await sb
+        .from("advocate_applications")
+        .insert(corePayload)
+        .select("*")
+        .single();
+    }
+
+    if (result.error || !result.data) {
       return NextResponse.json(
         { error: "Pendaftaran belum dapat disimpan. Silakan coba kembali." },
         { status: 500 }
       );
     }
 
-    return NextResponse.json({ source: "supabase", application: data });
+    return NextResponse.json({ source: "supabase", application: result.data });
   } catch {
     return NextResponse.json(
       { error: "Terjadi kendala saat mengirim pendaftaran mitra." },

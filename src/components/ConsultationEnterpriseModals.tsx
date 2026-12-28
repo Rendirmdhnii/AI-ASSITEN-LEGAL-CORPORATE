@@ -16,6 +16,13 @@ import {
   type CorporateWalletState,
 } from "@/lib/consultation-store";
 import { formatRupiahIdr } from "@/lib/partner-lawyers";
+import {
+  PRACTICE_GROUPS,
+  derivePracticeGroups,
+  getSpecialtiesByGroup,
+  LEGAL_SPECIALTY_MAP,
+  type LegalSpecialtyId,
+} from "@/lib/legal-practice-taxonomy";
 import { triggerBlobDownload } from "@/lib/safe-download";
 
 export function CorporateWalletModal({
@@ -188,13 +195,16 @@ export function CorporateWalletModal({
 }
 
 export function PartnerOnboardingModal({ onClose }: { onClose: () => void }) {
+  const [lawFirmName, setLawFirmName] = useState("");
   const [fullName, setFullName] = useState("");
   const [barAssociation, setBarAssociation] = useState("PERADI");
   const [licenseNumber, setLicenseNumber] = useState("");
   const [city, setCity] = useState("");
-  const [specialties, setSpecialties] = useState("");
-  const [rate30, setRate30] = useState(100_000);
-  const [rate60, setRate60] = useState(190_000);
+  const [selectedSpecialtyIds, setSelectedSpecialtyIds] = useState<
+    LegalSpecialtyId[]
+  >(["korporasi", "perdata"]);
+  const [rate30, setRate30] = useState(120_000);
+  const [rate60, setRate60] = useState(220_000);
   const [bankAccountInfo, setBankAccountInfo] = useState("");
   const [ktpaFileName, setKtpaFileName] = useState("");
   const [basFileName, setBasFileName] = useState("");
@@ -204,6 +214,12 @@ export function PartnerOnboardingModal({ onClose }: { onClose: () => void }) {
   const [submitted, setSubmitted] = useState<AdvocateApplicationRecord | null>(
     null
   );
+
+  const toggleSpec = (sid: LegalSpecialtyId) => {
+    setSelectedSpecialtyIds((prev) =>
+      prev.includes(sid) ? prev.filter((x) => x !== sid) : [...prev, sid]
+    );
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -231,12 +247,19 @@ export function PartnerOnboardingModal({ onClose }: { onClose: () => void }) {
         basUrl = up?.url;
       }
 
+      const finalSpecs: LegalSpecialtyId[] =
+        selectedSpecialtyIds.length > 0 ? selectedSpecialtyIds : ["perdata"];
+      const practiceGroups = derivePracticeGroups(finalSpecs);
+      const specLabels = finalSpecs
+        .map((id) => LEGAL_SPECIALTY_MAP[id]?.label || id)
+        .join(", ");
+
       const rec = await ConsultationStore.submitApplicationLive({
         fullName: fullName.trim(),
         barAssociation,
         licenseNumber: licenseNumber.trim(),
         city: city.trim(),
-        specialties: specialties.trim() || "Hukum Bisnis & Litigasi",
+        specialties: specLabels,
         proposedRate30: rate30,
         proposedRate60: rate60,
         bankAccountInfo: bankAccountInfo.trim(),
@@ -244,6 +267,9 @@ export function PartnerOnboardingModal({ onClose }: { onClose: () => void }) {
         basFileName: basFileName || undefined,
         ktpaUrl,
         basUrl,
+        lawFirmName: lawFirmName.trim() || undefined,
+        practiceGroups,
+        specialtyIds: finalSpecs,
       });
       setSubmitted(rec);
     } finally {
@@ -364,15 +390,49 @@ export function PartnerOnboardingModal({ onClose }: { onClose: () => void }) {
 
               <div>
                 <label className="mb-1 block font-semibold text-[#0B2545]">
-                  Bidang Spesialisasi Utama
+                  Nama Kantor Hukum / Law Firm
                 </label>
                 <input
                   type="text"
-                  value={specialties}
-                  onChange={(e) => setSpecialties(e.target.value)}
-                  placeholder="Contoh: Korporasi, Kontrak Komersial, Litigasi Perdata, PKPU"
+                  value={lawFirmName}
+                  onChange={(e) => setLawFirmName(e.target.value)}
+                  placeholder="Contoh: Nusantara Corporate & Dispute Partners (opsional jika praktik mandiri)"
                   className="w-full rounded-lg border border-[#DCE4EF] px-3 py-2 text-[#0B2545]"
                 />
+              </div>
+
+              <div className="space-y-2 rounded-xl border border-[#DCE4EF] bg-[#F8FAFC] p-3">
+                <label className="block font-semibold text-[#0B2545]">
+                  Cakupan Kelompok Bidang &amp; Spesialisasi (Pilih 1 atau lebih)
+                </label>
+                <div className="space-y-2.5">
+                  {PRACTICE_GROUPS.map((grp) => (
+                    <div key={grp.id} className="space-y-1">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                        {grp.label}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {getSpecialtiesByGroup(grp.id).map((sp) => {
+                          const checked = selectedSpecialtyIds.includes(sp.id);
+                          return (
+                            <button
+                              key={sp.id}
+                              type="button"
+                              onClick={() => toggleSpec(sp.id)}
+                              className={`rounded-md border px-2 py-1 text-[11px] font-medium transition ${
+                                checked
+                                  ? grp.pillActiveClass
+                                  : "border-[#DCE4EF] bg-white text-[#334155] hover:border-[#93C5FD]"
+                              }`}
+                            >
+                              {sp.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">

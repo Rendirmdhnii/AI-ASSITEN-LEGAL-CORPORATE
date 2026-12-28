@@ -28,15 +28,22 @@ import {
 import { exportLegalPdf } from "@/lib/export-pdf";
 import {
   formatRupiahIdr,
+  type FirmAdvocateMember,
   type LawyerPricingPackage,
-  type PartnerLawyer,
+  type PartnerLawFirm,
 } from "@/lib/partner-lawyers";
+import {
+  LEGAL_SPECIALTY_MAP,
+  PRACTICE_GROUP_MAP,
+  type LegalSpecialtyId,
+} from "@/lib/legal-practice-taxonomy";
 import type { LegalDocumentAST } from "@/types/document-ast";
 
 interface ConsultationCheckoutModalProps {
-  lawyer: PartnerLawyer;
+  lawyer: PartnerLawFirm;
   wallet: CorporateWalletState;
   initialStep?: 1 | 2;
+  preselectedSpecialtyId?: LegalSpecialtyId;
   onClose: () => void;
   onSessionStarted: (
     session: ConsultationSession,
@@ -48,13 +55,60 @@ export function ConsultationCheckoutModal({
   lawyer,
   wallet,
   initialStep = 1,
+  preselectedSpecialtyId,
   onClose,
   onSessionStarted,
 }: ConsultationCheckoutModalProps) {
   const [step, setStep] = useState<1 | 2 | 3>(initialStep);
-  const [selectedPkg, setSelectedPkg] = useState<LawyerPricingPackage>(
-    lawyer.pricingPackages[0]
+  const [selectedSpecialtyId, setSelectedSpecialtyId] =
+    useState<LegalSpecialtyId>(
+      preselectedSpecialtyId &&
+        lawyer.specialtyIds.includes(preselectedSpecialtyId)
+        ? preselectedSpecialtyId
+        : lawyer.specialtyIds[0]
+    );
+
+  const [selectedAdvocate, setSelectedAdvocate] = useState<FirmAdvocateMember>(
+    () => {
+      const targetSpec =
+        preselectedSpecialtyId &&
+        lawyer.specialtyIds.includes(preselectedSpecialtyId)
+          ? preselectedSpecialtyId
+          : lawyer.specialtyIds[0];
+      return (
+        lawyer.teamAdvocates.find((a) => a.specialtyIds.includes(targetSpec)) ??
+        lawyer.teamAdvocates[0]
+      );
+    }
   );
+
+  const [selectedPkg, setSelectedPkg] = useState<LawyerPricingPackage>(
+    () => selectedAdvocate.pricingPackages[0]
+  );
+
+  const handleSelectSpecialty = (sid: LegalSpecialtyId) => {
+    setSelectedSpecialtyId(sid);
+    if (!selectedAdvocate.specialtyIds.includes(sid)) {
+      const best = lawyer.teamAdvocates.find((a) =>
+        a.specialtyIds.includes(sid)
+      );
+      if (best) {
+        setSelectedAdvocate(best);
+        const samePkg =
+          best.pricingPackages.find((p) => p.id === selectedPkg.id) ??
+          best.pricingPackages[0];
+        setSelectedPkg(samePkg);
+      }
+    }
+  };
+
+  const handleSelectAdvocate = (adv: FirmAdvocateMember) => {
+    setSelectedAdvocate(adv);
+    const samePkg =
+      adv.pricingPackages.find((p) => p.id === selectedPkg.id) ??
+      adv.pricingPackages[0];
+    setSelectedPkg(samePkg);
+  };
 
   // Step 2: Case Info & Conflict Check
   const [clientName, setClientName] = useState("Klien LexaNusa");
@@ -90,14 +144,20 @@ export function ConsultationCheckoutModal({
       now.getTime() + Math.max(30, selectedPkg.durationMinutes) * 60_000
     );
 
+    const selectedSpecLabel =
+      LEGAL_SPECIALTY_MAP[selectedSpecialtyId]?.label ?? lawyer.primaryCategory;
+    const finalTopic = caseTopic.trim()
+      ? `[${selectedSpecLabel}] ${caseTopic.trim()}`
+      : `Konsultasi Bidang ${selectedSpecLabel}`;
+
     const session: ConsultationSession = {
       id: `sess-${Date.now()}`,
       ticketNumber: ticket,
       lawyerId: lawyer.id,
-      lawyerName: lawyer.name,
-      lawyerFirm: lawyer.lawFirm,
+      lawyerName: selectedAdvocate.name,
+      lawyerFirm: lawyer.name,
       lawyerCity: lawyer.city,
-      lawyerBar: lawyer.barAssociation,
+      lawyerBar: selectedAdvocate.barAssociation,
       packageId: selectedPkg.id,
       packageName: selectedPkg.name,
       durationMinutes: selectedPkg.durationMinutes,
@@ -106,8 +166,7 @@ export function ConsultationCheckoutModal({
       totalIdr: selectedPkg.priceIdr + selectedPkg.platformFeeIdr,
       paymentMethod,
       clientName: clientName.trim() || "Klien LexaNusa",
-      caseTopic:
-        caseTopic.trim() || `Konsultasi ${lawyer.primaryCategory}`,
+      caseTopic: finalTopic,
       opposingParty: opposingParty.trim() || undefined,
       conflictCheckStatus: "Bersih — Tidak Ditemukan Benturan Kepentingan",
       startedAt: now.toISOString(),
@@ -128,9 +187,9 @@ export function ConsultationCheckoutModal({
           id: `msg-welcome-${Date.now() + 1}`,
           sessionId: `sess-${Date.now()}`,
           sender: "lawyer",
-          senderName: lawyer.name,
+          senderName: selectedAdvocate.name,
           kind: "text",
-          text: `Selamat datang, ${clientName.trim() || "Bapak/Ibu"}. Saya ${lawyer.name} (${lawyer.barAssociation}) dari ${lawyer.lawFirm}. Saya telah menerima ringkasan awal mengenai "${caseTopic.trim() || lawyer.primaryCategory}". Silakan uraikan kronologi singkat, kirim Pesan Suara, atau lampirkan foto dokumen terkait agar saya dapat memberikan analisis hukum yang tepat.`,
+          text: `Selamat datang, ${clientName.trim() || "Bapak/Ibu"}. Saya ${selectedAdvocate.name} (${selectedAdvocate.role}, ${selectedAdvocate.barAssociation}) dari ${lawyer.name}. Saya telah menerima ringkasan awal mengenai "${finalTopic}". Silakan uraikan kronologi singkat, kirim Pesan Suara, atau lampirkan foto dokumen terkait agar saya dapat memberikan analisis hukum yang tepat.`,
           timestamp: new Date(now.getTime() + 1000).toISOString(),
           read: true,
         },
@@ -349,17 +408,119 @@ export function ConsultationCheckoutModal({
                 <p className="leading-relaxed">{lawyer.bio}</p>
                 <p className="inline-flex items-center gap-1.5 text-[11px] text-[#0B2545]">
                   <Award className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                  <strong>Pendidikan:</strong> {lawyer.education}
+                  <strong>Latar Belakang Tim:</strong> {lawyer.education} ·{" "}
+                  {lawyer.branches.join(", ")}
                 </p>
               </div>
 
-              {/* Selectable Transparent Pricing Packages */}
+              {/* 1. Multi-Group Scope & Select Specialty */}
+              <div className="space-y-2 rounded-xl border border-[#DCE4EF] bg-[#F8FAFC] p-3.5">
+                <p className="text-xs font-bold text-[#0B2545]">
+                  1. Pilih Bidang Perkara yang Ingin Dikonsultasikan:
+                </p>
+                <div className="space-y-2">
+                  {lawyer.practiceGroups.map((gid) => {
+                    const grp = PRACTICE_GROUP_MAP[gid];
+                    const specsInGroup = lawyer.specialtyIds.filter(
+                      (sid) => LEGAL_SPECIALTY_MAP[sid]?.groupId === gid
+                    );
+                    return (
+                      <div key={gid} className="space-y-1">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                          {grp.label}
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {specsInGroup.map((sid) => {
+                            const def = LEGAL_SPECIALTY_MAP[sid];
+                            const active = selectedSpecialtyId === sid;
+                            return (
+                              <button
+                                key={sid}
+                                type="button"
+                                onClick={() => handleSelectSpecialty(sid)}
+                                className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                                  active
+                                    ? grp.pillActiveClass
+                                    : "border-[#DCE4EF] bg-white text-[#334155] hover:border-[#93C5FD]"
+                                }`}
+                              >
+                                {def.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-[#475569]">
+                  <strong>{LEGAL_SPECIALTY_MAP[selectedSpecialtyId]?.label}:</strong>{" "}
+                  {LEGAL_SPECIALTY_MAP[selectedSpecialtyId]?.description}
+                </p>
+              </div>
+
+              {/* 2. Choose Advocate / Partner inside this Law Firm */}
               <div className="space-y-2">
                 <p className="text-xs font-bold text-[#0B2545]">
-                  Pilih Paket Tarif Konsultasi (Transparan di Awal):
+                  2. Pilih Advokat / Partner di {lawyer.name}:
+                </p>
+                <div className="space-y-2">
+                  {lawyer.teamAdvocates.map((adv) => {
+                    const active = selectedAdvocate.id === adv.id;
+                    const coversSelected = adv.specialtyIds.includes(
+                      selectedSpecialtyId
+                    );
+                    return (
+                      <button
+                        key={adv.id}
+                        type="button"
+                        onClick={() => handleSelectAdvocate(adv)}
+                        className={`flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left transition ${
+                          active
+                            ? "border-[#1D4ED8] bg-[#EFF6FF]/60 ring-1 ring-[#1D4ED8]"
+                            : "border-[#DCE4EF] bg-white hover:border-[#93C5FD]"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="text-xs font-bold text-[#0B2545]">
+                              {adv.name}
+                            </p>
+                            <span className="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-semibold text-[#475569]">
+                              {adv.role}
+                            </span>
+                            {coversSelected && (
+                              <span className="rounded bg-[#ECFDF5] px-1.5 py-0.5 text-[10px] font-semibold text-[#047857]">
+                                Sesuai Bidang Dipilih
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-[#64748B]">
+                            {adv.barAssociation} · {adv.experienceYears} thn ·{" "}
+                            {adv.specialtyIds
+                              .map((s) => LEGAL_SPECIALTY_MAP[s]?.label)
+                              .join(", ")}
+                          </p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className="text-xs font-bold text-[#1D4ED8]">
+                            {formatRupiahIdr(adv.pricingPackages[0].priceIdr)}
+                          </p>
+                          <p className="text-[10px] text-[#64748B]">/ 30 mnt</p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 3. Selectable Transparent Pricing Packages for Chosen Advocate */}
+              <div className="space-y-2">
+                <p className="text-xs font-bold text-[#0B2545]">
+                  3. Pilih Paket Tarif Konsultasi ({selectedAdvocate.name}):
                 </p>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {lawyer.pricingPackages.map((pkg) => {
+                  {selectedAdvocate.pricingPackages.map((pkg) => {
                     const active = selectedPkg.id === pkg.id;
                     return (
                       <button
