@@ -3,6 +3,10 @@
 import { parseInlineSegments, stripUnmatchedAsterisks } from "@/lib/inline-markdown";
 import { sanitizeLegalText } from "@/lib/document-normalizer";
 import {
+  getInstitutionalPrintProfile,
+  shouldRenderEnterpriseCover,
+} from "@/lib/legal-print-renderer";
+import {
   sanitizeDownloadFilename,
   stripXmlControlChars,
   triggerBlobDownload,
@@ -81,11 +85,15 @@ export async function buildLegalDocxBlob(
   const isAcademicBook =
     ast.documentLayout === "academic_book" ||
     ast.category === "naskah_akademik";
-  const isModern = !isAcademicBook && ast.stylePreset === "korporat_modern";
-  const isDinas = ast.stylePreset === "naskah_dinas";
-  const fontFamily = isModern ? "Calibri" : "Times New Roman";
-  const baseSize = isAcademicBook ? 24 : isModern ? 21 : 22; // 12pt for NA, 10.5pt/11pt others
-  const baseLine = isAcademicBook ? 360 : isModern ? 285 : 310; // 1.5 spacing for NA
+  const printProfile = getInstitutionalPrintProfile(ast);
+  const showEnterpriseCover = shouldRenderEnterpriseCover(ast);
+  const isModern = !isAcademicBook && !printProfile.isMinistry && ast.stylePreset === "korporat_modern";
+  const isDinas = printProfile.isMinistry || ast.stylePreset === "naskah_dinas";
+  const fontFamily = printProfile.isMinistry
+    ? "Bookman Old Style"
+    : "Times New Roman";
+  const baseSize = 24; // Official 12pt across Ministry, Law Firm, Court & Notary
+  const baseLine = printProfile.isMinistry ? 348 : 360; // 1.45–1.5 line spacing
   const accentColor = "0B2545";
   const mutedColor = "64748B";
   const borderColor = "CBD5E1";
@@ -136,6 +144,113 @@ export async function buildLegalDocxBlob(
 
   type DocChild = InstanceType<typeof Paragraph> | InstanceType<typeof Table>;
   const children: DocChild[] = [];
+
+  // 0. Authentic Executive Cover Page (Pleidoi, Memori Kasasi, Legal Opinion, Audit LHA, Naskah Akademik)
+  if (showEnterpriseCover && !isAcademicBook) {
+    const coverOrg = cleanDocxText(
+      ast.institutionHeader?.orgName || "KANTOR HUKUM / PENASIHAT HUKUM"
+    ).toUpperCase();
+    children.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 400, after: 120 },
+        border: {
+          top: { style: BorderStyle.DOUBLE, size: 12, color: accentColor },
+        },
+        children: [
+          new TextRun({
+            text: coverOrg,
+            bold: true,
+            font: fontFamily,
+            size: 26,
+            color: accentColor,
+          }),
+        ],
+      }),
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 1400, after: 200 },
+        children: [
+          new TextRun({
+            text: cleanDocxText(ast.title).toUpperCase(),
+            bold: true,
+            font: fontFamily,
+            size: 34,
+            color: accentColor,
+          }),
+        ],
+      })
+    );
+    if (ast.subtitle) {
+      children.push(
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 160 },
+          children: [
+            new TextRun({
+              text: cleanDocxText(ast.subtitle),
+              bold: true,
+              font: fontFamily,
+              size: 24,
+              color: "1E293B",
+            }),
+          ],
+        })
+      );
+    }
+    if (ast.documentNumber) {
+      children.push(
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 600 },
+          children: [
+            new TextRun({
+              text: cleanDocxText(ast.documentNumber),
+              font: fontFamily,
+              size: 22,
+              color: "334155",
+            }),
+          ],
+        })
+      );
+    }
+    children.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 2400, after: 80 },
+        children: [
+          new TextRun({
+            text: coverOrg,
+            bold: true,
+            font: fontFamily,
+            size: 22,
+            color: accentColor,
+          }),
+        ],
+      }),
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 160 },
+        border: {
+          bottom: { style: BorderStyle.DOUBLE, size: 12, color: accentColor },
+        },
+        children: [
+          new TextRun({
+            text: cleanDocxText(
+              ast.datePlaceLine || ast.coverYear || String(new Date().getFullYear())
+            ),
+            font: fontFamily,
+            size: 22,
+            color: mutedColor,
+          }),
+        ],
+      }),
+      new Paragraph({
+        pageBreakBefore: true,
+        children: [],
+      })
+    );
+  }
 
   // 1. Institution Header (Kop Surat — omitted on Notarial Deed Concepts per UUJN)
   if (ast.documentLayout !== "notarial_deed" && ast.institutionHeader?.orgName) {
@@ -1387,8 +1502,15 @@ export async function buildLegalDocxBlob(
     }
   }
 
-  // Build Document with True A4 (28mm left, 24mm right/top/bottom) + Clean Running Header/Footer
+  // Build Document with Exact Institutional A4 Margins (4cm left for UUJN Notary, 3cm left / 2.5cm others)
   const headerTitle = cleanDocxText(ast.title).slice(0, 80);
+  const leftMarginTwips = Math.round(printProfile.marginLeftMm * 56.6929);
+  const rightMarginTwips = Math.round(printProfile.marginRightMm * 56.6929);
+  const topMarginTwips = Math.round(printProfile.marginTopMm * 56.6929);
+  const bottomMarginTwips = Math.round(printProfile.marginBottomMm * 56.6929);
+  const footerLeftLabel = printProfile.isContract
+    ? "Paraf Pihak I: [     ]  |  Paraf Pihak II: [     ]\tHalaman "
+    : "LexaNusa · PT Digital Nusantara\tHalaman ";
 
   const doc = new Document({
     sections: [
@@ -1398,10 +1520,10 @@ export async function buildLegalDocxBlob(
           page: {
             size: { width: 11906, height: 16838 }, // True A4 in twips
             margin: {
-              top: 1361,
-              bottom: 1361,
-              left: 1587,
-              right: 1361,
+              top: topMarginTwips,
+              bottom: bottomMarginTwips,
+              left: leftMarginTwips,
+              right: rightMarginTwips,
             },
           },
         },
@@ -1443,7 +1565,7 @@ export async function buildLegalDocxBlob(
                 ],
                 children: [
                   new TextRun({
-                    text: "LexaNusa · PT Digital Nusantara\tHalaman ",
+                    text: footerLeftLabel,
                     font: fontFamily,
                     size: 16,
                     color: mutedColor,
@@ -1481,7 +1603,7 @@ export async function buildLegalDocxBlob(
                 ],
                 children: [
                   new TextRun({
-                    text: "LexaNusa · PT Digital Nusantara\tHalaman ",
+                    text: footerLeftLabel,
                     font: fontFamily,
                     size: 16,
                     color: mutedColor,

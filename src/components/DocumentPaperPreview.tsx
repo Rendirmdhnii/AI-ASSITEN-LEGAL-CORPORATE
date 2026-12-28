@@ -24,6 +24,7 @@ import {
 import { parseInlineSegments } from "@/lib/inline-markdown";
 import { exportLegalDocx } from "@/lib/export-docx";
 import { exportLegalPdf } from "@/lib/export-pdf";
+import { exportVectorPrintPdf } from "@/lib/print-pdf-bridge";
 import { isEmbeddedInAppBrowser } from "@/lib/safe-download";
 import {
   DOCUMENT_STYLE_PRESETS,
@@ -566,6 +567,15 @@ export function DocumentPaperPreview({
                 <Download className="h-3 w-3" strokeWidth={1.8} />
               )}
               Word
+            </button>
+            <button
+              type="button"
+              onClick={() => exportVectorPrintPdf(ast)}
+              title="Cetak atau Simpan PDF Vektor Resmi (Kementerian / Law Firm / UUJN)"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#DCE4EF] bg-white px-2 py-1 text-[11px] font-semibold text-[#0B2545] hover:border-[#1D4ED8]"
+            >
+              <Printer className="h-3 w-3" strokeWidth={1.8} />
+              <span className="hidden xl:inline">Cetak Vektor</span>
             </button>
             <button
               type="button"

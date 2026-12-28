@@ -2,6 +2,10 @@
 
 import { parseInlineSegments, stripUnmatchedAsterisks } from "@/lib/inline-markdown";
 import {
+  getInstitutionalPrintProfile,
+  shouldRenderEnterpriseCover,
+} from "@/lib/legal-print-renderer";
+import {
   sanitizeDownloadFilename,
   sanitizePdfText,
   triggerBlobDownload,
@@ -83,24 +87,131 @@ export async function buildLegalPdfBlob(
   const isAcademicBook =
     ast.documentLayout === "academic_book" ||
     ast.category === "naskah_akademik";
+  const printProfile = getInstitutionalPrintProfile(ast);
+  const showEnterpriseCover =
+    !isAcademicBook && shouldRenderEnterpriseCover(ast);
 
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const pageWidth = 210;
   const pageHeight = 297;
-  const marginX = 28; // 28mm left binding margin
-  const marginRight = 24;
-  const marginTop = 24;
-  const marginBottom = 24;
-  const maxWidth = pageWidth - marginX - marginRight; // 158mm
+  const marginX = printProfile.marginLeftMm; // 40mm UUJN Minuta, 30mm Ministry/Law Firm
+  const marginRight = printProfile.marginRightMm; // 25mm
+  const marginTop = printProfile.marginTopMm; // 25mm
+  const marginBottom = printProfile.marginBottomMm; // 25mm
+  const maxWidth = pageWidth - marginX - marginRight;
   const bottomLimit = pageHeight - marginBottom;
 
   const isModern = !isAcademicBook && ast.stylePreset === "korporat_modern";
   const fontFamily = isModern ? "helvetica" : "times";
-  const bodySize = isAcademicBook ? 11.5 : isModern ? 10 : 10.5;
-  const lineH = isAcademicBook ? 6.0 : isModern ? 4.8 : 5.1;
+  const bodySize = isAcademicBook ? 11.5 : isModern ? 10.5 : 11;
+  const lineH = isAcademicBook ? 6.0 : isModern ? 5.0 : 5.3;
 
   let y = marginTop;
   const tocEntries: TocEntry[] = [];
+
+  // Executive Cover Page for Pleidoi, Memori Kasasi, Legal Opinion & Audit LHA
+  if (showEnterpriseCover) {
+    doc.setDrawColor(11, 37, 69);
+    doc.setLineWidth(1.2);
+    doc.line(marginX, 24, pageWidth - marginRight, 24);
+    doc.setLineWidth(0.3);
+    doc.line(marginX, 26, pageWidth - marginRight, 26);
+
+    const orgLabel = cleanPlainPdf(
+      ast.institutionHeader?.orgName || "KANTOR HUKUM / PENASIHAT HUKUM"
+    ).toUpperCase();
+    doc.setFont(fontFamily, "bold");
+    doc.setFontSize(12);
+    doc.setTextColor(11, 37, 69);
+    doc.text(orgLabel, pageWidth / 2, 42, { align: "center" });
+
+    if (ast.institutionHeader?.subLine) {
+      doc.setFont(fontFamily, "normal");
+      doc.setFontSize(10);
+      doc.setTextColor(71, 85, 105);
+      doc.text(cleanPlainPdf(ast.institutionHeader.subLine), pageWidth / 2, 49, {
+        align: "center",
+      });
+    }
+
+    const coverTitle = cleanPlainPdf(ast.title).toUpperCase();
+    doc.setFont(fontFamily, "bold");
+    doc.setFontSize(16);
+    doc.setTextColor(11, 37, 69);
+    const titleLines = doc.splitTextToSize(coverTitle, maxWidth - 10) as string[];
+    let cy = 96;
+    for (const tl of titleLines) {
+      doc.text(tl, pageWidth / 2, cy, { align: "center" });
+      cy += 7.5;
+    }
+
+    if (ast.subtitle) {
+      doc.setFont(fontFamily, "bold");
+      doc.setFontSize(11);
+      doc.setTextColor(30, 41, 59);
+      doc.text(cleanPlainPdf(ast.subtitle), pageWidth / 2, cy + 3, {
+        align: "center",
+      });
+      cy += 10;
+    }
+
+    if (ast.documentNumber) {
+      doc.setFont(fontFamily, "normal");
+      doc.setFontSize(10.5);
+      doc.setTextColor(51, 65, 85);
+      doc.text(cleanPlainPdf(ast.documentNumber), pageWidth / 2, cy + 4, {
+        align: "center",
+      });
+      cy += 12;
+    }
+
+    if (ast.metadataTable && ast.metadataTable.length > 0) {
+      const boxY = Math.max(cy + 8, 132);
+      const rows = ast.metadataTable.slice(0, 6);
+      const boxH = rows.length * 7.5 + 10;
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(148, 163, 184);
+      doc.setLineWidth(0.35);
+      doc.rect(marginX + 6, boxY, maxWidth - 12, boxH, "FD");
+      let ry = boxY + 8;
+      doc.setFontSize(10);
+      for (const m of rows) {
+        doc.setFont(fontFamily, "normal");
+        doc.setTextColor(71, 85, 105);
+        doc.text(cleanPlainPdf(m.label), marginX + 11, ry);
+        doc.text(":", marginX + 56, ry);
+        doc.setFont(fontFamily, "bold");
+        doc.setTextColor(11, 37, 69);
+        doc.text(cleanPlainPdf(m.value).slice(0, 56), marginX + 60, ry);
+        ry += 7.5;
+      }
+    }
+
+    doc.setFont(fontFamily, "bold");
+    doc.setFontSize(10.5);
+    doc.setTextColor(11, 37, 69);
+    doc.text(orgLabel, pageWidth / 2, 248, { align: "center" });
+    doc.setFont(fontFamily, "normal");
+    doc.setFontSize(10);
+    doc.setTextColor(71, 85, 105);
+    doc.text(
+      cleanPlainPdf(
+        ast.datePlaceLine || ast.coverYear || String(new Date().getFullYear())
+      ),
+      pageWidth / 2,
+      255,
+      { align: "center" }
+    );
+
+    doc.setDrawColor(11, 37, 69);
+    doc.setLineWidth(0.3);
+    doc.line(marginX, 268, pageWidth - marginRight, 268);
+    doc.setLineWidth(1.2);
+    doc.line(marginX, 270, pageWidth - marginRight, 270);
+
+    doc.addPage();
+    y = marginTop;
+  }
 
   const ensureSpace = (neededMm: number) => {
     if (y + neededMm > bottomLimit) {
@@ -1239,7 +1350,10 @@ export async function buildLegalPdfBlob(
 
     doc.setFontSize(7.5);
     doc.setTextColor(100, 116, 139);
-    doc.text("LexaNusa · PT Digital Nusantara", marginX, pageHeight - 10.5);
+    const leftFooter = printProfile.isContract
+      ? "Paraf Pihak I: [     ]  |  Paraf Pihak II: [     ]"
+      : "LexaNusa · PT Digital Nusantara";
+    doc.text(leftFooter, marginX, pageHeight - 10.5);
     doc.text(
       `Halaman ${p} dari ${totalPages}`,
       pageWidth - marginRight,

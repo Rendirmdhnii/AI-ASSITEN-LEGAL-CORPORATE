@@ -18,8 +18,14 @@ import {
 } from "lucide-react";
 import { DocumentPaperPreview } from "@/components/DocumentPaperPreview";
 import { LiveMarkdownPaper } from "@/components/LiveMarkdownPaper";
+import { PreFlightIntakeModal } from "@/components/PreFlightIntakeModal";
 import { VoiceNoteTrigger } from "@/components/VoiceNoteTrigger";
 import { anonymizeIndonesianPii } from "@/lib/anonymizer";
+import {
+  analyzePromptIntake,
+  buildStructuredIntakePrompt,
+  type DocumentIntakeSchema,
+} from "@/lib/document-intake-schemas";
 import {
   detectBlueprintFamily,
   getLayoutProfileMeta,
@@ -399,6 +405,12 @@ export function DraftingStudio({
   const [activeDocTitle, setActiveDocTitle] = useState("Draf Dokumen Hukum");
   const [draftText, setDraftText] = useState("");
   const [draftAst, setDraftAst] = useState<LegalDocumentAST | null>(null);
+  const [preFlightOpen, setPreFlightOpen] = useState(false);
+  const [preFlightSchema, setPreFlightSchema] =
+    useState<DocumentIntakeSchema | null>(null);
+  const [preFlightValues, setPreFlightValues] = useState<
+    Record<string, string>
+  >({});
   const [streamingMarkdown, setStreamingMarkdown] = useState("");
   const [streamStatusText, setStreamStatusText] = useState(
     "Menyusun kerangka & dasar hukum..."
@@ -812,7 +824,34 @@ export function DraftingStudio({
 
   const handleGenerateCustom = async (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmed = customPrompt.trim();
+    if (!trimmed || isGenerating) return;
+
+    const analysis = analyzePromptIntake(trimmed, documentTypeHint);
+    if (analysis.needsPreFlight) {
+      setPreFlightSchema(analysis.schema);
+      setPreFlightValues((prev) => ({
+        ...analysis.initialValues,
+        ...prev,
+      }));
+      setPreFlightOpen(true);
+      return;
+    }
+
     await runCustomDraft();
+  };
+
+  const handleOpenPreFlightManual = () => {
+    const analysis = analyzePromptIntake(
+      customPrompt.trim() || "Perjanjian kerja sama",
+      documentTypeHint
+    );
+    setPreFlightSchema(analysis.schema);
+    setPreFlightValues((prev) => ({
+      ...analysis.initialValues,
+      ...prev,
+    }));
+    setPreFlightOpen(true);
   };
 
   const runStructuredDraft = async () => {
@@ -1514,7 +1553,7 @@ export function DraftingStudio({
             </div>
 
             {/* PINNED STICKY FOOTER — Always Visible with ZERO Scrolling! */}
-            <div className="shrink-0 border-t border-[#DCE4EF] bg-white px-4 py-3">
+            <div className="shrink-0 space-y-2 border-t border-[#DCE4EF] bg-white px-4 py-3">
               {isGenerating ? (
                 <button
                   type="button"
@@ -1525,14 +1564,25 @@ export function DraftingStudio({
                   Hentikan Penyusunan
                 </button>
               ) : (
-                <button
-                  type="submit"
-                  disabled={!customPrompt.trim()}
-                  className="btn-tactile flex w-full items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#1E40AF] disabled:opacity-50"
-                >
-                  <FileText className="h-4 w-4" strokeWidth={1.8} />
-                  Susun Draf Dokumen
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleOpenPreFlightManual}
+                    title="Lengkapi data faktual wajib atau unggah berkas sumber"
+                    className="inline-flex shrink-0 items-center justify-center gap-1 rounded-lg border border-[#DCE4EF] bg-[#F8FAFC] px-2.5 py-2.5 text-[11px] font-semibold text-[#0B2545] transition hover:border-[#1D4ED8] hover:text-[#1D4ED8]"
+                  >
+                    <PenLine className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    Data Wajib
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={!customPrompt.trim()}
+                    className="btn-tactile flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#1E40AF] disabled:opacity-50"
+                  >
+                    <FileText className="h-4 w-4" strokeWidth={1.8} />
+                    Susun Draf Dokumen
+                  </button>
+                </div>
               )}
             </div>
           </form>
@@ -1540,6 +1590,29 @@ export function DraftingStudio({
           {/* RIGHT COLUMN: Independent Scrollable A4 Artifact Stage + Sticky Toolbar + Sticky Revision Bar */}
           {renderPaperPreviewPanel()}
         </div>
+
+        {/* SMART PRE-FLIGHT DATA INTAKE MODAL */}
+        {preFlightOpen && preFlightSchema && (
+          <PreFlightIntakeModal
+            schema={preFlightSchema}
+            initialValues={preFlightValues}
+            onClose={() => setPreFlightOpen(false)}
+            onSkipToBlank={() => {
+              setPreFlightOpen(false);
+              void runCustomDraft();
+            }}
+            onSubmitFacts={(vals) => {
+              setPreFlightValues(vals);
+              setPreFlightOpen(false);
+              const enriched = buildStructuredIntakePrompt(
+                customPrompt,
+                preFlightSchema,
+                vals
+              );
+              void runCustomDraft(enriched);
+            }}
+          />
+        )}
       </div>
     );
   }
