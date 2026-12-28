@@ -1,6 +1,5 @@
 "use client";
 
-import { LEGAL_DISCLAIMER_ID } from "@/lib/legal-prompts";
 import { sanitizeLegalText } from "@/lib/document-normalizer";
 import {
   sanitizeDownloadFilename,
@@ -313,6 +312,137 @@ export async function buildLegalDocxBlob(
       }),
       new Paragraph({ spacing: { after: 160 }, children: [] })
     );
+  }
+
+  // 4b. Konsiderans (Menimbang / Mengingat)
+  if (ast.konsiderans?.menimbang && ast.konsiderans.menimbang.length > 0) {
+    children.push(
+      new Paragraph({
+        keepNext: true,
+        spacing: { before: 120, after: 80 },
+        children: [
+          new TextRun({
+            text: "MENIMBANG :",
+            bold: true,
+            font: fontFamily,
+            size: baseSize,
+            color: accentColor,
+          }),
+        ],
+      })
+    );
+    ast.konsiderans.menimbang.forEach((m, idx) => {
+      children.push(
+        new Paragraph({
+          alignment: AlignmentType.BOTH,
+          spacing: { after: 80, line: baseLine },
+          indent: { left: 460, hanging: 460 },
+          children: [
+            new TextRun({
+              text: `${String.fromCharCode(97 + (idx % 26))}.\t`,
+              font: fontFamily,
+              size: baseSize,
+            }),
+            new TextRun({
+              text: cleanDocxText(m),
+              font: fontFamily,
+              size: baseSize,
+            }),
+          ],
+        })
+      );
+    });
+  }
+
+  if (ast.konsiderans?.mengingat && ast.konsiderans.mengingat.length > 0) {
+    children.push(
+      new Paragraph({
+        keepNext: true,
+        spacing: { before: 140, after: 80 },
+        children: [
+          new TextRun({
+            text: "MENGINGAT :",
+            bold: true,
+            font: fontFamily,
+            size: baseSize,
+            color: accentColor,
+          }),
+        ],
+      })
+    );
+    ast.konsiderans.mengingat.forEach((m, idx) => {
+      children.push(
+        new Paragraph({
+          alignment: AlignmentType.BOTH,
+          spacing: { after: 80, line: baseLine },
+          indent: { left: 460, hanging: 460 },
+          children: [
+            new TextRun({
+              text: `${idx + 1}.\t`,
+              font: fontFamily,
+              size: baseSize,
+            }),
+            new TextRun({
+              text: cleanDocxText(m),
+              font: fontFamily,
+              size: baseSize,
+            }),
+          ],
+        })
+      );
+    });
+  }
+
+  // 4c. Dedicated DASAR HUKUM section (when provided and not duplicated inside Mengingat)
+  if (
+    ast.legalBasis &&
+    ast.legalBasis.length > 0 &&
+    !(ast.konsiderans?.mengingat && ast.konsiderans.mengingat.length > 0)
+  ) {
+    children.push(
+      new Paragraph({
+        keepNext: true,
+        spacing: { before: 160, after: 80 },
+        children: [
+          new TextRun({
+            text: "DASAR HUKUM",
+            bold: true,
+            font: fontFamily,
+            size: baseSize,
+            color: accentColor,
+          }),
+        ],
+      })
+    );
+    ast.legalBasis.forEach((lb, idx) => {
+      const part = [
+        cleanDocxText(lb.regulation),
+        lb.article ? `(${cleanDocxText(lb.article)})` : "",
+        lb.relevance ? `— ${cleanDocxText(lb.relevance)}` : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      children.push(
+        new Paragraph({
+          alignment: AlignmentType.BOTH,
+          spacing: { after: 70, line: baseLine },
+          indent: { left: 420, hanging: 420 },
+          children: [
+            new TextRun({
+              text: `${idx + 1}.\t`,
+              bold: true,
+              font: fontFamily,
+              size: baseSize - 1,
+            }),
+            new TextRun({
+              text: part,
+              font: fontFamily,
+              size: baseSize - 1,
+            }),
+          ],
+        })
+      );
+    });
   }
 
   // Helper to render AST blocks
@@ -734,6 +864,31 @@ export async function buildLegalDocxBlob(
           break;
         }
 
+        case "diktum": {
+          children.push(
+            new Paragraph({
+              alignment: AlignmentType.BOTH,
+              spacing: { before: 120, after: 100, line: baseLine },
+              indent: { left: 1600, hanging: 1600 },
+              children: [
+                new TextRun({
+                  text: `${cleanDocxText(block.label).toUpperCase()}\t: `,
+                  bold: true,
+                  font: fontFamily,
+                  size: baseSize,
+                  color: accentColor,
+                }),
+                new TextRun({
+                  text: cleanDocxText(block.text),
+                  font: fontFamily,
+                  size: baseSize,
+                }),
+              ],
+            })
+          );
+          break;
+        }
+
         case "divider": {
           children.push(
             new Paragraph({
@@ -989,6 +1144,40 @@ export async function buildLegalDocxBlob(
     );
   }
 
+  // Optional Tembusan
+  if (ast.tembusan && ast.tembusan.length > 0) {
+    children.push(
+      new Paragraph({
+        keepNext: true,
+        spacing: { before: 240, after: 80 },
+        children: [
+          new TextRun({
+            text: "Tembusan:",
+            bold: true,
+            font: fontFamily,
+            size: 19,
+            color: accentColor,
+          }),
+        ],
+      })
+    );
+    ast.tembusan.forEach((t, idx) => {
+      children.push(
+        new Paragraph({
+          spacing: { after: 50 },
+          children: [
+            new TextRun({
+              text: `${idx + 1}. ${cleanDocxText(t)}`,
+              font: fontFamily,
+              size: 18,
+              color: "475569",
+            }),
+          ],
+        })
+      );
+    });
+  }
+
   // 8. Appendices (each on its own fresh page)
   if (ast.appendices && ast.appendices.length > 0) {
     for (const app of ast.appendices) {
@@ -1007,7 +1196,7 @@ export async function buildLegalDocxBlob(
           },
           children: [
             new TextRun({
-              text: sanitizeLegalText(app.title).toUpperCase(),
+              text: cleanDocxText(app.title).toUpperCase(),
               bold: true,
               font: fontFamily,
               size: 24,
@@ -1020,71 +1209,21 @@ export async function buildLegalDocxBlob(
     }
   }
 
-  // 9. Citations Summary (if present)
-  if (ast.citationSummary && ast.citationSummary.length > 0) {
-    children.push(
-      new Paragraph({
-        keepNext: true,
-        spacing: { before: 260, after: 80 },
-        children: [
-          new TextRun({
-            text: "DAFTAR SITASI & SUMBER HUKUM",
-            bold: true,
-            font: fontFamily,
-            size: 19,
-            color: accentColor,
-          }),
-        ],
-      })
-    );
-    ast.citationSummary.forEach((c, idx) => {
-      children.push(
-        new Paragraph({
-          spacing: { after: 50 },
-          children: [
-            new TextRun({
-              text: `${idx + 1}. ${sanitizeLegalText(c.regulasi)} [${c.status_verifikasi} — ${c.status_berlaku}]`,
-              font: fontFamily,
-              size: 17,
-              color: "52525B",
-            }),
-          ],
-        })
-      );
-    });
-  }
-
-  // Subtle Legal Disclaimer at end
-  children.push(
-    new Paragraph({
-      spacing: { before: 260 },
-      children: [
-        new TextRun({
-          text: LEGAL_DISCLAIMER_ID,
-          italics: true,
-          font: fontFamily,
-          size: 15,
-          color: mutedColor,
-        }),
-      ],
-    })
-  );
-
-  // Build Document with True A4 + Running Header (page 2+) & Footer
-  const headerTitle = sanitizeLegalText(ast.title).slice(0, 80);
+  // Build Document with True A4 (28mm left, 24mm right/top/bottom) + Clean Running Header/Footer
+  const headerTitle = cleanDocxText(ast.title).slice(0, 80);
 
   const doc = new Document({
     sections: [
       {
         properties: {
-          titlePage: true, // differentFirstPageHeaderFooter
+          titlePage: true,
           page: {
             size: { width: 11906, height: 16838 }, // True A4 in twips
             margin: {
-              top: 1270,
-              bottom: 1270,
-              left: 1440,
-              right: 1440,
+              top: 1361,
+              bottom: 1361,
+              left: 1587,
+              right: 1361,
             },
           },
         },
@@ -1126,7 +1265,7 @@ export async function buildLegalDocxBlob(
                 ],
                 children: [
                   new TextRun({
-                    text: "LexaNusa — Draf Dokumen Hukum\tHalaman ",
+                    text: "LexaNusa · PT Digital Nusantara\tHalaman ",
                     font: fontFamily,
                     size: 16,
                     color: mutedColor,
@@ -1164,7 +1303,7 @@ export async function buildLegalDocxBlob(
                 ],
                 children: [
                   new TextRun({
-                    text: "LexaNusa — Draf Dokumen Hukum\tHalaman ",
+                    text: "LexaNusa · PT Digital Nusantara\tHalaman ",
                     font: fontFamily,
                     size: 16,
                     color: mutedColor,

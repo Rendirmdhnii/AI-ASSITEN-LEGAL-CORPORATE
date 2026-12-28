@@ -179,11 +179,12 @@ KELUARAN WAJIB (HANYA JSON VALID):
       .join("\n\n");
 
     const { text: rawText } = await generateStructuredLegalOutput({
-      taskType: "memo_polish",
+      taskType: outputType === "draf_berkas" ? "final_contract" : "memo_polish",
       systemInstruction,
       userPrompt,
       jsonMode: true,
       preferredTier: "pro",
+      maxTokens: outputType === "draf_berkas" ? 10_000 : 8_192,
       temperature: 0.2,
     });
 

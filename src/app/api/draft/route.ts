@@ -7,6 +7,10 @@ import {
 } from "@/lib/ai-router";
 import { runCitationVerificationGate } from "@/lib/citation-gate";
 import {
+  detectBlueprintFamily,
+  recommendedMaxTokensForFamily,
+} from "@/lib/document-blueprints";
+import {
   documentASTToPlainText,
   normalizeDocumentAST,
   plainTextToDocumentAST,
@@ -182,14 +186,27 @@ export async function POST(request: Request) {
         ? `\n\n${golden.guidanceExcerpt}`
         : "";
 
+      const family = detectBlueprintFamily(
+        institution,
+        fallbackCategory,
+        `${body.documentTypeHint ?? ""} ${promptText}`
+      );
+
       const { text: rawText, modelUsed: model } =
         await generateStructuredLegalOutput({
-          taskType: "final_contract",
+          taskType:
+            fallbackCategory === "litigation"
+              ? "litigation_draft"
+              : fallbackCategory === "memo"
+                ? "legal_opinion"
+                : "final_contract",
           systemInstruction:
             buildAstDraftSystemPrompt(
               playbookRules,
               retrievedStatutes,
-              institution
+              institution,
+              fallbackCategory,
+              `${body.documentTypeHint ?? ""} ${promptText}`
             ) + goldenNote,
           userPrompt:
             buildCustomDraftUserPrompt(
@@ -199,9 +216,10 @@ export async function POST(request: Request) {
             ) +
             subContextNote +
             clcNote +
-            "\n\nHasilkan JSON LegalDocumentAST yang LENGKAP, substantif, berstandar firma hukum senior Indonesia, dan bebas Markdown.",
+            "\n\nHasilkan JSON LegalDocumentAST yang LENGKAP, mendalam, memuat Dasar Hukum (legalBasis) yang akurat, berstandar firma hukum senior Indonesia, dan bebas Markdown.",
           jsonMode: true,
           preferredTier: body.preferredTier ?? "pro",
+          maxTokens: recommendedMaxTokensForFamily(family),
           temperature: 0.25,
         });
 
@@ -281,11 +299,14 @@ export async function POST(request: Request) {
           systemInstruction: buildAstReviseSystemPrompt(
             playbookRules,
             retrievedStatutes,
-            institution
+            institution,
+            fallbackCategory,
+            body.documentTitle || body.currentAst?.title
           ),
-          userPrompt: `DOKUMEN SAAT INI (${body.documentTitle || body.currentAst?.title || "Dokumen Hukum"}):\n\n${currentDraft}\n\nINSTRUKSI REVISI PENGGUNA:\n${revisionInstruction}\n\nTerapkan revisi secara menyeluruh dan konsisten, lalu kembalikan seluruh dokumen dalam format JSON LegalDocumentAST yang valid dan bebas Markdown.`,
+          userPrompt: `DOKUMEN SAAT INI (${body.documentTitle || body.currentAst?.title || "Dokumen Hukum"}):\n\n${currentDraft}\n\nINSTRUKSI REVISI PENGGUNA:\n${revisionInstruction}\n\nTerapkan revisi secara menyeluruh dan konsisten tanpa memangkas kelengkapan dokumen maupun Dasar Hukum, lalu kembalikan seluruh dokumen dalam format JSON LegalDocumentAST yang valid dan bebas Markdown.`,
           jsonMode: true,
           preferredTier: body.preferredTier ?? "pro",
+          maxTokens: 10_000,
           temperature: 0.2,
         });
 
@@ -400,6 +421,13 @@ export async function POST(request: Request) {
     );
     const goldenNote = golden ? `\n\n${golden.guidanceExcerpt}` : "";
 
+    const targetInst = body.studioPayload?.institution ?? institution;
+    const family = detectBlueprintFamily(
+      targetInst,
+      fallbackCategory,
+      `${fallbackTitle} ${body.studioPayload?.category ?? ""}`
+    );
+
     const { text: rawText, modelUsed: model } =
       await generateStructuredLegalOutput({
         taskType:
@@ -412,11 +440,14 @@ export async function POST(request: Request) {
           buildAstDraftSystemPrompt(
             playbookRules,
             retrievedStatutes,
-            body.studioPayload?.institution ?? institution
+            targetInst,
+            fallbackCategory,
+            `${fallbackTitle} ${body.studioPayload?.category ?? ""}`
           ) + goldenNote,
         userPrompt,
         jsonMode: true,
         preferredTier: body.preferredTier ?? "pro",
+        maxTokens: recommendedMaxTokensForFamily(family),
         temperature: 0.25,
       });
 

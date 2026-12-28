@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import {
+  Building2,
   Check,
   Copy,
   Download,
@@ -9,6 +10,7 @@ import {
   Loader2,
   PenLine,
   Printer,
+  Users,
 } from "lucide-react";
 import { PaperStackFrame } from "@/components/motion/PaperStackFrame";
 import { SlidingPillTabs } from "@/components/motion/SlidingPillTabs";
@@ -63,7 +65,41 @@ export function DocumentPaperPreview({
   const [copied, setCopied] = useState(false);
   const [manualMode, setManualMode] = useState(false);
   const [manualBuffer, setManualBuffer] = useState("");
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [teamFilledNotice, setTeamFilledNotice] = useState(false);
   const inAppBrowser = isEmbeddedInAppBrowser();
+
+  const handleApplyTeamProfile = () => {
+    try {
+      const rawTeam = window.localStorage.getItem("lexanusa_team_roster_v1");
+      const activePicId = window.localStorage.getItem("lexanusa_active_pic_v1");
+      if (!rawTeam) return;
+      const list = JSON.parse(rawTeam) as Array<{
+        id: string;
+        name: string;
+        role: string;
+      }>;
+      if (!Array.isArray(list) || list.length === 0) return;
+      const pic = list.find((m) => m.id === activePicId) ?? list[0];
+      const nextSigs =
+        ast.signatures.length > 0
+          ? ast.signatures.map((s, idx) =>
+              idx === 0 ? { ...s, name: pic.name, title: pic.role } : s
+            )
+          : [
+              {
+                roleLabel: "PENANDATANGAN",
+                name: pic.name,
+                title: pic.role,
+              },
+            ];
+      onChangeAst({ ...ast, signatures: nextSigs });
+      setTeamFilledNotice(true);
+      setTimeout(() => setTeamFilledNotice(false), 2500);
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const isModern = ast.stylePreset === "korporat_modern";
   const isDinas = ast.stylePreset === "naskah_dinas";
@@ -358,6 +394,20 @@ export function DocumentPaperPreview({
             </div>
           );
 
+        case "diktum":
+          return (
+            <div
+              key={bIdx}
+              className="mb-3 grid grid-cols-[92px_12px_1fr] gap-1 text-[13.5px] leading-[1.6] text-[#18181B]"
+            >
+              <span className="font-bold text-[#0B2545] uppercase">
+                {sanitizeLegalText(block.label)}
+              </span>
+              <span className="font-bold text-[#0B2545]">:</span>
+              <p className="text-justify">{sanitizeLegalText(block.text)}</p>
+            </div>
+          );
+
         case "divider":
           return <hr key={bIdx} className="my-4 border-[#D4D4D0]" />;
 
@@ -398,6 +448,18 @@ export function DocumentPaperPreview({
 
         {/* Export & Print Buttons */}
         <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setCustomizeOpen((v) => !v)}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+              customizeOpen
+                ? "border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8]"
+                : "border-[#E5E5E3] bg-white text-[#18181B] hover:border-[#111827]"
+            }`}
+          >
+            <Building2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+            Kop &amp; Penandatangan
+          </button>
           {allowManualEdit && (
             <button
               type="button"
@@ -468,6 +530,109 @@ export function DocumentPaperPreview({
           </button>
         </div>
       </div>
+
+      {/* Optional Kop Surat & Signer Customizer */}
+      {customizeOpen && (
+        <div className="no-print space-y-3 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF]/60 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-[#0B2545]">
+              Sesuaikan Kop Surat &amp; Penandatangan (Langsung Tampil di PDF &amp; Word)
+            </p>
+            <button
+              type="button"
+              onClick={handleApplyTeamProfile}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#BFDBFE] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1D4ED8] hover:bg-[#DBEAFE]"
+            >
+              <Users className="h-3.5 w-3.5" strokeWidth={1.8} />
+              {teamFilledNotice ? "Diisi dari Profil Tim" : "Isi dari Profil Tim"}
+            </button>
+          </div>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <input
+              type="text"
+              value={ast.institutionHeader?.orgName ?? ""}
+              onChange={(e) =>
+                onChangeAst({
+                  ...ast,
+                  institutionHeader: {
+                    ...ast.institutionHeader,
+                    orgName: e.target.value,
+                  },
+                })
+              }
+              placeholder="Nama Instansi / Kantor Hukum / PT (Kop Surat)"
+              className="rounded-lg border border-[#DCE4EF] bg-white px-2.5 py-1.5 text-xs text-[#0B2545]"
+            />
+            <input
+              type="text"
+              value={ast.institutionHeader?.subLine ?? ""}
+              onChange={(e) =>
+                onChangeAst({
+                  ...ast,
+                  institutionHeader: {
+                    orgName: ast.institutionHeader?.orgName ?? "",
+                    ...ast.institutionHeader,
+                    subLine: e.target.value,
+                  },
+                })
+              }
+              placeholder="Subjudul / Divisi / Wilayah Kerja"
+              className="rounded-lg border border-[#DCE4EF] bg-white px-2.5 py-1.5 text-xs text-[#0B2545]"
+            />
+            <input
+              type="text"
+              value={ast.institutionHeader?.addressLine ?? ""}
+              onChange={(e) =>
+                onChangeAst({
+                  ...ast,
+                  institutionHeader: {
+                    orgName: ast.institutionHeader?.orgName ?? "",
+                    ...ast.institutionHeader,
+                    addressLine: e.target.value,
+                  },
+                })
+              }
+              placeholder="Alamat & Kontak Kop Surat"
+              className="rounded-lg border border-[#DCE4EF] bg-white px-2.5 py-1.5 text-xs text-[#0B2545]"
+            />
+          </div>
+          {ast.signatures.length > 0 && (
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {ast.signatures.slice(0, 2).map((sig, idx) => (
+                <div
+                  key={idx}
+                  className="grid grid-cols-2 gap-2 rounded-lg border border-[#DCE4EF] bg-white p-2.5"
+                >
+                  <input
+                    type="text"
+                    value={sig.name}
+                    onChange={(e) => {
+                      const next = ast.signatures.map((s, sIdx) =>
+                        sIdx === idx ? { ...s, name: e.target.value } : s
+                      );
+                      onChangeAst({ ...ast, signatures: next });
+                    }}
+                    placeholder={`Nama ${sig.roleLabel}`}
+                    className="rounded border border-[#DCE4EF] px-2 py-1 text-xs text-[#0B2545]"
+                  />
+                  <input
+                    type="text"
+                    value={sig.title}
+                    onChange={(e) => {
+                      const next = ast.signatures.map((s, sIdx) =>
+                        sIdx === idx ? { ...s, title: e.target.value } : s
+                      );
+                      onChangeAst({ ...ast, signatures: next });
+                    }}
+                    placeholder="Jabatan Penandatangan"
+                    className="rounded border border-[#DCE4EF] px-2 py-1 text-xs text-[#0B2545]"
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Inline Export Feedback & Mobile WebView Guidance */}
       {exportError && (
@@ -607,6 +772,75 @@ export function DocumentPaperPreview({
               </div>
             )}
 
+            {/* Konsiderans (Menimbang / Mengingat) */}
+            {ast.konsiderans?.menimbang && ast.konsiderans.menimbang.length > 0 && (
+              <div className="mb-4">
+                <p className="mb-1.5 text-[13.5px] font-bold text-[#0B2545]">
+                  MENIMBANG :
+                </p>
+                <div className="space-y-1.5 pl-4">
+                  {ast.konsiderans.menimbang.map((m, idx) => (
+                    <div
+                      key={idx}
+                      className="grid grid-cols-[22px_1fr] gap-2 text-[13.5px] leading-[1.6]"
+                    >
+                      <span>{String.fromCharCode(97 + (idx % 26))}.</span>
+                      <p className="text-justify">{sanitizeLegalText(m)}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {ast.konsiderans?.mengingat && ast.konsiderans.mengingat.length > 0 && (
+              <div className="mb-5">
+                <p className="mb-1.5 text-[13.5px] font-bold text-[#0B2545]">
+                  MENGINGAT :
+                </p>
+                <div className="space-y-1.5 pl-4">
+                  {ast.konsiderans.mengingat.map((m, idx) => (
+                    <div
+                      key={idx}
+                      className="grid grid-cols-[22px_1fr] gap-2 text-[13.5px] leading-[1.6]"
+                    >
+                      <span>{idx + 1}.</span>
+                      <p className="text-justify">{sanitizeLegalText(m)}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Dedicated DASAR HUKUM section */}
+            {ast.legalBasis &&
+              ast.legalBasis.length > 0 &&
+              !(ast.konsiderans?.mengingat && ast.konsiderans.mengingat.length > 0) && (
+                <div className="mb-5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+                  <p className="mb-2 text-xs font-bold tracking-wide text-[#0B2545] uppercase">
+                    Dasar Hukum
+                  </p>
+                  <div className="space-y-1.5">
+                    {ast.legalBasis.map((lb, idx) => (
+                      <div
+                        key={idx}
+                        className="grid grid-cols-[20px_1fr] gap-1.5 text-[12.5px] leading-relaxed text-[#18181B]"
+                      >
+                        <span className="font-semibold text-[#0B2545]">
+                          {idx + 1}.
+                        </span>
+                        <p className="text-justify">
+                          <strong className="font-semibold text-[#0B2545]">
+                            {sanitizeLegalText(lb.regulation)}
+                          </strong>
+                          {lb.article ? ` (${sanitizeLegalText(lb.article)})` : ""}
+                          {lb.relevance ? ` — ${sanitizeLegalText(lb.relevance)}` : ""}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
             {/* Main Structured Body Blocks */}
             <div>{renderBlocks(ast.blocks)}</div>
 
@@ -686,6 +920,20 @@ export function DocumentPaperPreview({
                     </div>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {/* Optional Tembusan */}
+            {ast.tembusan && ast.tembusan.length > 0 && (
+              <div className="print-avoid-break mt-6 border-t border-[#E5E5E3] pt-4 text-left">
+                <p className="mb-1.5 text-xs font-bold text-[#0B2545]">
+                  Tembusan:
+                </p>
+                <ol className="list-decimal space-y-0.5 pl-5 text-xs text-[#475569]">
+                  {ast.tembusan.map((t, idx) => (
+                    <li key={idx}>{sanitizeLegalText(t)}</li>
+                  ))}
+                </ol>
               </div>
             )}
 

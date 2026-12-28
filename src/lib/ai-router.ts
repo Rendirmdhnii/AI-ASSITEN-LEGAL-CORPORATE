@@ -84,6 +84,39 @@ function isFastTask(taskType: AiTaskType): boolean {
   );
 }
 
+function defaultMaxTokensForTask(taskType: AiTaskType): number {
+  switch (taskType) {
+    case "final_contract":
+    case "legal_opinion":
+    case "litigation_draft":
+    case "risk_audit":
+    case "contract_compare":
+      return 10_000;
+    case "memo_polish":
+    case "clause_revision":
+      return 8_192;
+    default:
+      return 3_500;
+  }
+}
+
+function repairAndExtractJson(raw: string): string {
+  const trimmed = raw.trim();
+  const extracted = extractJsonFromText(trimmed);
+  try {
+    JSON.parse(extracted);
+    return extracted;
+  } catch {
+    // Fallback: locate outermost balanced { ... } block
+    const start = trimmed.indexOf("{");
+    const end = trimmed.lastIndexOf("}");
+    if (start !== -1 && end > start) {
+      return trimmed.slice(start, end + 1);
+    }
+    return extracted;
+  }
+}
+
 export async function callOpenAICompatibleChat(params: {
   baseUrl: string;
   apiKey: string;
@@ -106,7 +139,7 @@ export async function callOpenAICompatibleChat(params: {
 
   const executeOnce = async (useResponseFormat: boolean) => {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 50_000);
+    const timer = setTimeout(() => controller.abort(), 56_000);
 
     try {
       const payload: Record<string, unknown> = {
@@ -166,7 +199,7 @@ export async function callOpenAICompatibleChat(params: {
       }
 
       return {
-        text: params.jsonMode ? extractJsonFromText(text) : text,
+        text: params.jsonMode ? repairAndExtractJson(text) : text,
         modelUsed: data.model || params.model,
         promptTokens: data.usage?.prompt_tokens ?? 0,
         completionTokens: data.usage?.completion_tokens ?? 0,
@@ -261,7 +294,7 @@ export async function generateStructuredLegalOutput(
         userPrompt: req.userPrompt,
         jsonMode: req.jsonMode,
         temperature: req.temperature,
-        maxTokens: req.maxTokens,
+        maxTokens: req.maxTokens ?? defaultMaxTokensForTask(req.taskType),
       });
 
       const elapsedMs = Date.now() - startedAt;
@@ -334,7 +367,7 @@ export async function generateStructuredLegalOutput(
   );
 
   return {
-    text: req.jsonMode ? extractJsonFromText(rawText) : rawText,
+    text: req.jsonMode ? repairAndExtractJson(rawText) : rawText,
     providerUsed: "gemini",
     modelUsed: model,
     promptTokens,

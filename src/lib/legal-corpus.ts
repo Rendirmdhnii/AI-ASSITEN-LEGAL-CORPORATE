@@ -1013,6 +1013,110 @@ const RAW_STATUTE_CORPUS: RawStatuteEntry[] = [
       "benda bergerak",
     ],
   },
+
+  // KUHPerdata Pasal 1313 & Pasal 1234 (Definisi Perjanjian & Objek Prestasi)
+  {
+    source_id: "SRC-KUHPER-1313-1234",
+    regulasi: "Kitab Undang-Undang Hukum Perdata (KUHPerdata / Burgerlijk Wetboek)",
+    pasal: "Pasal 1313 & Pasal 1234",
+    judul: "Definisi Perjanjian & Bentuk Prestasi (Memberikan, Berbuat, Tidak Berbuat)",
+    kategori: "Hukum Perjanjian & Perikatan",
+    status_berlaku: "Berlaku",
+    keterangan_status:
+      "Berlaku sebagai dasar hukum perikatan dan perjanjian perdata di Indonesia",
+    teks_substansi:
+      "Perjanjian adalah suatu perbuatan dengan mana satu orang atau lebih mengikatkan dirinya terhadap satu orang lain atau lebih (Pasal 1313 KUHPerdata). Setiap perikatan ditujukan untuk memberikan sesuatu, untuk berbuat sesuatu, atau untuk tidak berbuat sesuatu (Pasal 1234 KUHPerdata).",
+    url_resmi: "https://jdih.mahkamahagung.go.id",
+    kata_kunci: [
+      "pasal 1313",
+      "pasal 1234",
+      "prestasi",
+      "definisi perjanjian",
+      "perikatan",
+      "kontrak",
+      "somasi",
+    ],
+  },
+
+  // UU No. 5 Tahun 1960 tentang Peraturan Dasar Pokok-Pokok Agraria (UUPA)
+  {
+    source_id: "SRC-UUPA-5-1960",
+    regulasi:
+      "UU No. 5 Tahun 1960 tentang Peraturan Dasar Pokok-Pokok Agraria (UUPA)",
+    pasal: "Pasal 16, 19, 20–43",
+    judul: "Jenis Hak Atas Tanah (SHM, SHGB, SHGU, Hak Pakai) & Pendaftaran Tanah",
+    kategori: "Pertanahan & Notaris/PPAT",
+    status_berlaku: "Berlaku",
+    keterangan_status:
+      "Berlaku sebagai hukum agraria nasional (peraturan pendaftaran tanah dilaksanakan melalui PP No. 24/1997 jo. PP No. 18/2021 — periksa JDIH resmi)",
+    teks_substansi:
+      "Menetapkan jenis-jenis hak atas tanah meliputi Hak Milik (HM), Hak Guna Usaha (HGU), Hak Guna Bangunan (HGB), Hak Pakai, Hak Sewa, dan hak lainnya (Pasal 16), serta mewajibkan pendaftaran tanah di seluruh wilayah Republik Indonesia untuk menjamin kepastian hukum (Pasal 19).",
+    url_resmi: "https://peraturan.bpk.go.id/Details/51310/uu-no-5-tahun-1960",
+    kata_kunci: [
+      "uupa",
+      "uu 5 1960",
+      "agraria",
+      "hak milik",
+      "shm",
+      "hgb",
+      "hgu",
+      "tanah",
+      "ppat",
+      "ajb",
+    ],
+  },
+
+  // UU No. 10 Tahun 2020 tentang Bea Meterai
+  {
+    source_id: "SRC-UUBM-10-2020",
+    regulasi: "UU No. 10 Tahun 2020 tentang Bea Meterai",
+    pasal: "Pasal 3 & Pasal 5",
+    judul: "Objek Bea Meterai & Tarif Tunggal Meterai Rp10.000",
+    kategori: "Perpajakan & Administrasi Dokumen",
+    status_berlaku: "Berlaku",
+    keterangan_status: "Berlaku sejak 1 Januari 2021",
+    teks_substansi:
+      "Bea Meterai dikenakan dengan tarif tetap sebesar Rp10.000 atas dokumen yang dibuat sebagai alat untuk menerangkan suatu kejadian bersifat perdata (termasuk surat perjanjian, surat kuasa, akta notaris, akta PPAT, dan surat berharga) serta dokumen yang digunakan sebagai alat bukti di pengadilan.",
+    url_resmi: "https://peraturan.bpk.go.id/Details/150040/uu-no-10-tahun-2020",
+    kata_kunci: [
+      "bea meterai",
+      "meterai",
+      "uu 10 2020",
+      "10000",
+      "perjanjian",
+      "surat kuasa",
+      "akta",
+    ],
+  },
+
+  // UU No. 37 Tahun 2004 tentang Kepailitan dan PKPU
+  {
+    source_id: "SRC-UUKPKPU-37-2004",
+    regulasi:
+      "UU No. 37 Tahun 2004 tentang Kepailitan dan Penundaan Kewajiban Pembayaran Utang (PKPU)",
+    pasal: "Pasal 2, 15, 70, 113–116, 185, 222, 225, 228 & 281",
+    judul:
+      "Syarat Kepailitan/PKPU, Batas 45/270 Hari, Verifikasi Piutang, Voting & Pemberesan Boedel",
+    kategori: "Kepailitan & PKPU",
+    status_berlaku: "Berlaku",
+    keterangan_status:
+      "Berlaku (memperhatikan putusan MK dan SEMA terkait praktik Pengadilan Niaga — periksa JDIH resmi)",
+    teks_substansi:
+      "Mengatur syarat kepailitan dan PKPU (minimal dua kreditor dan satu utang jatuh tempo & dapat ditagih — Pasal 2 & 222), pengangkatan Kurator/Pengurus independen (Pasal 15 & 70), batas PKPU Sementara 45 hari dan PKPU Tetap maksimal kumulatif 270 hari (Pasal 225 & 228), pencocokan piutang (Pasal 113–116), kuorum persetujuan rencana perdamaian (Pasal 281), serta pemberesan harta pailit dan penjualan di muka umum/di bawah tangan atas izin Hakim Pengawas (Pasal 185).",
+    url_resmi: "https://peraturan.bpk.go.id/Details/40784/uu-no-37-tahun-2004",
+    kata_kunci: [
+      "kepailitan",
+      "pkpu",
+      "kurator",
+      "pengurus",
+      "uu 37 2004",
+      "boedel",
+      "homologasi",
+      "pencocokan piutang",
+      "lelang",
+      "hakim pengawas",
+    ],
+  },
 ];
 
 function resolveDefaultValidity(entry: RawStatuteEntry): {

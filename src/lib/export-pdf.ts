@@ -1,6 +1,5 @@
 "use client";
 
-import { LEGAL_DISCLAIMER_ID } from "@/lib/legal-prompts";
 import { sanitizeLegalText } from "@/lib/document-normalizer";
 import {
   sanitizeDownloadFilename,
@@ -56,10 +55,11 @@ export async function buildLegalPdfBlob(
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const pageWidth = 210;
   const pageHeight = 297;
-  const marginX = 22;
-  const marginTop = 22;
-  const marginBottom = 22;
-  const maxWidth = pageWidth - marginX * 2; // 166mm
+  const marginX = 28; // Left binding margin (28mm)
+  const marginRight = 24;
+  const marginTop = 24;
+  const marginBottom = 24;
+  const maxWidth = pageWidth - marginX - marginRight; // 158mm
   const bottomLimit = pageHeight - marginBottom;
 
   const isModern = ast.stylePreset === "korporat_modern";
@@ -175,15 +175,12 @@ export async function buildLegalPdfBlob(
         spaceAfter: 2,
       });
     }
-    doc.setDrawColor(17, 24, 39);
-    doc.setLineWidth(isDinas ? 0.8 : 0.4);
+    doc.setDrawColor(11, 37, 69);
+    doc.setLineWidth(0.75);
     doc.line(marginX, y, marginX + maxWidth, y);
-    if (isDinas) {
-      doc.setLineWidth(0.25);
-      doc.line(marginX, y + 1.1, marginX + maxWidth, y + 1.1);
-      y += 2;
-    }
-    y += 4;
+    doc.setLineWidth(0.25);
+    doc.line(marginX, y + 1.1, marginX + maxWidth, y + 1.1);
+    y += 5;
   }
 
   // 2. Date/Place line
@@ -234,7 +231,7 @@ export async function buildLegalPdfBlob(
   if (ast.metadataTable && ast.metadataTable.length > 0) {
     autoTable(doc, {
       startY: y,
-      margin: { left: marginX, right: marginX },
+      margin: { left: marginX, right: marginRight },
       theme: "grid",
       styles: {
         font: fontFamily,
@@ -247,18 +244,110 @@ export async function buildLegalPdfBlob(
       columnStyles: {
         0: {
           cellWidth: 46,
-          fillColor: [244, 244, 242],
+          fillColor: [241, 245, 249],
           fontStyle: "bold",
+          textColor: [11, 37, 69],
         },
       },
       body: ast.metadataTable.map((m) => [
-        sanitizeLegalText(m.label),
-        sanitizeLegalText(m.value),
+        cleanPdf(m.label),
+        cleanPdf(m.value),
       ]),
     });
     const lastY = (doc as unknown as { lastAutoTable?: { finalY?: number } })
       .lastAutoTable?.finalY;
     y = (lastY ?? y + 16) + 5;
+  }
+
+  // 4b. Konsiderans (Menimbang / Mengingat) for Naskah Dinas & Keputusan
+  if (ast.konsiderans?.menimbang && ast.konsiderans.menimbang.length > 0) {
+    ensureSpace(26);
+    drawParagraph("MENIMBANG :", {
+      size: bodySize,
+      bold: true,
+      align: "left",
+      color: [11, 37, 69],
+      spaceAfter: 1.5,
+    });
+    ast.konsiderans.menimbang.forEach((item, idx) => {
+      const marker = `${String.fromCharCode(97 + (idx % 26))}.`;
+      ensureSpace(lineH * 1.5);
+      doc.setFont(fontFamily, "normal");
+      doc.setFontSize(bodySize);
+      doc.setTextColor(24, 24, 27);
+      doc.text(marker, marginX + 4, y);
+      drawParagraph(item, {
+        x: marginX + 12,
+        width: maxWidth - 12,
+        align: "justify",
+        spaceAfter: 1.6,
+      });
+    });
+    y += 1.5;
+  }
+
+  if (ast.konsiderans?.mengingat && ast.konsiderans.mengingat.length > 0) {
+    ensureSpace(26);
+    drawParagraph("MENGINGAT :", {
+      size: bodySize,
+      bold: true,
+      align: "left",
+      color: [11, 37, 69],
+      spaceAfter: 1.5,
+    });
+    ast.konsiderans.mengingat.forEach((item, idx) => {
+      const marker = `${idx + 1}.`;
+      ensureSpace(lineH * 1.5);
+      doc.setFont(fontFamily, "normal");
+      doc.setFontSize(bodySize);
+      doc.setTextColor(24, 24, 27);
+      doc.text(marker, marginX + 4, y);
+      drawParagraph(item, {
+        x: marginX + 12,
+        width: maxWidth - 12,
+        align: "justify",
+        spaceAfter: 1.6,
+      });
+    });
+    y += 2;
+  }
+
+  // 4c. Dedicated DASAR HUKUM section (when provided and not duplicated inside Mengingat)
+  if (
+    ast.legalBasis &&
+    ast.legalBasis.length > 0 &&
+    !(ast.konsiderans?.mengingat && ast.konsiderans.mengingat.length > 0)
+  ) {
+    ensureSpace(28);
+    drawParagraph("DASAR HUKUM", {
+      size: bodySize,
+      bold: true,
+      align: "left",
+      color: [11, 37, 69],
+      spaceAfter: 1.5,
+    });
+    ast.legalBasis.forEach((lb, idx) => {
+      const text = [
+        cleanPdf(lb.regulation),
+        lb.article ? `(${cleanPdf(lb.article)})` : "",
+        lb.relevance ? `— ${cleanPdf(lb.relevance)}` : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      ensureSpace(lineH * 1.5);
+      doc.setFont(fontFamily, "bold");
+      doc.setFontSize(bodySize - 0.5);
+      doc.setTextColor(11, 37, 69);
+      doc.text(`${idx + 1}.`, marginX, y);
+      drawParagraph(text, {
+        x: marginX + 8,
+        width: maxWidth - 8,
+        size: bodySize - 0.5,
+        align: "justify",
+        spaceAfter: 1.5,
+      });
+    });
+    y += 2;
   }
 
   // Helper to render AST blocks
@@ -416,30 +505,30 @@ export async function buildLegalPdfBlob(
           }
           autoTable(doc, {
             startY: y,
-            margin: { left: marginX, right: marginX },
+            margin: { left: marginX, right: marginRight },
             theme: "grid",
             head: safeHeaders.length > 0 ? [safeHeaders] : undefined,
             body: safeRows,
             headStyles: {
-              fillColor: [243, 243, 241],
-              textColor: [17, 24, 39],
+              fillColor: [239, 246, 255],
+              textColor: [11, 37, 69],
               fontStyle: "bold",
               font: fontFamily,
               fontSize: 9,
-              lineColor: [212, 212, 208],
+              lineColor: [203, 213, 225],
               lineWidth: 0.2,
             },
             styles: {
               font: fontFamily,
               fontSize: 8.8,
               cellPadding: 2.5,
-              lineColor: [212, 212, 208],
+              lineColor: [203, 213, 225],
               lineWidth: 0.2,
               textColor: [24, 24, 27],
               overflow: "linebreak",
             },
             alternateRowStyles: isModern
-              ? { fillColor: [250, 250, 250] }
+              ? { fillColor: [248, 250, 252] }
               : undefined,
           });
           const lastY = (
@@ -491,6 +580,22 @@ export async function buildLegalPdfBlob(
           break;
         }
 
+        case "diktum": {
+          ensureSpace(26);
+          doc.setFont(fontFamily, "bold");
+          doc.setFontSize(bodySize);
+          doc.setTextColor(11, 37, 69);
+          doc.text(cleanPdf(block.label).toUpperCase(), marginX, y);
+          doc.text(":", marginX + 28, y);
+          drawParagraph(block.text, {
+            x: marginX + 32,
+            width: maxWidth - 32,
+            align: "justify",
+            spaceAfter: 2.4,
+          });
+          break;
+        }
+
         case "divider": {
           ensureSpace(6);
           doc.setDrawColor(212, 212, 208);
@@ -519,7 +624,7 @@ export async function buildLegalPdfBlob(
   }
 
   if (ast.signatures.length > 0) {
-    ensureSpace(58);
+    ensureSpace(64);
     if (ast.signaturePlaceDate) {
       drawParagraph(ast.signaturePlaceDate, {
         align: ast.signatures.length === 1 ? "right" : "center",
@@ -558,12 +663,18 @@ export async function buildLegalPdfBlob(
       }
 
       if (sig.showMaterai) {
-        doc.setDrawColor(180, 180, 176);
-        doc.setLineWidth(0.2);
+        doc.setDrawColor(148, 163, 184);
+        doc.setLineWidth(0.25);
+        if (typeof doc.setLineDashPattern === "function") {
+          doc.setLineDashPattern([1.5, 1.5], 0);
+        }
         doc.rect(centerX - 16, sy + 4, 32, 11);
+        if (typeof doc.setLineDashPattern === "function") {
+          doc.setLineDashPattern([], 0);
+        }
         doc.setFont(fontFamily, "normal");
         doc.setFontSize(7.5);
-        doc.setTextColor(113, 113, 122);
+        doc.setTextColor(100, 116, 139);
         doc.text("Meterai Rp10.000", centerX, sy + 10.5, { align: "center" });
         sy += 24;
       } else {
@@ -630,6 +741,27 @@ export async function buildLegalPdfBlob(
     y = startY + 20;
   }
 
+  // Optional Tembusan (bottom-left numbered list)
+  if (ast.tembusan && ast.tembusan.length > 0) {
+    ensureSpace(24);
+    y += 4;
+    drawParagraph("Tembusan:", {
+      size: 9.5,
+      bold: true,
+      align: "left",
+      color: [11, 37, 69],
+      spaceAfter: 1.5,
+    });
+    ast.tembusan.forEach((t, idx) => {
+      drawParagraph(`${idx + 1}. ${cleanPdf(t)}`, {
+        size: 9,
+        align: "left",
+        color: [71, 85, 105],
+        spaceAfter: 1,
+      });
+    });
+  }
+
   // 6. Appendices (fresh page per Lampiran)
   if (ast.appendices && ast.appendices.length > 0) {
     for (const app of ast.appendices) {
@@ -639,10 +771,10 @@ export async function buildLegalPdfBlob(
         size: 12,
         bold: true,
         align: isModern ? "left" : "center",
-        color: [17, 24, 39],
+        color: [11, 37, 69],
         spaceAfter: 2,
       });
-      doc.setDrawColor(17, 24, 39);
+      doc.setDrawColor(11, 37, 69);
       doc.setLineWidth(0.35);
       doc.line(marginX, y, marginX + maxWidth, y);
       y += 5;
@@ -650,28 +782,9 @@ export async function buildLegalPdfBlob(
     }
   }
 
-  // 7. Citations Summary
-  if (ast.citationSummary && ast.citationSummary.length > 0) {
-    ensureSpace(20);
-    y += 3;
-    drawParagraph("DAFTAR SITASI & SUMBER HUKUM", {
-      size: 9.5,
-      bold: true,
-      align: "left",
-      color: [17, 24, 39],
-      spaceAfter: 1.5,
-    });
-    ast.citationSummary.forEach((c, idx) => {
-      drawParagraph(
-        `${idx + 1}. ${sanitizeLegalText(c.regulasi)} [${c.status_verifikasi} — ${c.status_berlaku}]`,
-        { size: 8.5, align: "left", color: [82, 82, 91], spaceAfter: 1 }
-      );
-    });
-  }
-
-  // 8. Running Header (Page 2+) & Footer on EVERY page
+  // 7. Running Header (Page 2+) & Clean Footer on EVERY page
   const totalPages = doc.getNumberOfPages();
-  const headerTitle = sanitizeLegalText(ast.title).slice(0, 78);
+  const headerTitle = cleanPdf(ast.title).slice(0, 72);
 
   for (let p = 1; p <= totalPages; p++) {
     doc.setPage(p);
@@ -679,32 +792,26 @@ export async function buildLegalPdfBlob(
 
     if (p > 1) {
       doc.setFontSize(8);
-      doc.setTextColor(113, 113, 122);
-      doc.text(headerTitle, pageWidth - marginX, 13, { align: "right" });
-      doc.setDrawColor(212, 212, 208);
+      doc.setTextColor(100, 116, 139);
+      doc.text(headerTitle, pageWidth - marginRight, 13, { align: "right" });
+      doc.setDrawColor(203, 213, 225);
       doc.setLineWidth(0.2);
-      doc.line(marginX, 15, pageWidth - marginX, 15);
+      doc.line(marginX, 15, pageWidth - marginRight, 15);
     }
 
-    doc.setDrawColor(229, 229, 227);
+    doc.setDrawColor(226, 232, 240);
     doc.setLineWidth(0.2);
-    doc.line(marginX, pageHeight - 15, pageWidth - marginX, pageHeight - 15);
+    doc.line(marginX, pageHeight - 15, pageWidth - marginRight, pageHeight - 15);
 
     doc.setFontSize(7.5);
-    doc.setTextColor(113, 113, 122);
-    doc.text("LexaNusa — Draf Dokumen Hukum", marginX, pageHeight - 11);
+    doc.setTextColor(100, 116, 139);
+    doc.text("LexaNusa · PT Digital Nusantara", marginX, pageHeight - 10.5);
     doc.text(
       `Halaman ${p} dari ${totalPages}`,
-      pageWidth - marginX,
-      pageHeight - 11,
+      pageWidth - marginRight,
+      pageHeight - 10.5,
       { align: "right" }
     );
-
-    if (p === totalPages) {
-      doc.setFontSize(6.8);
-      const discLines = doc.splitTextToSize(LEGAL_DISCLAIMER_ID, maxWidth) as string[];
-      doc.text(discLines.slice(0, 2), marginX, pageHeight - 7);
-    }
   }
 
   return doc.output("blob");

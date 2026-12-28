@@ -61,6 +61,11 @@ export type DocumentBlock =
       text: string;
       tone?: "neutral" | "risk" | "info";
     }
+  | {
+      type: "diktum";
+      label: string; // e.g. "KESATU", "KEDUA"
+      text: string;
+    }
   | { type: "divider" }
   | { type: "page_break" };
 
@@ -70,6 +75,12 @@ export interface SignatureParty {
   showMaterai?: boolean; // renders clean "[Materai Rp10.000]" box
   name: string; // e.g. "[Nama Lengkap Direktur]"
   title: string; // e.g. "Direktur Utama"
+}
+
+export interface LegalBasisItem {
+  regulation: string;
+  article?: string;
+  relevance?: string;
 }
 
 export interface LegalDocumentAST {
@@ -85,11 +96,17 @@ export interface LegalDocumentAST {
   documentNumber?: string;
   metadataTable?: { label: string; value: string }[];
   datePlaceLine?: string;
+  konsiderans?: {
+    menimbang?: string[];
+    mengingat?: string[];
+  };
+  legalBasis?: LegalBasisItem[];
   blocks: DocumentBlock[];
   closingText?: string;
   signaturePlaceDate?: string;
   signatures: SignatureParty[];
   witnesses?: { roleLabel: string; name: string }[];
+  tembusan?: string[];
   appendices?: { title: string; blocks: DocumentBlock[] }[];
   missingPlaceholders: string[];
   citationSummary?: {

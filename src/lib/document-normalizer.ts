@@ -164,6 +164,12 @@ function normalizeBlock(raw: unknown): DocumentBlock | null {
         tone,
       };
     }
+    case "diktum": {
+      const label = sanitizeLegalText(obj.label || "KESATU");
+      const text = sanitizeLegalText(obj.text);
+      if (!text) return null;
+      return { type: "diktum", label, text };
+    }
     case "divider":
       return { type: "divider" };
     case "page_break":
@@ -284,6 +290,41 @@ export function normalizeDocumentAST(
       ? (obj.institutionHeader as Record<string, unknown>)
       : null;
 
+  const konsRaw =
+    obj.konsiderans && typeof obj.konsiderans === "object"
+      ? (obj.konsiderans as Record<string, unknown>)
+      : null;
+  const menimbang =
+    konsRaw && Array.isArray(konsRaw.menimbang)
+      ? konsRaw.menimbang.map(sanitizeLegalText).filter(Boolean)
+      : [];
+  const mengingat =
+    konsRaw && Array.isArray(konsRaw.mengingat)
+      ? konsRaw.mengingat.map(sanitizeLegalText).filter(Boolean)
+      : [];
+
+  const legalBasisRaw = Array.isArray(obj.legalBasis) ? obj.legalBasis : [];
+  const legalBasis = legalBasisRaw
+    .map((lb) => {
+      if (typeof lb === "string") {
+        const reg = sanitizeLegalText(lb);
+        return reg ? { regulation: reg } : null;
+      }
+      const rec = (lb ?? {}) as Record<string, unknown>;
+      const regulation = sanitizeLegalText(rec.regulation || rec.regulasi || "");
+      if (!regulation) return null;
+      return {
+        regulation,
+        article: rec.article ? sanitizeLegalText(rec.article) : undefined,
+        relevance: rec.relevance ? sanitizeLegalText(rec.relevance) : undefined,
+      };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
+
+  const tembusan = Array.isArray(obj.tembusan)
+    ? obj.tembusan.map(sanitizeLegalText).filter(Boolean)
+    : [];
+
   const citationRaw = Array.isArray(obj.citationSummary)
     ? obj.citationSummary
     : [];
@@ -326,6 +367,10 @@ export function normalizeDocumentAST(
     datePlaceLine: obj.datePlaceLine
       ? sanitizeLegalText(obj.datePlaceLine)
       : undefined,
+    ...(menimbang.length > 0 || mengingat.length > 0
+      ? { konsiderans: { menimbang, mengingat } }
+      : {}),
+    ...(legalBasis.length > 0 ? { legalBasis } : {}),
     blocks,
     closingText: obj.closingText ? sanitizeLegalText(obj.closingText) : undefined,
     signaturePlaceDate: obj.signaturePlaceDate
@@ -333,6 +378,7 @@ export function normalizeDocumentAST(
       : undefined,
     signatures,
     ...(witnesses.length > 0 ? { witnesses } : {}),
+    ...(tembusan.length > 0 ? { tembusan } : {}),
     ...(appendices.length > 0 ? { appendices } : {}),
     missingPlaceholders: Array.isArray(obj.missingPlaceholders)
       ? obj.missingPlaceholders.map(sanitizeLegalText).filter(Boolean)
@@ -373,6 +419,33 @@ export function documentASTToPlainText(ast: LegalDocumentAST): string {
 
   if (ast.metadataTable && ast.metadataTable.length > 0) {
     ast.metadataTable.forEach((m) => out.push(`${m.label}: ${m.value}`));
+    out.push("");
+  }
+
+  if (ast.konsiderans?.menimbang && ast.konsiderans.menimbang.length > 0) {
+    out.push("MENIMBANG:");
+    ast.konsiderans.menimbang.forEach((m, idx) =>
+      out.push(`${String.fromCharCode(97 + (idx % 26))}. ${m}`)
+    );
+    out.push("");
+  }
+  if (ast.konsiderans?.mengingat && ast.konsiderans.mengingat.length > 0) {
+    out.push("MENGINGAT:");
+    ast.konsiderans.mengingat.forEach((m, idx) => out.push(`${idx + 1}. ${m}`));
+    out.push("");
+  }
+  if (ast.legalBasis && ast.legalBasis.length > 0) {
+    out.push("DASAR HUKUM:");
+    ast.legalBasis.forEach((lb, idx) => {
+      const part = [
+        lb.regulation,
+        lb.article ? `(${lb.article})` : "",
+        lb.relevance ? `— ${lb.relevance}` : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      out.push(`${idx + 1}. ${part}`);
+    });
     out.push("");
   }
 
@@ -439,6 +512,10 @@ export function documentASTToPlainText(ast: LegalDocumentAST): string {
           out.push(block.text);
           out.push("");
           break;
+        case "diktum":
+          out.push(`${block.label.toUpperCase()} : ${block.text}`);
+          out.push("");
+          break;
         case "divider":
           out.push("----------------------------------------");
           out.push("");
@@ -468,6 +545,12 @@ export function documentASTToPlainText(ast: LegalDocumentAST): string {
         `${sig.roleLabel}${sig.organization ? ` (${sig.organization})` : ""}: ${sig.name} — ${sig.title}`
       );
     });
+    out.push("");
+  }
+
+  if (ast.tembusan && ast.tembusan.length > 0) {
+    out.push("Tembusan:");
+    ast.tembusan.forEach((t, idx) => out.push(`${idx + 1}. ${t}`));
     out.push("");
   }
 

@@ -240,6 +240,7 @@ ${supportingText ? `\n- Ringkasan Dokumen Pendukung (${input.dokumenPendukungNam
         userPrompt: userText,
         jsonMode: true,
         preferredTier: "pro",
+        maxTokens: input.memoFormat === "legal_opinion" ? 10_000 : 6_000,
         temperature: 0.2,
       });
       responseText = routed.text;
