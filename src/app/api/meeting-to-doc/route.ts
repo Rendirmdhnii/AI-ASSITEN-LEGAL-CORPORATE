@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { getInstitutionProfile } from "@/lib/document-catalog";
 import {
-  extractJsonFromText,
-  formatGeminiError,
-  generateContentWithRetry,
-  getGeminiClient,
-} from "@/lib/gemini";
+  formatAiRouterError,
+  generateStructuredLegalOutput,
+  hasAnyAiProviderConfigured,
+} from "@/lib/ai-router";
+import { runCitationVerificationGate } from "@/lib/citation-gate";
+import { getInstitutionProfile } from "@/lib/document-catalog";
+import { extractJsonFromText } from "@/lib/gemini";
 import {
   CRIMINAL_LAW_3_PILLAR_RULES,
   STRICT_FACT_GROUNDING_RULES,
@@ -47,12 +48,10 @@ const OUTPUT_FORMAT_GUIDE: Record<MeetingOutputType, string> = {
 };
 
 export async function POST(request: Request) {
-  const { client, error: keyError } = getGeminiClient();
-  if (!client) {
+  if (!hasAnyAiProviderConfigured()) {
     return NextResponse.json(
       {
         error:
-          keyError ??
           "Layanan analisis belum terkonfigurasi sepenuhnya. Silakan hubungi pengelola sistem.",
         retryable: false,
       },
@@ -179,16 +178,15 @@ KELUARAN WAJIB (HANYA JSON VALID):
       .filter(Boolean)
       .join("\n\n");
 
-    const { response } = await generateContentWithRetry(client, {
-      contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-      config: {
-        systemInstruction,
-        responseMimeType: "application/json",
-        temperature: 0.2,
-      },
+    const { text: rawText } = await generateStructuredLegalOutput({
+      taskType: "memo_polish",
+      systemInstruction,
+      userPrompt,
+      jsonMode: true,
+      preferredTier: "pro",
+      temperature: 0.2,
     });
 
-    const rawText = response.text?.trim();
     if (!rawText) {
       return NextResponse.json(
         {
@@ -260,13 +258,19 @@ KELUARAN WAJIB (HANYA JSON VALID):
       sitasi_terverifikasi: validatedCitations,
     };
 
+    const citationAuditSummary = runCitationVerificationGate(
+      result.isi_dokumen_lengkap,
+      customCorpus
+    );
+
     return NextResponse.json({
       result,
+      citationAuditSummary,
       generatedAt: new Date().toISOString(),
     });
   } catch (err) {
     console.error("[LexaNusa /api/meeting-to-doc] Error:", err);
-    const formatted = formatGeminiError(err);
+    const formatted = formatAiRouterError(err);
     return NextResponse.json(
       { error: formatted.message, retryable: formatted.retryable },
       { status: formatted.status }

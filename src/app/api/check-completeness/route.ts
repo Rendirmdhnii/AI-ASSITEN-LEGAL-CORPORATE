@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import {
-  extractJsonFromText,
-  formatGeminiError,
-  generateContentWithRetry,
-  getGeminiClient,
-} from "@/lib/gemini";
+  formatAiRouterError,
+  generateStructuredLegalOutput,
+  hasAnyAiProviderConfigured,
+} from "@/lib/ai-router";
+import { extractJsonFromText } from "@/lib/gemini";
 import { getInstitutionRubricPrompt } from "@/lib/legal-prompts";
 import {
   formatCorpusForPrompt,
@@ -29,12 +29,10 @@ function normalizeRisk(v: unknown): RiskLevel {
 }
 
 export async function POST(request: Request) {
-  const { client, error: keyError } = getGeminiClient();
-  if (!client) {
+  if (!hasAnyAiProviderConfigured()) {
     return NextResponse.json(
       {
         error:
-          keyError ??
           "Layanan analisis belum terkonfigurasi sepenuhnya. Silakan hubungi pengelola sistem.",
       },
       { status: 503 }
@@ -108,25 +106,14 @@ KELUARAN WAJIB (HANYA JSON VALID):
       )
       .join("\n");
 
-    const { response } = await generateContentWithRetry(client, {
-      contents: [
-        {
-          role: "user",
-          parts: [
-            {
-              text: `Analisis kelengkapan berkas untuk kebutuhan "${body.matterTitle || "Perkara / Transaksi"}" (${institution}):\n\n${checklistSummary}\n\nCatatan tambahan:\n${body.notes || "Tidak ada catatan tambahan."}`,
-            },
-          ],
-        },
-      ],
-      config: {
-        systemInstruction,
-        responseMimeType: "application/json",
-        temperature: 0.2,
-      },
+    const { text: rawText } = await generateStructuredLegalOutput({
+      taskType: "completeness",
+      systemInstruction,
+      userPrompt: `Analisis kelengkapan berkas untuk kebutuhan "${body.matterTitle || "Perkara / Transaksi"}" (${institution}):\n\n${checklistSummary}\n\nCatatan tambahan:\n${body.notes || "Tidak ada catatan tambahan."}`,
+      jsonMode: true,
+      temperature: 0.2,
     });
 
-    const rawText = response.text;
     if (!rawText) {
       return NextResponse.json(
         { error: "AI tidak mengembalikan hasil analisis kelengkapan berkas." },
@@ -172,7 +159,7 @@ KELUARAN WAJIB (HANYA JSON VALID):
 
     return NextResponse.json({ result });
   } catch (error) {
-    const { status, message, retryable } = formatGeminiError(error);
+    const { status, message, retryable } = formatAiRouterError(error);
     return NextResponse.json({ error: message, retryable }, { status });
   }
 }

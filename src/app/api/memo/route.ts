@@ -1,8 +1,13 @@
 import { NextResponse } from "next/server";
 import mammoth from "mammoth";
 import {
+  formatAiRouterError,
+  generateStructuredLegalOutput,
+  hasAnyAiProviderConfigured,
+} from "@/lib/ai-router";
+import { runCitationVerificationGate } from "@/lib/citation-gate";
+import {
   extractJsonFromText,
-  formatGeminiError,
   generateContentWithRetry,
   getGeminiClient,
 } from "@/lib/gemini";
@@ -67,12 +72,10 @@ function normalizeLens(raw: unknown, fallbackTitle: string): CounselLensInsight 
 }
 
 export async function POST(request: Request) {
-  const { client, error: keyError } = getGeminiClient();
-  if (!client) {
+  if (!hasAnyAiProviderConfigured()) {
     return NextResponse.json(
       {
         error:
-          keyError ??
           "Layanan analisis belum terkonfigurasi sepenuhnya. Silakan hubungi pengelola sistem.",
       },
       { status: 503 }
@@ -200,30 +203,48 @@ export async function POST(request: Request) {
 ${input.kronologiFakta}
 ${supportingText ? `\n- Ringkasan Dokumen Pendukung (${input.dokumenPendukungNama}):\n${supportingText.slice(0, 12000)}` : ""}`;
 
-    const contents = inlineFilePart
-      ? [
+    let responseText = "";
+    let model = "";
+
+    if (inlineFilePart) {
+      const { client } = getGeminiClient();
+      if (!client) {
+        return NextResponse.json(
+          {
+            error:
+              "Layanan pemindaian berkas PDF belum terkonfigurasi sepenuhnya. Silakan hubungi pengelola sistem.",
+          },
+          { status: 503 }
+        );
+      }
+      const res = await generateContentWithRetry(client, {
+        contents: [
           {
             role: "user" as const,
             parts: [inlineFilePart, { text: userText }],
           },
-        ]
-      : [
-          {
-            role: "user" as const,
-            parts: [{ text: userText }],
-          },
-        ];
-
-    const { response, model } = await generateContentWithRetry(client, {
-      contents,
-      config: {
+        ],
+        config: {
+          systemInstruction,
+          responseMimeType: "application/json",
+          temperature: 0.2,
+        },
+      });
+      responseText = res.response.text ?? "";
+      model = res.model;
+    } else {
+      const routed = await generateStructuredLegalOutput({
+        taskType:
+          input.memoFormat === "legal_opinion" ? "legal_opinion" : "memo_polish",
         systemInstruction,
-        responseMimeType: "application/json",
+        userPrompt: userText,
+        jsonMode: true,
+        preferredTier: "pro",
         temperature: 0.2,
-      },
-    });
-
-    const responseText = response.text;
+      });
+      responseText = routed.text;
+      model = routed.modelUsed;
+    }
     if (!responseText) {
       return NextResponse.json(
         { error: "Gagal menerima hasil Legal Memorandum. Silakan coba lagi." },
@@ -341,14 +362,20 @@ ${supportingText ? `\n- Ringkasan Dokumen Pendukung (${input.dokumenPendukungNam
       ),
     };
 
+    const citationAuditSummary = runCitationVerificationGate(
+      `${memo.ringkasan_eksekutif} ${memo.irac.rule} ${memo.irac.application} ${memo.irac.conclusion}`,
+      customCorpus
+    );
+
     return NextResponse.json({
       input,
       memo,
+      citationAuditSummary,
       model,
       createdAt: new Date().toISOString(),
     });
   } catch (error) {
-    const { status, message, retryable } = formatGeminiError(error);
+    const { status, message, retryable } = formatAiRouterError(error);
     return NextResponse.json({ error: message, retryable }, { status });
   }
 }

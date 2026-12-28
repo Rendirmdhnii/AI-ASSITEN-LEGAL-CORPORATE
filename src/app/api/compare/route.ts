@@ -1,8 +1,13 @@
 import { NextResponse } from "next/server";
 import mammoth from "mammoth";
 import {
+  formatAiRouterError,
+  generateStructuredLegalOutput,
+  hasAnyAiProviderConfigured,
+} from "@/lib/ai-router";
+import { runCitationVerificationGate } from "@/lib/citation-gate";
+import {
   extractJsonFromText,
-  formatGeminiError,
   generateContentWithRetry,
   getGeminiClient,
 } from "@/lib/gemini";
@@ -109,12 +114,10 @@ function normalizeImpact(v: unknown): UniversalImpactLevel {
 }
 
 export async function POST(request: Request) {
-  const { client, error: keyError } = getGeminiClient();
-  if (!client) {
+  if (!hasAnyAiProviderConfigured()) {
     return NextResponse.json(
       {
         error:
-          keyError ??
           "Layanan analisis belum terkonfigurasi sepenuhnya. Silakan hubungi pengelola sistem.",
         retryable: false,
       },
@@ -350,16 +353,40 @@ KELUARAN WAJIB (HANYA JSON VALID):
       text: "Lakukan analisis perbandingan hukum menyeluruh sesuai mode dan skema JSON wajib.",
     });
 
-    const { response } = await generateContentWithRetry(client, {
-      contents: [{ role: "user", parts }],
-      config: {
+    let rawText = "";
+    if (doc1Inline || doc2Inline) {
+      const { client } = getGeminiClient();
+      if (!client) {
+        return NextResponse.json(
+          {
+            error:
+              "Layanan pemindaian berkas PDF/gambar belum terkonfigurasi sepenuhnya. Silakan hubungi pengelola sistem.",
+            retryable: false,
+          },
+          { status: 503 }
+        );
+      }
+      const { response } = await generateContentWithRetry(client, {
+        contents: [{ role: "user", parts }],
+        config: {
+          systemInstruction,
+          responseMimeType: "application/json",
+          temperature: 0.15,
+        },
+      });
+      rawText = response.text?.trim() ?? "";
+    } else {
+      const routed = await generateStructuredLegalOutput({
+        taskType: "contract_compare",
         systemInstruction,
-        responseMimeType: "application/json",
+        userPrompt: `DOKUMEN 1 (${labelDoc1}):\n${doc1Text}\n\nDOKUMEN 2 (${labelDoc2}):\n${doc2Text}\n\nLakukan analisis perbandingan hukum menyeluruh sesuai mode dan skema JSON wajib.`,
+        jsonMode: true,
+        preferredTier: "pro",
         temperature: 0.15,
-      },
-    });
+      });
+      rawText = routed.text;
+    }
 
-    const rawText = response.text?.trim();
     if (!rawText) {
       return NextResponse.json(
         {
@@ -450,13 +477,19 @@ KELUARAN WAJIB (HANYA JSON VALID):
       daftar_sitasi: Array.from(dedupMap.values()),
     };
 
+    const citationAuditSummary = runCitationVerificationGate(
+      `${result.ringkasan_eksekutif} ${result.perbandingan_detail.map((d) => `${d.analisis_dan_masukan} ${d.rekomendasi_konkret}`).join(" ")}`,
+      customCorpus
+    );
+
     return NextResponse.json({
       result,
+      citationAuditSummary,
       comparedAt: new Date().toISOString(),
     });
   } catch (err) {
     console.error("[LexaNusa /api/compare] Error:", err);
-    const formatted = formatGeminiError(err);
+    const formatted = formatAiRouterError(err);
     return NextResponse.json(
       { error: formatted.message, retryable: formatted.retryable },
       { status: formatted.status }

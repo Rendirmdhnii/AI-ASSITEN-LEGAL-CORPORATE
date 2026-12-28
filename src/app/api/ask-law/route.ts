@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import {
-  extractJsonFromText,
-  formatGeminiError,
-  generateContentWithRetry,
-  getGeminiClient,
-} from "@/lib/gemini";
+  formatAiRouterError,
+  generateStructuredLegalOutput,
+  hasAnyAiProviderConfigured,
+} from "@/lib/ai-router";
+import { runCitationVerificationGate } from "@/lib/citation-gate";
+import { extractJsonFromText } from "@/lib/gemini";
 import {
   formatCorpusForPrompt,
   retrieveRelevantStatutes,
@@ -28,12 +29,10 @@ export interface AskLawResponse {
 }
 
 export async function POST(request: Request) {
-  const { client, error: keyError } = getGeminiClient();
-  if (!client) {
+  if (!hasAnyAiProviderConfigured()) {
     return NextResponse.json(
       {
         error:
-          keyError ??
           "Layanan analisis belum terkonfigurasi sepenuhnya. Silakan hubungi pengelola sistem.",
         retryable: false,
       },
@@ -111,16 +110,15 @@ KELUARAN WAJIB (HANYA JSON VALID):
   }
 }`;
 
-    const { response } = await generateContentWithRetry(client, {
-      contents: [{ role: "user", parts: [{ text: question }] }],
-      config: {
-        systemInstruction,
-        responseMimeType: "application/json",
-        temperature: 0.2,
-      },
+    const { text: rawText } = await generateStructuredLegalOutput({
+      taskType: uxMode === "pro" ? "legal_opinion" : "simple_qa",
+      systemInstruction,
+      userPrompt: question,
+      jsonMode: true,
+      preferredTier: uxMode === "pro" ? "pro" : "standard",
+      temperature: 0.2,
     });
 
-    const rawText = response.text?.trim();
     if (!rawText) {
       return NextResponse.json(
         {
@@ -188,10 +186,15 @@ KELUARAN WAJIB (HANYA JSON VALID):
       },
     };
 
-    return NextResponse.json({ result });
+    const citationAuditSummary = runCitationVerificationGate(
+      `${result.jawaban_singkat} ${result.penjelasan_langkah_demi_langkah.join(" ")}`,
+      customCorpus
+    );
+
+    return NextResponse.json({ result, citationAuditSummary });
   } catch (err) {
     console.error("[LexaNusa /api/ask-law] Error:", err);
-    const formatted = formatGeminiError(err);
+    const formatted = formatAiRouterError(err);
     return NextResponse.json(
       { error: formatted.message, retryable: formatted.retryable },
       { status: formatted.status }

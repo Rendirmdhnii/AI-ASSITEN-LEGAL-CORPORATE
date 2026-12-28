@@ -1,5 +1,12 @@
 import { NextResponse } from "next/server";
 import {
+  formatAiRouterError,
+  generateStructuredLegalOutput,
+  hasAnyAiProviderConfigured,
+  type AiPreferredTier,
+} from "@/lib/ai-router";
+import { runCitationVerificationGate } from "@/lib/citation-gate";
+import {
   documentASTToPlainText,
   normalizeDocumentAST,
   plainTextToDocumentAST,
@@ -8,12 +15,9 @@ import {
   buildAstDraftSystemPrompt,
   buildAstReviseSystemPrompt,
 } from "@/lib/drafting-templates";
-import {
-  extractJsonFromText,
-  formatGeminiError,
-  generateContentWithRetry,
-  getGeminiClient,
-} from "@/lib/gemini";
+import { extractJsonFromText } from "@/lib/gemini";
+import { selectGoldenSample } from "@/lib/golden-samples";
+import { polishDocumentAST } from "@/lib/legal-editor";
 import {
   buildCustomDraftUserPrompt,
   buildDraftUserPrompt,
@@ -94,12 +98,10 @@ function parseAstOrFallback(
 }
 
 export async function POST(request: Request) {
-  const { client, error: keyError } = getGeminiClient();
-  if (!client) {
+  if (!hasAnyAiProviderConfigured()) {
     return NextResponse.json(
       {
         error:
-          keyError ??
           "Layanan analisis belum terkonfigurasi sepenuhnya. Silakan hubungi pengelola sistem.",
         retryable: false,
       },
@@ -110,6 +112,8 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json()) as {
       mode?: "custom" | "structured" | "revise";
+      preferredTier?: AiPreferredTier;
+      humanPolish?: boolean;
       // custom mode
       customPrompt?: string;
       documentTypeHint?: string;
@@ -171,59 +175,72 @@ export async function POST(request: Request) {
         `${body.documentTypeHint ?? ""} ${promptText}`
       );
 
-      const { response, model } = await generateContentWithRetry(client, {
-        contents: [
-          {
-            role: "user",
-            parts: [
-              {
-                text:
-                  buildCustomDraftUserPrompt(
-                    promptText,
-                    body.documentTypeHint || "Deteksi Otomatis dari Perintah",
-                    body.negotiationPosture || "Seimbang"
-                  ) +
-                  subContextNote +
-                  clcNote +
-                  "\n\nHasilkan JSON LegalDocumentAST yang LENGKAP, substantif, berstandar firma hukum senior Indonesia, dan bebas Markdown.",
-              },
-            ],
-          },
-        ],
-        config: {
-          systemInstruction: buildAstDraftSystemPrompt(
-            playbookRules,
-            retrievedStatutes,
-            institution
-          ),
-          responseMimeType: "application/json",
-          temperature: 0.25,
-        },
-      });
+      const golden = selectGoldenSample(
+        `${body.documentTypeHint ?? ""} ${promptText}`
+      );
+      const goldenNote = golden
+        ? `\n\n${golden.guidanceExcerpt}`
+        : "";
 
-      const rawText = response.text?.trim();
+      const { text: rawText, modelUsed: model } =
+        await generateStructuredLegalOutput({
+          taskType: "final_contract",
+          systemInstruction:
+            buildAstDraftSystemPrompt(
+              playbookRules,
+              retrievedStatutes,
+              institution
+            ) + goldenNote,
+          userPrompt:
+            buildCustomDraftUserPrompt(
+              promptText,
+              body.documentTypeHint || "Deteksi Otomatis dari Perintah",
+              body.negotiationPosture || "Seimbang"
+            ) +
+            subContextNote +
+            clcNote +
+            "\n\nHasilkan JSON LegalDocumentAST yang LENGKAP, substantif, berstandar firma hukum senior Indonesia, dan bebas Markdown.",
+          jsonMode: true,
+          preferredTier: body.preferredTier ?? "pro",
+          temperature: 0.25,
+        });
+
       if (!rawText) {
         return NextResponse.json(
           {
-            error: "AI tidak mengembalikan draf dokumen. Silakan coba lagi.",
+            error: "Draf dokumen belum dapat disusun. Silakan coba kembali.",
             retryable: true,
           },
           { status: 502 }
         );
       }
 
-      const ast = parseAstOrFallback(
+      const rawAst = parseAstOrFallback(
         rawText,
         fallbackCategory,
         body.documentTypeHint || "DOKUMEN HUKUM"
       );
+      const ast = polishDocumentAST(rawAst);
       const draftText = documentASTToPlainText(ast);
+      const citationAuditSummary = runCitationVerificationGate(
+        draftText,
+        customCorpus
+      );
+      if (citationAuditSummary.items.length > 0) {
+        ast.citationSummary = citationAuditSummary.items.map((it) => ({
+          regulasi: it.regulasi,
+          status_verifikasi: it.status_verifikasi,
+          status_berlaku: it.status_berlaku,
+          url_resmi: it.url_resmi,
+        }));
+      }
 
       return NextResponse.json({
         ast,
         documentTitle: ast.title,
         draftText,
         missingFields: ast.missingPlaceholders,
+        citationAuditSummary,
         model,
         generatedAt: new Date().toISOString(),
       });
@@ -258,54 +275,59 @@ export async function POST(request: Request) {
         body.currentAst?.category ??
         inferCategory(institution, body.documentTitle);
 
-      const { response, model } = await generateContentWithRetry(client, {
-        contents: [
-          {
-            role: "user",
-            parts: [
-              {
-                text: `DOKUMEN SAAT INI (${body.documentTitle || body.currentAst?.title || "Dokumen Hukum"}):\n\n${currentDraft}\n\nINSTRUKSI REVISI PENGGUNA:\n${revisionInstruction}\n\nTerapkan revisi secara menyeluruh dan konsisten, lalu kembalikan seluruh dokumen dalam format JSON LegalDocumentAST yang valid dan bebas Markdown.`,
-              },
-            ],
-          },
-        ],
-        config: {
+      const { text: rawText, modelUsed: model } =
+        await generateStructuredLegalOutput({
+          taskType: "clause_revision",
           systemInstruction: buildAstReviseSystemPrompt(
             playbookRules,
             retrievedStatutes,
             institution
           ),
-          responseMimeType: "application/json",
+          userPrompt: `DOKUMEN SAAT INI (${body.documentTitle || body.currentAst?.title || "Dokumen Hukum"}):\n\n${currentDraft}\n\nINSTRUKSI REVISI PENGGUNA:\n${revisionInstruction}\n\nTerapkan revisi secara menyeluruh dan konsisten, lalu kembalikan seluruh dokumen dalam format JSON LegalDocumentAST yang valid dan bebas Markdown.`,
+          jsonMode: true,
+          preferredTier: body.preferredTier ?? "pro",
           temperature: 0.2,
-        },
-      });
+        });
 
-      const rawText = response.text?.trim();
       if (!rawText) {
         return NextResponse.json(
           {
-            error: "AI tidak mengembalikan hasil revisi. Silakan coba lagi.",
+            error: "Revisi belum dapat diterapkan. Silakan coba kembali.",
             retryable: true,
           },
           { status: 502 }
         );
       }
 
-      const ast = parseAstOrFallback(
+      const rawAst = parseAstOrFallback(
         rawText,
         fallbackCategory,
         body.currentAst?.title || body.documentTitle || "DOKUMEN HUKUM"
       );
+      const ast = polishDocumentAST(rawAst);
       if (body.currentAst?.stylePreset) {
         ast.stylePreset = body.currentAst.stylePreset;
       }
       const draftText = documentASTToPlainText(ast);
+      const citationAuditSummary = runCitationVerificationGate(
+        draftText,
+        customCorpus
+      );
+      if (citationAuditSummary.items.length > 0) {
+        ast.citationSummary = citationAuditSummary.items.map((it) => ({
+          regulasi: it.regulasi,
+          status_verifikasi: it.status_verifikasi,
+          status_berlaku: it.status_berlaku,
+          url_resmi: it.url_resmi,
+        }));
+      }
 
       return NextResponse.json({
         ast,
         documentTitle: ast.title,
         draftText,
         missingFields: ast.missingPlaceholders,
+        citationAuditSummary,
         model,
         generatedAt: new Date().toISOString(),
       });
@@ -373,44 +395,69 @@ export async function POST(request: Request) {
       );
     }
 
-    const { response, model } = await generateContentWithRetry(client, {
-      contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-      config: {
-        systemInstruction: buildAstDraftSystemPrompt(
-          playbookRules,
-          retrievedStatutes,
-          body.studioPayload?.institution ?? institution
-        ),
-        responseMimeType: "application/json",
-        temperature: 0.25,
-      },
-    });
+    const golden = selectGoldenSample(
+      `${fallbackTitle} ${body.studioPayload?.category ?? ""}`
+    );
+    const goldenNote = golden ? `\n\n${golden.guidanceExcerpt}` : "";
 
-    const rawText = response.text?.trim();
+    const { text: rawText, modelUsed: model } =
+      await generateStructuredLegalOutput({
+        taskType:
+          fallbackCategory === "litigation"
+            ? "litigation_draft"
+            : fallbackCategory === "memo"
+              ? "legal_opinion"
+              : "final_contract",
+        systemInstruction:
+          buildAstDraftSystemPrompt(
+            playbookRules,
+            retrievedStatutes,
+            body.studioPayload?.institution ?? institution
+          ) + goldenNote,
+        userPrompt,
+        jsonMode: true,
+        preferredTier: body.preferredTier ?? "pro",
+        temperature: 0.25,
+      });
+
     if (!rawText) {
       return NextResponse.json(
         {
-          error: "AI tidak mengembalikan teks berkas. Silakan coba kembali.",
+          error: "Naskah berkas belum dapat disusun. Silakan coba kembali.",
           retryable: true,
         },
         { status: 502 }
       );
     }
 
-    const ast = parseAstOrFallback(rawText, fallbackCategory, fallbackTitle);
+    const rawAst = parseAstOrFallback(rawText, fallbackCategory, fallbackTitle);
+    const ast = polishDocumentAST(rawAst);
     const draftText = documentASTToPlainText(ast);
+    const citationAuditSummary = runCitationVerificationGate(
+      draftText,
+      customCorpus
+    );
+    if (citationAuditSummary.items.length > 0) {
+      ast.citationSummary = citationAuditSummary.items.map((it) => ({
+        regulasi: it.regulasi,
+        status_verifikasi: it.status_verifikasi,
+        status_berlaku: it.status_berlaku,
+        url_resmi: it.url_resmi,
+      }));
+    }
 
     return NextResponse.json({
       ast,
       documentTitle: ast.title,
       draftText,
       missingFields: ast.missingPlaceholders,
+      citationAuditSummary,
       model,
       generatedAt: new Date().toISOString(),
     });
   } catch (err) {
     console.error("[LexaNusa /api/draft] Error:", err);
-    const formatted = formatGeminiError(err);
+    const formatted = formatAiRouterError(err);
     return NextResponse.json(
       { error: formatted.message, retryable: formatted.retryable },
       { status: formatted.status }

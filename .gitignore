@@ -30,7 +30,11 @@ yarn-error.log*
 
 # Env files
 .env
+.env.local
 .env*.local
+
+# Temp smoke scripts
+tmp-*.mjs
 
 # Vercel
 .vercel

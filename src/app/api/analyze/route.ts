@@ -1,8 +1,13 @@
 import { NextResponse } from "next/server";
 import mammoth from "mammoth";
 import {
+  formatAiRouterError,
+  generateStructuredLegalOutput,
+  hasAnyAiProviderConfigured,
+} from "@/lib/ai-router";
+import { runCitationVerificationGate } from "@/lib/citation-gate";
+import {
   extractJsonFromText,
-  formatGeminiError,
   generateContentWithRetry,
   getGeminiClient,
 } from "@/lib/gemini";
@@ -219,12 +224,10 @@ function normalizeAnalysis(
 }
 
 export async function POST(request: Request) {
-  const { client, error: keyError } = getGeminiClient();
-  if (!client) {
+  if (!hasAnyAiProviderConfigured()) {
     return NextResponse.json(
       {
         error:
-          keyError ??
           "Layanan analisis belum terkonfigurasi sepenuhnya. Silakan hubungi pengelola sistem.",
       },
       { status: 503 }
@@ -432,8 +435,22 @@ export async function POST(request: Request) {
       chiefCounselReview
     );
 
-    const contents = inlineFilePart
-      ? [
+    let responseText = "";
+    let model = "";
+
+    if (inlineFilePart) {
+      const { client } = getGeminiClient();
+      if (!client) {
+        return NextResponse.json(
+          {
+            error:
+              "Layanan pemindaian dokumen PDF/gambar belum terkonfigurasi sepenuhnya. Silakan hubungi pengelola sistem.",
+          },
+          { status: 503 }
+        );
+      }
+      const res = await generateContentWithRetry(client, {
+        contents: [
           {
             role: "user" as const,
             parts: [
@@ -443,28 +460,28 @@ export async function POST(request: Request) {
               },
             ],
           },
-        ]
-      : [
-          {
-            role: "user" as const,
-            parts: [
-              {
-                text: `Berikut adalah teks dokumen kontrak "${documentName}" untuk dianalisis dengan fokus divisi ${division} sesuai hukum positif Indonesia, Pustaka Hukum Terverifikasi, dan Standar Perusahaan aktif:\n\n${extractedPlainText}`,
-              },
-            ],
-          },
-        ];
-
-    const { response, model } = await generateContentWithRetry(client, {
-      contents,
-      config: {
+        ],
+        config: {
+          systemInstruction,
+          responseMimeType: "application/json",
+          temperature: 0.2,
+        },
+      });
+      responseText = res.response.text ?? "";
+      model = res.model;
+    } else {
+      const routed = await generateStructuredLegalOutput({
+        taskType: "risk_audit",
         systemInstruction,
-        responseMimeType: "application/json",
+        userPrompt: `Berikut adalah teks dokumen kontrak "${documentName}" untuk dianalisis dengan fokus divisi ${division} sesuai hukum positif Indonesia, Pustaka Hukum Terverifikasi, dan Standar Perusahaan aktif:\n\n${extractedPlainText}`,
+        jsonMode: true,
+        preferredTier: "pro",
         temperature: 0.2,
-      },
-    });
+      });
+      responseText = routed.text;
+      model = routed.modelUsed;
+    }
 
-    const responseText = response.text;
     if (!responseText) {
       return NextResponse.json(
         { error: "AI tidak mengembalikan hasil analisis. Silakan coba lagi." },
@@ -496,19 +513,25 @@ export async function POST(request: Request) {
       customCorpus
     );
 
+    const citationAuditSummary = runCitationVerificationGate(
+      `${analysis.executive_summary.ringkasan_eksekutif} ${analysis.redline_findings.map((f) => `${f.dasar_hukum} ${f.analisis_risiko}`).join(" ")}`,
+      customCorpus
+    );
+
     return NextResponse.json({
       documentName,
       institution,
       division,
       litigationSubMode,
       analysis,
+      citationAuditSummary,
       rawText: extractedPlainText || analysis.extracted_text || "",
       model,
       analyzedAt: new Date().toISOString(),
     });
   } catch (error) {
     console.error("[LexaNusa /api/analyze] Error:", error);
-    const { status, message, retryable } = formatGeminiError(error);
+    const { status, message, retryable } = formatAiRouterError(error);
     return NextResponse.json({ error: message, retryable }, { status });
   }
 }
