@@ -33,6 +33,7 @@ export interface FirmAdvocateMember {
   id: string;
   name: string;
   initials: string;
+  avatarUrl?: string;
   role:
     | "Managing Partner"
     | "Partner"
@@ -56,6 +57,8 @@ export interface PartnerLawFirm {
   lawFirm: string; // Law Firm Name OR "Praktik Mandiri"
   firmType: string; // e.g. "Full-Service Law Firm" OR "Advokat Perseorangan · Praktik Mandiri"
   initials: string;
+  avatarUrl?: string;
+  logoUrl?: string;
   avatarBg: string;
   avatarText: string;
   city: string;
@@ -168,13 +171,21 @@ function createLawFirm(
     (a, b) => a.pricingPackages[0].priceIdr - b.pricingPackages[0].priceIdr
   )[0];
 
+  const hydratedTeam: FirmAdvocateMember[] = input.teamAdvocates.map((m) => ({
+    ...m,
+    avatarUrl: m.avatarUrl ?? `/images/lawyers/${m.id}.jpg`,
+  }));
+
   return {
     ...input,
     providerType: "law_firm",
     lawFirm: input.name,
+    logoUrl: input.logoUrl ?? `/images/lawfirms/${input.id}.svg`,
+    avatarUrl: input.avatarUrl ?? `/images/lawfirms/${input.id}.svg`,
     practiceGroups,
     primaryCategory,
     specialties,
+    teamAdvocates: hydratedTeam,
     pricingPackages: lowestAdvocate.pricingPackages,
   };
 }
@@ -211,6 +222,8 @@ function createSoloAdvocate(input: {
     PRACTICE_GROUP_MAP[practiceGroups[0]]?.label ?? "Perorangan dan Keluarga";
   const packages = buildPackages(input.price30, input.price60, input.priceDoc);
 
+  const soloAvatarUrl = `/images/lawyers/${input.id}.jpg`;
+
   return {
     id: input.id,
     providerType: "individual",
@@ -218,6 +231,7 @@ function createSoloAdvocate(input: {
     lawFirm: "Praktik Mandiri",
     firmType: "Advokat Perseorangan · Praktik Mandiri",
     initials: input.initials,
+    avatarUrl: soloAvatarUrl,
     avatarBg: input.avatarBg,
     avatarText: input.avatarText,
     city: input.city,
@@ -244,6 +258,7 @@ function createSoloAdvocate(input: {
         id: input.id,
         name: input.name,
         initials: input.initials,
+        avatarUrl: soloAvatarUrl,
         role: "Advokat Perseorangan",
         barAssociation: input.barAssociation,
         experienceYears: input.experienceYears,
@@ -399,7 +414,7 @@ export const PARTNER_LAW_FIRMS: PartnerLawFirm[] = [
       },
       {
         id: "adv-rina-kusuma",
-        name: "Rina Kusuma Dewi, S.H., M.Kn.",
+        name: "Rina Kusuma Dewi, S.H., M.H.",
         initials: "RK",
         role: "Partner",
         barAssociation: "PERADI",
@@ -407,7 +422,7 @@ export const PARTNER_LAW_FIRMS: PartnerLawFirm[] = [
         specialtyIds: ["pertanahan_properti", "keluarga", "perdata"],
         status: "online",
         responseSlaMinutes: 2,
-        education: "S.H., M.Kn. Universitas Brawijaya",
+        education: "S.H., M.H. Universitas Brawijaya",
         pricingPackages: buildPackages(125_000, 230_000, 420_000),
       },
       {
@@ -934,7 +949,7 @@ export const SOLO_ADVOCATES: PartnerLawFirm[] = [
 
   createSoloAdvocate({
     id: "solo-nadia-wardani",
-    name: "Nadia Kusuma Wardani, S.H., M.Kn.",
+    name: "Nadia Kusuma Wardani, S.H., M.H.",
     initials: "NW",
     avatarBg: "bg-[#0369A1]",
     avatarText: "text-white",
@@ -949,8 +964,8 @@ export const SOLO_ADVOCATES: PartnerLawFirm[] = [
     status: "online",
     languages: ["Indonesia", "Jawa", "Inggris"],
     specialtyIds: ["keluarga", "pertanahan_properti", "korporasi"],
-    education: "S.H., M.Kn. Universitas Brawijaya",
-    bio: "Praktisi hukum keluarga, waris, sertifikat tanah, jual beli/sewa properti, serta pendirian dan perjanjian usaha UMKM dengan latar belakang Magister Kenotariatan.",
+    education: "S.H., M.H. Universitas Brawijaya",
+    bio: "Advokat praktisi hukum keluarga, waris, sertipikat tanah, jual beli/sewa properti, serta pendirian dan perjanjian usaha UMKM dengan spesialisasi Hukum Perdata dan Pertanahan.",
     reviewHighlights: [
       {
         client: "Ibu Rumah Tangga Malang",

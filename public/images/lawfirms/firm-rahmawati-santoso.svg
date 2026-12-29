@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="bg-firm-rahmawati-santoso" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0C4A6E"/>
+      <stop offset="100%" stop-color="#091526"/>
+    </linearGradient>
+  </defs>
+  <rect width="200" height="200" rx="30" fill="url(#bg-firm-rahmawati-santoso)"/>
+  <rect x="12" y="12" width="176" height="176" rx="22" fill="none" stroke="#E5C158" stroke-opacity="0.45" stroke-width="1.5"/>
+  <path d="M100 28 L156 50 V102 C156 138 130 162 100 174 C70 162 44 138 44 102 V50 Z" fill="none" stroke="#E5C158" stroke-width="2.2" stroke-opacity="0.88"/>
+  <path d="M100 36 L148 55 V101 C148 132 126 153 100 164 C74 153 52 132 52 101 V55 Z" fill="#38BDF8" fill-opacity="0.16"/>
+  <text x="100" y="108" text-anchor="middle" font-family="Georgia, Times New Roman, serif" font-size="52" font-weight="700" letter-spacing="3" fill="#FFFFFF">RS</text>
+  <line x1="66" y1="122" x2="134" y2="122" stroke="#E5C158" stroke-width="1.5" stroke-opacity="0.85"/>
+  <text x="100" y="139" text-anchor="middle" font-family="Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="2.4" fill="#E5C158">PARTNERS</text>
+</svg>

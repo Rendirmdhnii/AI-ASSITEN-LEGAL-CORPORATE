@@ -44,6 +44,7 @@ import {
   type CorporateWalletState,
 } from "@/lib/consultation-store";
 import { ConsultationCheckoutModal } from "@/components/ConsultationCheckoutModal";
+import { PartnerAvatar } from "@/components/PartnerAvatar";
 import {
   CorporateWalletModal,
   PartnerOnboardingModal,
@@ -847,28 +848,29 @@ export function LawyerMarketplace({
               return (
                 <article
                   key={firm.id}
-                  className={`flex flex-col justify-between rounded-2xl border bg-white p-5 shadow-xs transition hover:shadow-md ${
+                  className={`flex h-full flex-col justify-between rounded-2xl border bg-white p-5 shadow-xs transition hover:shadow-md ${
                     isSolo
                       ? "border-[#DCE4EF] hover:border-[#99F6E4]"
                       : "border-[#DCE4EF] hover:border-[#BFDBFE]"
                   }`}
                 >
                   <div>
-                    {/* Header: Distinct Circular Avatar for Solo vs Rounded-Square Emblem for Law Firm */}
+                    {/* Header: Photorealistic Portrait for Solo vs Luxury Emblem for Law Firm */}
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-start gap-3">
-                        <div
-                          className={`relative flex h-12 w-12 shrink-0 items-center justify-center text-sm font-bold ${
-                            isSolo ? "rounded-full ring-2 ring-[#CCFBF1]" : "rounded-xl"
-                          } ${firm.avatarBg} ${firm.avatarText}`}
-                        >
-                          {firm.initials}
-                          <span
-                            className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white ${statusMeta.dot}`}
-                          />
-                        </div>
+                        <PartnerAvatar
+                          src={isSolo ? firm.avatarUrl : firm.logoUrl}
+                          alt={firm.name}
+                          initials={firm.initials}
+                          variant={isSolo ? "person" : "firm"}
+                          size="lg"
+                          status={firm.status}
+                          showStatusDot
+                          avatarBg={firm.avatarBg}
+                          avatarText={firm.avatarText}
+                        />
                         <div>
-                          <h2 className="text-sm font-bold text-[#0B2545] sm:text-base">
+                          <h2 className="text-sm font-bold leading-snug text-[#0B2545] sm:text-base">
                             {firm.name}
                           </h2>
                           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
@@ -898,7 +900,7 @@ export function LawyerMarketplace({
                       </span>
                     </div>
 
-                    {/* Meta Row: City/Branches, Rating, Team Count or Experience, SLA */}
+                    {/* Meta Row: City/Branches, Experience, Team Count, SLA (Zero Fake Session Counts) */}
                     <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-y border-[#F1F5F9] py-2.5 text-xs text-[#475569]">
                       <span className="inline-flex items-center gap-1 font-medium text-[#0B2545]">
                         <MapPin
@@ -908,24 +910,13 @@ export function LawyerMarketplace({
                         {firm.branches.join(" · ")}
                       </span>
                       <span className="inline-flex items-center gap-1 font-semibold text-[#0B2545]">
-                        <Star
-                          className="h-3.5 w-3.5 fill-[#D97706] text-[#D97706]"
+                        <Briefcase
+                          className="h-3.5 w-3.5 text-[#0F766E]"
                           strokeWidth={1.75}
                         />
-                        {firm.rating.toFixed(1)}
-                        <span className="font-normal text-[#64748B]">
-                          ({firm.completedSessions} sesi)
-                        </span>
+                        Pengalaman {firm.experienceYears}+ Tahun
                       </span>
-                      {isSolo ? (
-                        <span className="inline-flex items-center gap-1">
-                          <Briefcase
-                            className="h-3.5 w-3.5 text-[#0F766E]"
-                            strokeWidth={1.75}
-                          />
-                          {firm.experienceYears} tahun praktik
-                        </span>
-                      ) : (
+                      {!isSolo && (
                         <span className="inline-flex items-center gap-1">
                           <Users
                             className="h-3.5 w-3.5 text-[#1D4ED8]"
@@ -939,7 +930,7 @@ export function LawyerMarketplace({
                           className="h-3.5 w-3.5 text-[#64748B]"
                           strokeWidth={1.75}
                         />
-                        Respons ~{firm.responseSlaMinutes} mnt
+                        Respon Cepat · Jadwal Tersedia
                       </span>
                     </div>
 
@@ -1012,27 +1003,39 @@ export function LawyerMarketplace({
                       </div>
                     ) : (
                       leadAdvocate && (
-                        <div className="mt-3 flex items-center gap-2 rounded-lg bg-[#F8FAFC] px-2.5 py-1.5 text-[11px] text-[#475569]">
-                          <Scale
-                            className="h-3.5 w-3.5 shrink-0 text-[#1D4ED8]"
-                            strokeWidth={1.75}
-                          />
-                          <span className="truncate">
-                            Tim Advokat:{" "}
-                            <strong className="text-[#0B2545]">
-                              {leadAdvocate.name}
-                            </strong>{" "}
-                            ({leadAdvocate.role})
-                            {otherAdvCount > 0 &&
-                              ` + ${otherAdvCount} advokat lainnya`}
-                          </span>
+                        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[11px] text-[#475569]">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <div className="flex shrink-0 -space-x-2">
+                              {firm.teamAdvocates.slice(0, 3).map((member) => (
+                                <PartnerAvatar
+                                  key={member.id}
+                                  src={member.avatarUrl}
+                                  alt={member.name}
+                                  initials={member.initials}
+                                  variant="person"
+                                  size="xs"
+                                  className="ring-2 ring-white rounded-full"
+                                />
+                              ))}
+                            </div>
+                            <span className="truncate">
+                              <strong className="font-semibold text-[#0B2545]">
+                                {leadAdvocate.name}
+                              </strong>
+                            </span>
+                          </div>
+                          {otherAdvCount > 0 && (
+                            <span className="shrink-0 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-bold text-[#1D4ED8]">
+                              +{otherAdvCount} lainnya
+                            </span>
+                          )}
                         </div>
                       )
                     )}
                   </div>
 
-                  {/* Availability Status Strip (ZERO Public Tariffs) & CTA */}
-                  <div className="mt-4 space-y-3 border-t border-[#F1F5F9] pt-3.5">
+                  {/* Availability Status Strip (ZERO Public Tariffs) & CTA — Pinned at Bottom */}
+                  <div className="mt-auto space-y-3 border-t border-[#F1F5F9] pt-4">
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DCE4EF] bg-[#F8FAFC] px-3 py-2.5 text-xs">
                       <span className="font-semibold text-[#0B2545]">
                         {isSolo

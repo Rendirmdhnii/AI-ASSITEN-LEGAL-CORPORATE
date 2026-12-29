@@ -31,7 +31,7 @@ import { LexaNusaLogo } from "@/components/LexaNusaLogo";
 import { ScrollProgressHairline } from "@/components/motion/ScrollProgressHairline";
 import { useUxMode } from "@/lib/ux-mode";
 
-type OpenMenu = "produk" | "instansi" | "pusat" | null;
+type OpenMenu = "produk" | "instansi" | "pusat" | "akses" | null;
 
 export function PortalHeader() {
   const [uxMode, setUxMode] = useUxMode();
@@ -69,24 +69,28 @@ export function PortalHeader() {
       <ScrollProgressHairline />
       <div
         ref={navRef}
-        className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-8"
+        className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6"
       >
-        {/* Left: Brand */}
-        <Link href="/" onClick={() => setOpenMenu(null)}>
-          <LexaNusaLogo variant="light" />
+        {/* Left: Brand (Single-line compact — never wraps!) */}
+        <Link
+          href="/"
+          onClick={() => setOpenMenu(null)}
+          className="shrink-0 whitespace-nowrap"
+        >
+          <LexaNusaLogo variant="light" compact />
         </Link>
 
-        {/* Center: Desktop Mega-Menu Nav (max 4 items) */}
-        <nav className="hidden items-center gap-1 lg:flex">
+        {/* Center: Single-Line Executive Desktop Nav */}
+        <nav className="hidden items-center gap-1 whitespace-nowrap lg:flex xl:gap-2">
           {/* 1. Produk */}
           <div className="relative">
             <button
               type="button"
               onClick={() => toggleMenu("produk")}
-              className={`inline-flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-xs font-medium transition xl:px-3 xl:text-[13px] ${
                 openMenu === "produk"
                   ? "bg-[#EFF6FF] text-[#1D4ED8]"
-                  : "text-[#475569] hover:bg-[#F4F7FB] hover:text-[#0B2545]"
+                  : "text-[#334155] hover:bg-[#F4F7FB] hover:text-[#0B2545]"
               }`}
             >
               Produk
@@ -369,18 +373,18 @@ export function PortalHeader() {
             </AnimatePresence>
           </div>
 
-          {/* 2. Solusi Instansi */}
+          {/* 2. Solusi */}
           <div className="relative">
             <button
               type="button"
               onClick={() => toggleMenu("instansi")}
-              className={`inline-flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-xs font-medium transition xl:px-3 xl:text-[13px] ${
                 openMenu === "instansi"
                   ? "bg-[#EFF6FF] text-[#1D4ED8]"
-                  : "text-[#475569] hover:bg-[#F4F7FB] hover:text-[#0B2545]"
+                  : "text-[#334155] hover:bg-[#F4F7FB] hover:text-[#0B2545]"
               }`}
             >
-              Solusi Instansi
+              Solusi
               <ChevronDown
                 className={`h-3.5 w-3.5 transition ${openMenu === "instansi" ? "rotate-180 text-[#1D4ED8]" : ""}`}
                 strokeWidth={1.75}
@@ -490,10 +494,10 @@ export function PortalHeader() {
             <button
               type="button"
               onClick={() => toggleMenu("pusat")}
-              className={`inline-flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-xs font-medium transition xl:px-3 xl:text-[13px] ${
                 openMenu === "pusat"
                   ? "bg-[#EFF6FF] text-[#1D4ED8]"
-                  : "text-[#475569] hover:bg-[#F4F7FB] hover:text-[#0B2545]"
+                  : "text-[#334155] hover:bg-[#F4F7FB] hover:text-[#0B2545]"
               }`}
             >
               Pusat Hukum
@@ -585,37 +589,37 @@ export function PortalHeader() {
             </AnimatePresence>
           </div>
 
-          {/* 4. Konsultasi Advokat */}
+          {/* 4. Konsultasi */}
           <Link
             href="/konsultasi"
             onClick={() => setOpenMenu(null)}
-            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#047857] transition hover:bg-[#ECFDF5]"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-2 text-xs font-semibold text-[#047857] transition hover:bg-[#ECFDF5] xl:px-3 xl:text-[13px]"
           >
-            <span className="h-1.5 w-1.5 rounded-full bg-[#047857]" />
-            Konsultasi Advokat
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#047857]" />
+            Konsultasi
           </Link>
 
           {/* 5. Program Akses */}
           <Link
             href="/paket"
             onClick={() => setOpenMenu(null)}
-            className="rounded-lg px-3 py-2 text-xs font-medium text-[#475569] transition hover:bg-[#F4F7FB] hover:text-[#0B2545]"
+            className="whitespace-nowrap rounded-lg px-2.5 py-2 text-xs font-medium text-[#334155] transition hover:bg-[#F4F7FB] hover:text-[#0B2545] xl:px-3 xl:text-[13px]"
           >
             Program Akses
           </Link>
 
-          {/* 6. Keamanan & Kepatuhan */}
+          {/* 6. Keamanan */}
           <Link
             href="/keamanan"
             onClick={() => setOpenMenu(null)}
-            className="rounded-lg px-3 py-2 text-xs font-medium text-[#475569] transition hover:bg-[#F4F7FB] hover:text-[#0B2545]"
+            className="whitespace-nowrap rounded-lg px-2.5 py-2 text-xs font-medium text-[#334155] transition hover:bg-[#F4F7FB] hover:text-[#0B2545] xl:px-3 xl:text-[13px]"
           >
             Keamanan
           </Link>
         </nav>
 
-        {/* Right: Mode Mudah / Pro + A-/A+ Font Scaler + Butuh Bantuan + Primary CTA */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        {/* Right: Compact Single-Line Controls (Zero Wrapping!) */}
+        <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
           <div
             className="hidden items-center rounded-lg border border-[#DCE4EF] bg-[#F4F7FB] p-0.5 sm:inline-flex"
             role="group"
@@ -624,20 +628,20 @@ export function PortalHeader() {
             <button
               type="button"
               onClick={() => setUxMode("simpel")}
-              className={`rounded-md px-2 py-1 text-[11px] font-semibold transition ${
+              className={`whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
                 uxMode === "simpel"
-                  ? "bg-[#1D4ED8] text-white shadow-xs"
+                  ? "bg-[#1D4ED8] text-white shadow-2xs"
                   : "text-[#475569] hover:text-[#0B2545]"
               }`}
             >
-              Mode Mudah
+              Simpel
             </button>
             <button
               type="button"
               onClick={() => setUxMode("pro")}
-              className={`rounded-md px-2 py-1 text-[11px] font-semibold transition ${
+              className={`whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
                 uxMode === "pro"
-                  ? "bg-[#0B2545] text-white shadow-xs"
+                  ? "bg-[#0B2545] text-white shadow-2xs"
                   : "text-[#475569] hover:text-[#0B2545]"
               }`}
             >
@@ -645,59 +649,80 @@ export function PortalHeader() {
             </button>
           </div>
 
-          <div
-            className="hidden items-center rounded-lg border border-[#DCE4EF] bg-white p-0.5 text-[10px] font-bold xl:inline-flex"
-            aria-label="Ukuran huruf"
-          >
+          {/* Compact Aa & Bantuan Popover */}
+          <div className="relative hidden md:block">
             <button
               type="button"
-              onClick={() => setFontScale(100)}
-              className={`rounded px-1.5 py-1 ${
-                fontScale === 100
-                  ? "bg-[#0F172A] text-white"
-                  : "text-[#475569] hover:bg-[#F1F5F9]"
+              onClick={() => toggleMenu("akses")}
+              className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                openMenu === "akses"
+                  ? "border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8]"
+                  : "border-[#DCE4EF] bg-white text-[#334155] hover:border-[#94A3B8] hover:text-[#0B2545]"
               }`}
+              aria-label="Ukuran huruf dan bantuan"
             >
-              A-
+              <span>Aa</span>
+              <ChevronDown
+                className={`h-3 w-3 transition ${openMenu === "akses" ? "rotate-180" : ""}`}
+                strokeWidth={2}
+              />
             </button>
-            <button
-              type="button"
-              onClick={() => setFontScale(112)}
-              className={`rounded px-1.5 py-1 ${
-                fontScale === 112
-                  ? "bg-[#0F172A] text-white"
-                  : "text-[#475569] hover:bg-[#F1F5F9]"
-              }`}
-            >
-              Normal
-            </button>
-            <button
-              type="button"
-              onClick={() => setFontScale(125)}
-              className={`rounded px-1.5 py-1 ${
-                fontScale === 125
-                  ? "bg-[#0F172A] text-white"
-                  : "text-[#475569] hover:bg-[#F1F5F9]"
-              }`}
-            >
-              A+
-            </button>
-          </div>
 
-          <button
-            type="button"
-            onClick={() => setHelpOpen(true)}
-            className="hidden items-center gap-1 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-2 text-[11px] font-bold text-[#1D4ED8] hover:bg-[#DBEAFE] md:inline-flex"
-          >
-            <HelpCircle className="h-3.5 w-3.5" strokeWidth={2} />
-            Bantuan
-          </button>
+            <AnimatePresence>
+              {openMenu === "akses" && (
+                <motion.div
+                  initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                  transition={{ duration: 0.15 }}
+                  className="surface-elevated absolute right-0 top-full mt-2 w-56 space-y-3 rounded-xl border border-[#DCE4EF] bg-white p-3.5"
+                >
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                      Ukuran Huruf
+                    </p>
+                    <div className="grid grid-cols-3 gap-1 rounded-lg border border-[#DCE4EF] bg-[#F8FAFC] p-1 text-xs font-bold">
+                      {[
+                        { scale: 100 as const, label: "A-" },
+                        { scale: 112 as const, label: "Normal" },
+                        { scale: 125 as const, label: "A+" },
+                      ].map((opt) => (
+                        <button
+                          key={opt.scale}
+                          type="button"
+                          onClick={() => setFontScale(opt.scale)}
+                          className={`rounded-md py-1.5 transition ${
+                            fontScale === opt.scale
+                              ? "bg-[#1D4ED8] text-white"
+                              : "text-[#334155] hover:bg-white"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      setHelpOpen(true);
+                    }}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-2 text-xs font-semibold text-[#1D4ED8] hover:bg-[#DBEAFE]"
+                  >
+                    <HelpCircle className="h-3.5 w-3.5" strokeWidth={2} />
+                    <span>Panduan &amp; Bantuan</span>
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
 
           <Link
             href="/workspace"
-            className="btn-tactile inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+            className="btn-tactile inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#1D4ED8] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF]"
           >
-            Mulai Sekarang
+            Buka Studio
           </Link>
 
           <button

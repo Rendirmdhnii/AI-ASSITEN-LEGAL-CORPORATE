@@ -26,6 +26,7 @@ import {
   type CorporateWalletState,
 } from "@/lib/consultation-store";
 import { exportLegalPdf } from "@/lib/export-pdf";
+import { PartnerAvatar } from "@/components/PartnerAvatar";
 import {
   type FirmAdvocateMember,
   type LawyerPricingPackage,
@@ -285,15 +286,21 @@ export function ConsultationCheckoutModal({
         {/* Modal Header */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#DCE4EF] bg-[#F8FAFC] px-5 py-3.5">
           <div className="flex items-center gap-3">
-            <div
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-bold"
-              style={{
-                backgroundColor: lawyer.avatarBg,
-                color: lawyer.avatarText,
-              }}
-            >
-              {lawyer.initials}
-            </div>
+            <PartnerAvatar
+              src={
+                lawyer.providerType === "individual"
+                  ? lawyer.avatarUrl
+                  : lawyer.logoUrl
+              }
+              alt={lawyer.name}
+              initials={lawyer.initials}
+              variant={lawyer.providerType === "individual" ? "person" : "firm"}
+              size="md"
+              status={lawyer.status}
+              showStatusDot
+              avatarBg={lawyer.avatarBg}
+              avatarText={lawyer.avatarText}
+            />
             <div>
               <h2 className="text-sm font-bold text-[#0B2545]">{lawyer.name}</h2>
               <p className="text-[11px] text-[#475569]">
@@ -358,7 +365,7 @@ export function ConsultationCheckoutModal({
               </div>
               <div>
                 <h3 className="text-base font-bold text-[#0B2545]">
-                  Pembayaran &amp; Verifikasi Berhasil
+                  Sesi Konsultasi Terkonfirmasi
                 </h3>
                 <p className="mt-1 text-xs text-[#475569]">
                   Tiket Sesi:{" "}
@@ -374,7 +381,7 @@ export function ConsultationCheckoutModal({
                   className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4EF] bg-white px-4 py-2 text-xs font-semibold text-[#0B2545] hover:border-[#1D4ED8]"
                 >
                   <Download className="h-3.5 w-3.5" strokeWidth={1.8} />
-                  Unduh Bukti Pembayaran / Invoice (.pdf)
+                  Unduh Tiket Sesi Konsultasi (.pdf)
                 </button>
               </div>
             </div>
@@ -384,24 +391,23 @@ export function ConsultationCheckoutModal({
               <div className="grid grid-cols-3 gap-2.5 rounded-xl border border-[#DCE4EF] bg-[#F8FAFC] p-3 text-center text-xs">
                 <div>
                   <p className="font-bold text-[#0B2545]">
-                    {lawyer.experienceYears} Tahun
+                    {lawyer.experienceYears}+ Tahun
                   </p>
                   <p className="text-[11px] text-[#64748B]">Pengalaman</p>
                 </div>
                 <div className="border-x border-[#DCE4EF]">
-                  <p className="inline-flex items-center gap-1 font-bold text-[#0B2545]">
-                    <Star className="h-3.5 w-3.5 fill-[#F59E0B] text-[#F59E0B]" />
-                    {lawyer.rating.toFixed(1)}
+                  <p className="font-bold text-[#0B2545]">
+                    {lawyer.barAssociation}
                   </p>
                   <p className="text-[11px] text-[#64748B]">
-                    {lawyer.completedSessions} Sesi
+                    Profil Kurasi Demo
                   </p>
                 </div>
                 <div>
                   <p className="font-bold text-[#047857]">
-                    &le; {lawyer.responseSlaMinutes} Menit
+                    Respon Cepat
                   </p>
-                  <p className="text-[11px] text-[#64748B]">SLA Respons</p>
+                  <p className="text-[11px] text-[#64748B]">Jadwal Tersedia</p>
                 </div>
               </div>
 
@@ -483,26 +489,37 @@ export function ConsultationCheckoutModal({
                               : "border-[#DCE4EF] bg-white hover:border-[#93C5FD]"
                           }`}
                         >
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <p className="text-xs font-bold text-[#0B2545]">
-                                {adv.name}
-                              </p>
-                              <span className="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-semibold text-[#475569]">
-                                {adv.role}
-                              </span>
-                              {coversSelected && (
-                                <span className="rounded bg-[#ECFDF5] px-1.5 py-0.5 text-[10px] font-semibold text-[#047857]">
-                                  Sesuai Bidang Dipilih
+                          <div className="flex min-w-0 items-center gap-3">
+                            <PartnerAvatar
+                              src={adv.avatarUrl}
+                              alt={adv.name}
+                              initials={adv.initials}
+                              variant="person"
+                              size="sm"
+                              status={adv.status}
+                              showStatusDot
+                            />
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <p className="text-xs font-bold text-[#0B2545]">
+                                  {adv.name}
+                                </p>
+                                <span className="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-semibold text-[#475569]">
+                                  {adv.role}
                                 </span>
-                              )}
+                                {coversSelected && (
+                                  <span className="rounded bg-[#ECFDF5] px-1.5 py-0.5 text-[10px] font-semibold text-[#047857]">
+                                    Sesuai Bidang Dipilih
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-0.5 text-[11px] text-[#64748B]">
+                                {adv.barAssociation} · {adv.experienceYears} thn ·{" "}
+                                {adv.specialtyIds
+                                  .map((s) => LEGAL_SPECIALTY_MAP[s]?.label)
+                                  .join(", ")}
+                              </p>
                             </div>
-                            <p className="mt-0.5 text-[11px] text-[#64748B]">
-                              {adv.barAssociation} · {adv.experienceYears} thn ·{" "}
-                              {adv.specialtyIds
-                                .map((s) => LEGAL_SPECIALTY_MAP[s]?.label)
-                                .join(", ")}
-                            </p>
                           </div>
                           <div className="shrink-0 text-right">
                             <span className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-bold text-[#047857]">

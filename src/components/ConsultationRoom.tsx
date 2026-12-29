@@ -37,6 +37,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import type { PartnerLawyer } from "@/lib/partner-lawyers";
+import { PartnerAvatar } from "@/components/PartnerAvatar";
 import {
   CONSULTATION_CHANNEL_NAME,
   ConsultationStore,
@@ -1183,16 +1184,27 @@ export function ConsultationRoom({
             <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
           </button>
 
-          <div
-            className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${lawyer.avatarBg} ${lawyer.avatarText}`}
-          >
-            {lawyer.initials}
-            <span
-              className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white ${
-                session.status === "active" ? "bg-[#047857]" : "bg-[#94A3B8]"
-              }`}
-            />
-          </div>
+          <PartnerAvatar
+            src={
+              lawyer.providerType === "individual"
+                ? lawyer.avatarUrl
+                : lawyer.teamAdvocates.find((a) => a.name === session.lawyerName)
+                    ?.avatarUrl ?? lawyer.logoUrl
+            }
+            alt={session.lawyerName || lawyer.name}
+            initials={lawyer.initials}
+            variant={
+              lawyer.providerType === "individual" ||
+              lawyer.teamAdvocates.some((a) => a.name === session.lawyerName)
+                ? "person"
+                : "firm"
+            }
+            size="sm"
+            status={session.status === "active" ? "online" : "jadwal"}
+            showStatusDot
+            avatarBg={lawyer.avatarBg}
+            avatarText={lawyer.avatarText}
+          />
 
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -1389,9 +1401,33 @@ export function ConsultationRoom({
                     isMine ? "items-end" : "items-start"
                   }`}
                 >
-                  <span className="mb-1 px-1 text-[10px] font-medium text-[#64748B]">
-                    {msg.senderName} · {formatTimeHm(msg.timestamp)}
-                  </span>
+                  <div className="mb-1 flex items-center gap-1.5 px-1">
+                    {msg.sender === "lawyer" && (
+                      <PartnerAvatar
+                        src={
+                          lawyer.providerType === "individual"
+                            ? lawyer.avatarUrl
+                            : lawyer.teamAdvocates.find(
+                                (a) => a.name === session.lawyerName
+                              )?.avatarUrl ?? lawyer.logoUrl
+                        }
+                        alt={msg.senderName}
+                        initials={lawyer.initials}
+                        variant={
+                          lawyer.providerType === "individual" ||
+                          lawyer.teamAdvocates.some(
+                            (a) => a.name === session.lawyerName
+                          )
+                            ? "person"
+                            : "firm"
+                        }
+                        size="xs"
+                      />
+                    )}
+                    <span className="text-[10px] font-medium text-[#64748B]">
+                      {msg.senderName} · {formatTimeHm(msg.timestamp)}
+                    </span>
+                  </div>
 
                   {/* Structured Lawyer Advisory Note */}
                   {msg.kind === "advisory_note" ? (
