@@ -111,6 +111,15 @@ export function LawyerMarketplace({
       const ticketParam = params.get("ticket")?.trim();
       const roleParam = params.get("role")?.trim();
       const tokenParam = params.get("token")?.trim();
+      const specialtyParam = params.get("specialty")?.trim() as
+        | LegalSpecialtyId
+        | undefined;
+
+      if (specialtyParam && LEGAL_SPECIALTY_MAP[specialtyParam]) {
+        const specDef = LEGAL_SPECIALTY_MAP[specialtyParam];
+        setActiveGroup(specDef.groupId);
+        setSelectedSpecialties([specialtyParam]);
+      }
 
       if (sessionIdParam || ticketParam) {
         setJoiningDeepLink(true);

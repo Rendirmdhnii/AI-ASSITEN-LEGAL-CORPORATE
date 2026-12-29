@@ -286,8 +286,25 @@ export function LexaNusaApp() {
         setActiveNav(paramNav);
       }
 
-      if (paramQ && paramQ.trim()) {
-        const cleanQ = paramQ.trim();
+      const paramHandoff = searchParams.get("handoff");
+      let handoffPrompt = paramQ && paramQ.trim() ? paramQ.trim() : "";
+      if (!handoffPrompt && paramHandoff === "klinik" && typeof window !== "undefined") {
+        try {
+          const raw = window.sessionStorage.getItem("lexanusa_klinik_handoff");
+          if (raw) {
+            const parsed = JSON.parse(raw) as { prompt?: string };
+            if (parsed.prompt && parsed.prompt.trim()) {
+              handoffPrompt = parsed.prompt.trim();
+            }
+            window.sessionStorage.removeItem("lexanusa_klinik_handoff");
+          }
+        } catch {
+          // ignore storage parse error
+        }
+      }
+
+      if (handoffPrompt) {
+        const cleanQ = handoffPrompt;
         const tid = Date.now();
         if (paramTool === "lbh_intake") {
           setPendingVoiceLbh({ id: tid, prompt: cleanQ, transcript: cleanQ });
