@@ -1820,21 +1820,21 @@ export function ConsultationRoom({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#DCE4EF] bg-[#F8FAFC] text-[#475569] hover:border-[#BFDBFE] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
-                    title="Lampirkan Gambar / Berkas"
-                    aria-label="Lampirkan Gambar atau Berkas"
+                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-[#DCE4EF] bg-[#F8FAFC] px-3 text-xs font-semibold text-[#0F172A] hover:border-[#BFDBFE] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
+                    title="Kirim Foto atau Berkas"
                   >
-                    <Paperclip className="h-4 w-4" strokeWidth={1.75} />
+                    <Paperclip className="h-4 w-4" strokeWidth={1.8} />
+                    <span className="hidden sm:inline">Kirim Foto / Berkas</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={startRecording}
-                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#DCE4EF] bg-[#F8FAFC] text-[#475569] hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#BE123C]"
+                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-[#DCE4EF] bg-[#F8FAFC] px-3 text-xs font-semibold text-[#0F172A] hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#BE123C]"
                     title="Rekam Pesan Suara"
-                    aria-label="Rekam Pesan Suara"
                   >
-                    <Mic className="h-4 w-4" strokeWidth={1.75} />
+                    <Mic className="h-4 w-4" strokeWidth={1.8} />
+                    <span className="hidden sm:inline">Rekam Suara</span>
                   </button>
 
                   <textarea
@@ -1852,17 +1852,17 @@ export function ConsultationRoom({
                         ? "Tulis pertanyaan, kronologi, atau tanggapan Anda..."
                         : "Tulis tanggapan sebagai Advokat Mitra..."
                     }
-                    className="max-h-28 min-h-[40px] flex-1 resize-none rounded-xl border border-[#DCE4EF] bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-[#0B2545] outline-none focus:border-[#1D4ED8] focus:bg-white sm:text-sm"
+                    className="max-h-28 min-h-[44px] flex-1 resize-none rounded-xl border border-[#DCE4EF] bg-[#F8FAFC] px-3.5 py-2.5 text-sm text-[#0B2545] outline-none focus:border-[#1D4ED8] focus:bg-white"
                   />
 
                   <button
                     type="button"
                     onClick={handleSendText}
                     disabled={!draftText.trim()}
-                    className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[#1D4ED8] px-4 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50"
+                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-[#1D4ED8] px-4 text-xs font-bold text-white hover:bg-[#1E40AF] disabled:opacity-50"
                   >
-                    <Send className="h-3.5 w-3.5" strokeWidth={1.75} />
-                    <span className="hidden sm:inline">Kirim</span>
+                    <Send className="h-3.5 w-3.5" strokeWidth={1.8} />
+                    <span>Kirim Pesan</span>
                   </button>
                 </div>
               )}
@@ -1951,7 +1951,7 @@ export function ConsultationRoom({
                         className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4EF] bg-white px-2.5 py-2 text-xs font-semibold text-[#0B2545] hover:bg-[#F4F7FB] disabled:opacity-50"
                       >
                         <Download className="h-3.5 w-3.5 text-[#BE123C]" strokeWidth={1.75} />
-                        {exportingKind === "pdf" ? "Menyiapkan..." : "Ringkasan PDF"}
+                        {exportingKind === "pdf" ? "Menyiapkan..." : "Simpan Ringkasan (PDF)"}
                       </button>
                       <button
                         type="button"
@@ -1960,7 +1960,7 @@ export function ConsultationRoom({
                         className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4EF] bg-white px-2.5 py-2 text-xs font-semibold text-[#0B2545] hover:bg-[#F4F7FB] disabled:opacity-50"
                       >
                         <Download className="h-3.5 w-3.5 text-[#1D4ED8]" strokeWidth={1.75} />
-                        {exportingKind === "docx" ? "Menyiapkan..." : "Ringkasan Word"}
+                        {exportingKind === "docx" ? "Menyiapkan..." : "Simpan Word"}
                       </button>
                     </div>
 
@@ -1969,7 +1969,7 @@ export function ConsultationRoom({
                       className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0B2545] px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-[#103563]"
                     >
                       <PenLine className="h-3.5 w-3.5" strokeWidth={1.75} />
-                      Lanjutkan ke Studio Berkas
+                      Ubah Hasil Konsultasi Jadi Surat Resmi
                     </Link>
 
                     {session.status === "active" && (

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Newsreader, Plus_Jakarta_Sans } from "next/font/google";
+import { AccessibilityProvider } from "@/components/AccessibilityProvider";
 import { OfflineReadyBanner } from "@/components/OfflineReadyBanner";
 import { AmbientBackdrop } from "@/components/motion/AmbientBackdrop";
 import { MotionProvider } from "@/components/motion/MotionProvider";
@@ -39,11 +40,13 @@ export default function RootLayout({
       className={`${plusJakartaSans.variable} ${newsreader.variable}`}
     >
       <body className="min-h-screen overflow-x-clip bg-[#F4F7FB] text-[#0B2545] antialiased selection:bg-[#1D4ED8]/15 selection:text-[#0B2545]">
-        <MotionProvider>
-          <AmbientBackdrop />
-          {children}
-          <OfflineReadyBanner />
-        </MotionProvider>
+        <AccessibilityProvider>
+          <MotionProvider>
+            <AmbientBackdrop />
+            {children}
+            <OfflineReadyBanner />
+          </MotionProvider>
+        </AccessibilityProvider>
       </body>
     </html>
   );

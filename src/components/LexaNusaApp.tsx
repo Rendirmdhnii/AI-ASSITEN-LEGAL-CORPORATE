@@ -23,6 +23,7 @@ import { DeadlineCalendar } from "@/components/DeadlineCalendar";
 import { HistoryAuditView } from "@/components/HistoryAuditView";
 import { InstitutionPortal } from "@/components/InstitutionPortal";
 import { LexaNusaLogo } from "@/components/LexaNusaLogo";
+import { SimpleGuidedWorkspace } from "@/components/SimpleGuidedWorkspace";
 import {
   ModuleWorkspace,
   type ModuleToolView,
@@ -1109,6 +1110,23 @@ export function LexaNusaApp() {
     );
   }
 
+  // Senior-Friendly "Mode Mudah" 3-Step Guided Wizard (Default unless deep-linked into Pro/Institution)
+  const hasExplicitProLink = Boolean(
+    searchParams.get("inst") ||
+      searchParams.get("nav") ||
+      searchParams.get("mode") === "pro"
+  );
+  const isDemoSample = searchParams.get("demo") === "contoh-hasil";
+
+  if (uxMode === "simpel" && (!hasExplicitProLink || isDemoSample)) {
+    return (
+      <SimpleGuidedWorkspace
+        initialDemoSample={isDemoSample}
+        onSwitchToPro={() => setUxMode("pro")}
+      />
+    );
+  }
+
   if (showPortal) {
     const savedInst = LegalStorageService.getSavedInstitutionOrNull();
     return (
@@ -1167,6 +1185,17 @@ export function LexaNusaApp() {
             Ganti
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            setUxMode("simpel");
+          }}
+          className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-1.5 text-[11px] font-semibold text-[#0F172A] transition hover:border-[#1D4ED8] hover:text-[#1D4ED8]"
+        >
+          Kembali ke Mode Mudah (3 Langkah)
+        </button>
       </div>
 
       {/* Group 1: MODUL [NAMA INSTANSI] + Group 2: ALAT BANTU */}

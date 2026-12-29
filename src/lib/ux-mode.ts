@@ -4,16 +4,20 @@ import { useEffect, useState } from "react";
 
 export type UxMode = "simpel" | "pro";
 
-const UX_MODE_KEY = "lexanusa_ux_mode_v1";
+const UX_MODE_KEY = "lexanusa_ux_mode_v2";
 const UX_MODE_EVENT = "lexanusa:ux-mode-change";
 
+/**
+ * Defaults to "simpel" (Mode Mudah / Anti-Gaptek) for first-time visitors.
+ * Users can toggle instantaneously to "pro" (Mode Lengkap / Pro) at any time.
+ */
 export function readUxMode(): UxMode {
-  if (typeof window === "undefined") return "pro";
+  if (typeof window === "undefined") return "simpel";
   try {
     const raw = window.localStorage.getItem(UX_MODE_KEY);
-    return raw === "simpel" ? "simpel" : "pro";
+    return raw === "pro" ? "pro" : "simpel";
   } catch {
-    return "pro";
+    return "simpel";
   }
 }
 
@@ -28,7 +32,7 @@ export function writeUxMode(mode: UxMode): void {
 }
 
 export function useUxMode(): [UxMode, (next: UxMode) => void] {
-  const [mode, setMode] = useState<UxMode>("pro");
+  const [mode, setMode] = useState<UxMode>("simpel");
 
   useEffect(() => {
     setMode(readUxMode());

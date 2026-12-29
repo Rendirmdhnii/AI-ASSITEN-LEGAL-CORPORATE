@@ -473,6 +473,55 @@ export function LawyerMarketplace({
           </p>
         </div>
 
+        {/* Senior-Friendly Quick Problem Picker Strip */}
+        <div className="mb-4 space-y-2.5 rounded-2xl border border-[#CBD5E1] bg-white p-4 shadow-2xs">
+          <p className="text-sm font-bold text-[#0F172A]">
+            Bingung Memilih Bidang Hukum? Klik Masalah yang Paling Sesuai:
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                {
+                  label: "Masalah Hutang / Kontrak",
+                  specs: ["perdata", "korporasi", "kepailitan_pkpu"] as LegalSpecialtyId[],
+                },
+                {
+                  label: "Masalah Tanah / Rumah",
+                  specs: ["pertanahan_properti"] as LegalSpecialtyId[],
+                },
+                {
+                  label: "Keluarga / Waris",
+                  specs: ["keluarga"] as LegalSpecialtyId[],
+                },
+                {
+                  label: "PHK / Ketenagakerjaan",
+                  specs: ["ketenagakerjaan"] as LegalSpecialtyId[],
+                },
+                {
+                  label: "Pidana / Kepolisian",
+                  specs: ["pidana"] as LegalSpecialtyId[],
+                },
+                {
+                  label: "Perusahaan / Bisnis",
+                  specs: ["korporasi", "pajak", "perbankan_keuangan"] as LegalSpecialtyId[],
+                },
+              ]
+            ).map((quick) => (
+              <button
+                key={quick.label}
+                type="button"
+                onClick={() => {
+                  setActiveGroup("all");
+                  setSelectedSpecialties(quick.specs);
+                }}
+                className="min-h-[44px] rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-4 py-2 text-xs font-bold text-[#0F172A] transition hover:border-[#1D4ED8] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] sm:text-sm"
+              >
+                {quick.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="space-y-4 rounded-2xl border border-[#DCE4EF] bg-white p-4 shadow-xs sm:p-5">
           {/* Search + Online Toggle + Sort */}
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
