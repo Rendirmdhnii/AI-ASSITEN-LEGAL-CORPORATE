@@ -2,88 +2,81 @@ import React from "react";
 import Link from "next/link";
 import {
   ArrowRight,
+  Award,
   Building2,
   Check,
   Landmark,
+  Lock,
   Scale,
   ShieldCheck,
   User,
-  Wallet,
 } from "lucide-react";
 import { PortalHeader } from "@/components/PortalHeader";
 import { PortalFooter } from "@/components/PortalFooter";
-import {
-  CLIENT_ESCROW_ADMIN_FEE_IDR,
-  CONSULTATION_FEE_SCHEDULE,
-} from "@/lib/consultation-pricing";
-import { formatRupiahIdr } from "@/lib/partner-lawyers";
 
 export const metadata = {
-  title: "Paket & Monetisasi Enterprise — LexaNusa",
+  title: "Program Akses & Kemitraan — LexaNusa",
   description:
-    "Skema langganan berkelanjutan untuk Praktisi, Kantor Hukum, Korporasi, dan Instansi Pemerintahan, serta transparansi bagi hasil Konsultasi Advokat Mitra.",
+    "Program Akses Awal, Program Pilot Kantor Hukum, Penawaran Kustom Instansi, serta Program Kemitraan Advokat & Kantor Hukum LexaNusa.",
 };
 
 const TIERS = [
   {
-    id: "pro",
-    name: "Praktisi & Junior (Pro)",
+    id: "early-access",
+    name: "Praktisi & Advokat Mandiri",
     badge: "Untuk Advokat Mandiri & Associate",
-    price: "Rp 149.000",
-    period: "/ bulan",
+    tagline: "Program Akses Awal",
     highlight: false,
     icon: User,
     description:
       "Dirancang bagi advokat perseorangan, junior associate, notaris/PPAT mandiri, dan pelaku usaha yang membutuhkan penyusunan berkas presisi setiap hari.",
     features: [
-      "35 Draf Presisi Tinggi per bulan (Standar Kementerian / Law Firm / UUJN)",
-      "2 Naskah Akademik Multi-Bab (Standar BPHN UU 12/2011) per bulan",
-      "Mode Cepat tak terbatas untuk riset & revisi harian",
-      "Smart Pre-Flight Data Intake + Auto-Isi dari PDF / Word / Foto",
-      "Export PDF Vektor Resmi & Microsoft Word (.docx) siap cetak",
-      "Verifikasi Dasar Hukum & Gerbang Anti-Halusinasi Regulasi RI",
+      "Penyusunan draf presisi tinggi standar Kementerian, Law Firm, Pengadilan & UUJN",
+      "Penyusunan Naskah Akademik Multi-Bab sesuai Lampiran I UU No. 12/2011",
+      "Mode Mudah (3 Langkah + Dikte Suara) & Mode Lengkap (Pro)",
+      "Lengkapi Data Surat + Auto-Isi otomatis dari PDF, Word, atau Foto",
+      "Simpan ke Word (.docx) siap edit & Cetak PDF Vektor siap print",
+      "Cek Keabsahan Pasal & UU untuk mencegah kekeliruan rujukan",
     ],
-    ctaLabel: "Mulai Paket Pro",
+    ctaLabel: "Ajukan Akses Awal",
     ctaHref: "/workspace",
   },
   {
-    id: "lawfirm",
+    id: "lawfirm-pilot",
     name: "Kantor Hukum (Law Firm Team)",
-    badge: "Paling Populer · Hingga 5 Advokat",
-    price: "Rp 749.000",
-    period: "/ bulan",
+    badge: "Paling Diminati · Multi-Advokat",
+    tagline: "Program Pilot Kantor Hukum",
     highlight: true,
     icon: Scale,
     description:
-      "Ruang kerja kolaboratif untuk Kantor Hukum, Partner & Associate yang menangani litigasi, korporasi, PKPU, hingga konsultasi klien daring.",
+      "Ruang kerja kolaboratif untuk Kantor Hukum, Partner & Associate yang menangani litigasi, korporasi, transaksi lintas negara, PKPU, hingga konsultasi klien daring.",
     features: [
-      "200 Draf Presisi Tinggi per bulan lintas 7 ruang kerja hukum",
-      "10 Naskah Akademik & Legal Opinion Multi-Bab per bulan",
-      "Multi-Workspace Tim (hingga 5 akun Advokat/Partner)",
-      "Profil Terverifikasi di Direktori Konsultasi (Skema 78% Mitra / 22% Platform)",
-      "Telaah Redline Risiko Kontrak & Alternatif Klausul Negosiasi",
+      "Multi-Workspace Tim lintas 7 ruang kerja hukum Indonesia",
+      "Kontrak Bilingual 2 Kolom (EN | ID) sesuai UU No. 24/2009 & Perpres No. 63/2019",
+      "Profil Terkurasi di Ekosistem Konsultasi Advokat Mitra",
+      "Daftar Pasal Berbahaya & Solusinya (Memo Redline Risiko .docx)",
+      "Brankas Privasi PII Pra-Inferensi (UU No. 27 Tahun 2022)",
       "Jejak Audit Tim & Riwayat Ekspor Terpusat",
     ],
-    ctaLabel: "Aktifkan Paket Kantor Hukum",
+    ctaLabel: "Jadwalkan Demo Firma",
     ctaHref: "/workspace?inst=lawfirm&mode=pro",
   },
   {
-    id: "enterprise",
+    id: "enterprise-custom",
     name: "Korporasi & Instansi (Enterprise Dedicated)",
     badge: "Dedicated Infrastructure & SLA",
-    price: "Mulai Rp 3.500.000",
-    period: "/ bulan",
+    tagline: "Penawaran Kustom Instansi",
     highlight: false,
     icon: Building2,
     description:
-      "Solusi penuh tata kelola untuk Divisi Legal Perusahaan, BUMN, Kementerian/Pemda, dan Lembaga Audit dengan kebutuhan kedaulatan data tinggi.",
+      "Solusi penuh tata kelola untuk Divisi Legal Perusahaan, BUMN, Kementerian/Pemda, dan Lembaga Audit dengan kebutuhan kedaulatan data tingkat tinggi.",
     features: [
-      "Opsi Private Dedicated Server (Data Center Indonesia)",
+      "Opsi Private Dedicated Server & Isolated VPC Data Center Indonesia",
       "Single Sign-On (SSO) & Kontrol Akses Berbasis Divisi",
-      "Dompet Kuota Konsultasi Korporasi (1 tagihan bulanan terpusat)",
+      "Akses Terintegrasi Ekosistem Konsultasi Advokat Mitra untuk Tim Internal",
       "Custom Kop Surat, Gaya Template & Standar Playbook Internal PT/Kementerian",
       "SLA Prioritas, Pelatihan Tim Legal & Onboarding Khusus",
-      "Dukungan Kepatuhan UU PDP No. 27 Tahun 2022 & Kontrak Bilingual EN|ID (UU 24/2009)",
+      "Dukungan Kepatuhan UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP)",
     ],
     ctaLabel: "Hubungi Tim Enterprise",
     ctaHref: "/keamanan#kontak-enterprise",
@@ -100,16 +93,15 @@ export default function PaketPage() {
           <div className="mx-auto max-w-6xl space-y-4">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-semibold text-[#BFDBFE]">
               <Landmark className="h-3.5 w-3.5" strokeWidth={1.75} />
-              Model Bisnis Berkelanjutan · Transparan Tanpa Biaya Tersembunyi
+              Program Akses Awal, Pilot Firma &amp; Kemitraan Institusional
             </span>
             <h1 className="max-w-3xl font-serif text-3xl font-bold tracking-tight sm:text-4xl">
-              Paket Langganan &amp; Monetisasi Ekosistem LexaNusa
+              Program Akses &amp; Kemitraan LexaNusa
             </h1>
             <p className="max-w-2xl text-sm leading-relaxed text-[#CBD5E1]">
-              Dirancang dengan struktur kuota presisi yang sehat untuk menjamin
-              kualitas dokumen setara Tier-1 Law Firm dan Kementerian, sekaligus
-              membuka kanal pendapatan tambahan bagi Advokat Mitra di seluruh
-              Indonesia.
+              Dirancang khusus untuk praktisi hukum, Kantor Hukum Tier-1,
+              korporasi, dan instansi pemerintahan di Indonesia dengan standar
+              keamanan dan tata kelola yang disesuaikan dengan skala organisasi.
             </p>
           </div>
         </section>
@@ -126,31 +118,30 @@ export default function PaketPage() {
                 Kementerian
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-[#475569]">
-                Kontrak Bilingual 2 Kolom (EN | ID sesuai UU 24/2009 &amp;
-                Perpres 63/2019), Smart Pre-Flight Intake, Brankas Privasi PII
-                sebelum AI, Memo Redline Risiko `.docx`, serta opsi Private
-                Dedicated Infrastructure.
+                Kontrak Bilingual 2 Kolom (EN | ID sesuai UU No. 24/2009 &amp;
+                Perpres No. 63/2019), kelengkapan data surat otomatis, Brankas
+                Privasi PII sebelum AI, Memo Redline Risiko Word, serta opsi
+                Private Dedicated Infrastructure.
               </p>
             </div>
             <div className="rounded-2xl border border-[#99F6E4] bg-white p-5 shadow-xs">
               <span className="inline-flex rounded-full bg-[#F0FDFA] px-2.5 py-0.5 text-[10px] font-bold text-[#0F766E]">
-                ENGINE 2 · MARKETPLACE KONSULTASI MITRA
+                ENGINE 2 · EKOSISTEM KONSULTASI MITRA
               </span>
               <h2 className="mt-2 text-base font-bold text-[#0B2545]">
                 LexaNusa Konsultasi Mitra — Untuk UMKM, Perorangan &amp;
                 Perusahaan
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-[#475569]">
-                Konsultasi transparan bersama Advokat Perseorangan &amp; Kantor
-                Hukum lintas 3 Kelompok / 20 Bidang dengan Penampungan Dana
-                &amp; Split-Settlement PJP Berizin Bank Indonesia serta
-                jembatan 1-klik ke Studio Berkas.
+                Ruang konsultasi terenkripsi bersama Advokat Perseorangan &amp;
+                Kantor Hukum lintas 3 Kelompok / 20 Bidang yang terhubung 1-klik
+                ke Studio Berkas untuk tindak lanjut dokumen resmi.
               </p>
             </div>
           </div>
         </section>
 
-        {/* 3-Tier Pricing Grid */}
+        {/* 3-Tier Access Programs Grid (ZERO Public Prices) */}
         <section className="mx-auto max-w-6xl px-4 py-10 sm:px-8">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             {TIERS.map((tier) => {
@@ -189,15 +180,12 @@ export default function PaketPage() {
                     <h2 className="mt-4 text-lg font-bold text-[#0B2545]">
                       {tier.name}
                     </h2>
-                    <div className="mt-2 flex items-baseline gap-1">
-                      <span className="text-2xl font-bold text-[#0B2545]">
-                        {tier.price}
-                      </span>
-                      <span className="text-xs font-medium text-[#64748B]">
-                        {tier.period}
+                    <div className="mt-2">
+                      <span className="inline-flex items-center rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-1 text-sm font-bold text-[#1D4ED8]">
+                        {tier.tagline}
                       </span>
                     </div>
-                    <p className="mt-2.5 text-xs leading-relaxed text-[#475569]">
+                    <p className="mt-3 text-xs leading-relaxed text-[#475569]">
                       {tier.description}
                     </p>
 
@@ -232,97 +220,52 @@ export default function PaketPage() {
             })}
           </div>
 
-          {/* Partner Consultation Revenue Split Strip */}
+          {/* Institutional Partner Program Card (ZERO Split Percentages) */}
           <div className="mt-10 rounded-2xl border border-[#BFDBFE] bg-white p-6 shadow-xs">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1D4ED8]">
-                  <Wallet className="h-4 w-4" strokeWidth={1.75} />
-                  Transparansi Ekosistem Konsultasi Advokat Mitra
+                  <Scale className="h-4 w-4" strokeWidth={1.75} />
+                  Program Kemitraan Founding Partner
                 </div>
                 <h3 className="font-serif text-xl font-bold text-[#0B2545]">
-                  Biaya Lisensi &amp; Infrastruktur Teknologi Platform (Sesuai KEAI)
+                  Program Kemitraan Advokat &amp; Kantor Hukum
                 </h3>
                 <p className="max-w-2xl text-xs leading-relaxed text-[#475569]">
-                  Mitra bebas menetapkan tarif konsultasi sendiri. Pembayaran
-                  klien diproses melalui{" "}
-                  <strong>
-                    Penampungan Dana &amp; Split-Settlement Penyedia Jasa
-                    Pembayaran (PJP) Berizin Bank Indonesia
-                  </strong>{" "}
-                  (arsitektur Midtrans/Xendit Split-Payment) dengan pencairan
-                  honorarium tercatat dalam{" "}
-                  <strong>H+1 s.d. H+2 Hari Kerja</strong>.
+                  LexaNusa mengundang Kantor Hukum dan Advokat berizin resmi
+                  (UU No. 18 Tahun 2003) untuk bergabung dalam Program Kemitraan
+                  Awal. Ketentuan kerja sama, tata kelola ruang konsultasi
+                  digital, dan mekanisme honorarium dibahas secara transparan
+                  pada tahap verifikasi dan onboarding mitra.
                 </p>
               </div>
               <Link
                 href="/konsultasi"
-                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0B2545] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#1D4ED8]"
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0B2545] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#1D4ED8]"
               >
                 Daftar Jadi Mitra Advokat
                 <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
               </Link>
             </div>
 
-            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-xl border border-[#DCE4EF] bg-[#F8FAFC] p-3.5">
-                <p className="text-[11px] font-semibold text-[#64748B]">
-                  Advokat Perseorangan
-                </p>
-                <p className="mt-1 text-base font-bold text-[#047857]">
-                  {CONSULTATION_FEE_SCHEDULE.individual.partnerSharePct}% Mitra
-                  <span className="ml-1.5 text-xs font-semibold text-[#475569]">
-                    / {CONSULTATION_FEE_SCHEDULE.individual.platformFeePct}% Platform
-                  </span>
-                </p>
-                <p className="mt-0.5 text-[11px] text-[#64748B]">
-                  Sesi Konsultasi 30 &amp; 60 Menit
-                </p>
+            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="flex items-center gap-2.5 rounded-xl border border-[#DCE4EF] bg-[#F8FAFC] p-3.5">
+                <Award className="h-5 w-5 shrink-0 text-[#1D4ED8]" />
+                <span className="text-xs font-bold text-[#0B2545]">
+                  Verifikasi KTPA &amp; BAS Resmi
+                </span>
               </div>
-
-              <div className="rounded-xl border border-[#DCE4EF] bg-[#F8FAFC] p-3.5">
-                <p className="text-[11px] font-semibold text-[#64748B]">
-                  Kantor Hukum (Law Firm)
-                </p>
-                <p className="mt-1 text-base font-bold text-[#047857]">
-                  {CONSULTATION_FEE_SCHEDULE.law_firm.partnerSharePct}% Mitra
-                  <span className="ml-1.5 text-xs font-semibold text-[#475569]">
-                    / {CONSULTATION_FEE_SCHEDULE.law_firm.platformFeePct}% Platform
-                  </span>
-                </p>
-                <p className="mt-0.5 text-[11px] text-[#64748B]">
-                  Sesi Konsultasi 30 &amp; 60 Menit
-                </p>
+              <div className="flex items-center gap-2.5 rounded-xl border border-[#DCE4EF] bg-[#F8FAFC] p-3.5">
+                <Lock className="h-5 w-5 shrink-0 text-[#047857]" />
+                <span className="text-xs font-bold text-[#0B2545]">
+                  Ruang Konsultasi Terenkripsi &amp; Terhubung ke Studio Berkas
+                </span>
               </div>
-
-              <div className="rounded-xl border border-[#DCE4EF] bg-[#F8FAFC] p-3.5">
-                <p className="text-[11px] font-semibold text-[#64748B]">
-                  Telaah &amp; Korporasi
-                </p>
-                <p className="mt-1 text-base font-bold text-[#047857]">
-                  {CONSULTATION_FEE_SCHEDULE.doc_review_corporate.partnerSharePct}% Mitra
-                  <span className="ml-1.5 text-xs font-semibold text-[#475569]">
-                    / {CONSULTATION_FEE_SCHEDULE.doc_review_corporate.platformFeePct}% Platform
-                  </span>
-                </p>
-                <p className="mt-0.5 text-[11px] text-[#64748B]">
-                  Telaah Dokumen &amp; Pendampingan
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF]/60 p-3.5">
-                <p className="text-[11px] font-semibold text-[#1D4ED8]">
-                  Biaya Admin &amp; Escrow Klien
-                </p>
-                <p className="mt-1 text-base font-bold text-[#0B2545]">
-                  {formatRupiahIdr(CLIENT_ESCROW_ADMIN_FEE_IDR)}
-                  <span className="ml-1 text-xs font-normal text-[#475569]">
-                    / transaksi
-                  </span>
-                </p>
-                <p className="mt-0.5 text-[11px] text-[#475569]">
-                  Pencairan H+1 s.d. H+2 Hari Kerja
-                </p>
+              <div className="flex items-center gap-2.5 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF]/60 p-3.5">
+                <ShieldCheck className="h-5 w-5 shrink-0 text-[#1D4ED8]" />
+                <span className="text-xs font-bold text-[#0B2545]">
+                  Penawaran Kemitraan Khusus Founding Partner
+                </span>
               </div>
             </div>
           </div>

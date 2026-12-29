@@ -15,6 +15,7 @@ export async function GET() {
   return NextResponse.json({
     status: "ok",
     app: "LexaNusa",
+    hasApiKey: aiConfigured,
     timestamp: new Date().toISOString(),
     services: {
       ai_configured: aiConfigured,

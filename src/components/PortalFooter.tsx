@@ -62,7 +62,7 @@ export function PortalFooter() {
               </li>
               <li>
                 <Link href="/paket" className="transition hover:text-white">
-                  Paket &amp; Monetisasi Enterprise
+                  Program Akses &amp; Kemitraan
                 </Link>
               </li>
               <li>

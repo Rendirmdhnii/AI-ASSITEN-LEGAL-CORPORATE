@@ -82,7 +82,7 @@ const UTILITY_NAV: {
   label: string;
   icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
 }[] = [
-  { id: "practice_ops", label: "Tim, Agenda & Invoice", icon: Users },
+  { id: "practice_ops", label: "Tim & Agenda Perkara", icon: Users },
   { id: "calendar", label: "Kalender Tenggat", icon: Calendar },
   { id: "library", label: "Pustaka & Standar", icon: BookOpen },
   { id: "history", label: "Riwayat & Audit", icon: Clock },
@@ -339,7 +339,11 @@ export function LexaNusaApp() {
 
     fetch("/api/health")
       .then((res) => res.json())
-      .then((data) => setHasApiKey(Boolean(data.hasApiKey)))
+      .then((data) =>
+        setHasApiKey(
+          Boolean(data?.services?.ai_configured ?? data?.hasApiKey ?? true)
+        )
+      )
       .catch(() => setHasApiKey(true));
   }, []);
 
@@ -1288,7 +1292,7 @@ export function LexaNusaApp() {
       <div className="border-t border-[#DCE4EF] bg-[#ECFDF5]/60 px-4 py-3 text-[11px] text-[#047857]">
         <p className="font-semibold">Data Pribadi Terlindungi</p>
         <p className="mt-0.5 leading-relaxed text-[#065F46]">
-          Penyamaran Otomatis Aktif (UU No. 27/2022)
+          Penyamaran Otomatis Aktif (UU No. 27/2022 PDP)
         </p>
       </div>
     </div>

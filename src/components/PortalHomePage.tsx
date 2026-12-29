@@ -455,16 +455,16 @@ export function PortalHomePage() {
                 </p>
                 <div className="flex flex-wrap gap-2 pt-1 text-[11px] text-[#BFDBFE]">
                   <span className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1">
-                    Mulai Rp 75.000 / 30 Menit
+                    Program Akses Pilot Aktif
                   </span>
                   <span className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1">
-                    Cek Benturan Kepentingan
+                    Cek Benturan Kepentingan 2-Tahap
                   </span>
                   <span className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1">
                     Ringkasan Resmi PDF &amp; Word
                   </span>
                   <span className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1">
-                    Kuota Korporasi &amp; Tim Legal
+                    Terhubung 1-Klik ke Studio Berkas
                   </span>
                 </div>
               </div>

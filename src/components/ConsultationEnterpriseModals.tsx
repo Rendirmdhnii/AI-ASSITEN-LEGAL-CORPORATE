@@ -16,7 +16,6 @@ import {
   type AdvocateApplicationRecord,
   type CorporateWalletState,
 } from "@/lib/consultation-store";
-import { formatRupiahIdr } from "@/lib/partner-lawyers";
 import {
   PRACTICE_GROUPS,
   derivePracticeGroups,
@@ -24,10 +23,6 @@ import {
   LEGAL_SPECIALTY_MAP,
   type LegalSpecialtyId,
 } from "@/lib/legal-practice-taxonomy";
-import {
-  CONSULTATION_FEE_SCHEDULE,
-  calculatePartnerPayout,
-} from "@/lib/consultation-pricing";
 import { triggerBlobDownload } from "@/lib/safe-download";
 
 export function CorporateWalletModal({
@@ -104,10 +99,10 @@ export function CorporateWalletModal({
             </div>
             <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-3.5">
               <p className="text-[11px] font-medium text-[#047857]">
-                Pagu Anggaran Bulanan
+                Status Program Akses
               </p>
               <p className="mt-1 text-base font-bold text-[#0B2545]">
-                {formatRupiahIdr(wallet.monthlyBudgetIdr)}
+                Program Pilot Aktif
               </p>
             </div>
           </div>
@@ -168,7 +163,7 @@ export function CorporateWalletModal({
                     <th className="px-3 py-2">Tanggal</th>
                     <th className="px-3 py-2">Departemen</th>
                     <th className="px-3 py-2">Advokat Mitra</th>
-                    <th className="px-3 py-2 text-right">Nilai</th>
+                    <th className="px-3 py-2 text-right">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#DCE4EF]">
@@ -184,8 +179,8 @@ export function CorporateWalletModal({
                           {u.ticketNumber}
                         </div>
                       </td>
-                      <td className="px-3 py-2 text-right font-semibold text-[#0B2545]">
-                        {formatRupiahIdr(u.valueIdr)}
+                      <td className="px-3 py-2 text-right font-semibold text-[#047857]">
+                        1 Sesi Kuota
                       </td>
                     </tr>
                   ))}
@@ -420,7 +415,7 @@ export function PartnerOnboardingModal({ onClose }: { onClose: () => void }) {
                       Advokat Perseorangan
                     </p>
                     <p className="text-[11px] text-[#475569]">
-                      Praktik Mandiri · tarif konsultasi langsung.
+                      Praktik Mandiri · konsultasi langsung.
                     </p>
                   </div>
                 </button>
@@ -511,164 +506,15 @@ export function PartnerOnboardingModal({ onClose }: { onClose: () => void }) {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block font-semibold text-[#0B2545]">
-                    Usulan Tarif 30 Menit (Rp)
-                  </label>
-                  <input
-                    type="number"
-                    min={50_000}
-                    step={10_000}
-                    value={rate30}
-                    onChange={(e) => setRate30(Number(e.target.value) || 0)}
-                    className="w-full rounded-lg border border-[#DCE4EF] px-3 py-2 text-[#0B2545]"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-[#0B2545]">
-                    Usulan Tarif 60 Menit (Rp)
-                  </label>
-                  <input
-                    type="number"
-                    min={100_000}
-                    step={10_000}
-                    value={rate60}
-                    onChange={(e) => setRate60(Number(e.target.value) || 0)}
-                    className="w-full rounded-lg border border-[#DCE4EF] px-3 py-2 text-[#0B2545]"
-                  />
-                </div>
+              {/* Institutional Partnership Terms Notice (ZERO Public Tariffs/Splits) */}
+              <div className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF]/60 p-3.5 text-xs leading-relaxed text-[#0B2545]">
+                <p className="font-bold">Ketentuan Kemitraan &amp; Honorarium:</p>
+                <p className="mt-1 text-[#334155]">
+                  Rincian skema kemitraan dan pengaturan honorarium akan
+                  disampaikan dan disepakati secara langsung oleh Tim Kemitraan
+                  LexaNusa pada tahap verifikasi mitra.
+                </p>
               </div>
-
-              {/* Live Earnings Simulator & Platform Technology Fee Schedule */}
-              {(() => {
-                const sim30 = calculatePartnerPayout({
-                  providerType,
-                  rateIdr: rate30,
-                  serviceKind: "chat_30",
-                });
-                const sim60 = calculatePartnerPayout({
-                  providerType,
-                  rateIdr: rate60,
-                  serviceKind: "chat_60",
-                });
-                return (
-                  <div className="space-y-3 rounded-xl border border-[#BFDBFE] bg-[#F8FAFC] p-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-xs font-bold text-[#0B2545]">
-                        Simulasi Honorarium Bersih &amp; Biaya Teknologi Platform
-                      </p>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                          providerType === "law_firm"
-                            ? "bg-[#EFF6FF] text-[#1D4ED8]"
-                            : "bg-[#F0FDFA] text-[#0F766E]"
-                        }`}
-                      >
-                        {providerType === "law_firm"
-                          ? "Kantor Hukum (Law Firm): 78% Mitra · 22% Biaya Platform"
-                          : "Advokat Perseorangan: 75% Mitra · 25% Biaya Platform"}
-                      </span>
-                    </div>
-
-                    {/* Live 30 & 60 min calculations */}
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <div className="rounded-lg border border-[#DCE4EF] bg-white p-2.5">
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
-                          Estimasi Sesi 30 Menit ({formatRupiahIdr(rate30)})
-                        </p>
-                        <p className="mt-1 text-sm font-bold text-[#047857]">
-                          {formatRupiahIdr(sim30.partnerNetIdr)}{" "}
-                          <span className="text-[10px] font-semibold text-[#475569]">
-                            bersih ({sim30.partnerSharePct}%)
-                          </span>
-                        </p>
-                        <p className="text-[10px] text-[#64748B]">
-                          Biaya Platform ({sim30.platformFeePct}%):{" "}
-                          {formatRupiahIdr(sim30.platformFeeIdr)}
-                        </p>
-                      </div>
-                      <div className="rounded-lg border border-[#DCE4EF] bg-white p-2.5">
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
-                          Estimasi Sesi 60 Menit ({formatRupiahIdr(rate60)})
-                        </p>
-                        <p className="mt-1 text-sm font-bold text-[#047857]">
-                          {formatRupiahIdr(sim60.partnerNetIdr)}{" "}
-                          <span className="text-[10px] font-semibold text-[#475569]">
-                            bersih ({sim60.partnerSharePct}%)
-                          </span>
-                        </p>
-                        <p className="text-[10px] text-[#64748B]">
-                          Biaya Platform ({sim60.platformFeePct}%):{" "}
-                          {formatRupiahIdr(sim60.platformFeeIdr)}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* 3-Row Skema Pembayaran & Biaya Teknologi Platform Table */}
-                    <div className="overflow-hidden rounded-lg border border-[#DCE4EF] bg-white">
-                      <table className="w-full text-left text-[11px]">
-                        <thead className="bg-[#F1F5F9] text-[#475569]">
-                          <tr>
-                            <th className="px-2.5 py-1.5 font-semibold">
-                              Skema Layanan
-                            </th>
-                            <th className="px-2.5 py-1.5 text-right font-semibold">
-                              Bagian Mitra
-                            </th>
-                            <th className="px-2.5 py-1.5 text-right font-semibold">
-                              Biaya Platform
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#F1F5F9]">
-                          <tr>
-                            <td className="px-2.5 py-1.5 text-[#0B2545]">
-                              {CONSULTATION_FEE_SCHEDULE.individual.label}
-                            </td>
-                            <td className="px-2.5 py-1.5 text-right font-bold text-[#047857]">
-                              {CONSULTATION_FEE_SCHEDULE.individual.partnerSharePct}% Mitra
-                            </td>
-                            <td className="px-2.5 py-1.5 text-right font-semibold text-[#475569]">
-                              {CONSULTATION_FEE_SCHEDULE.individual.platformFeePct}% Biaya Teknologi Platform
-                            </td>
-                          </tr>
-                          <tr>
-                            <td className="px-2.5 py-1.5 text-[#0B2545]">
-                              {CONSULTATION_FEE_SCHEDULE.law_firm.label}
-                            </td>
-                            <td className="px-2.5 py-1.5 text-right font-bold text-[#047857]">
-                              {CONSULTATION_FEE_SCHEDULE.law_firm.partnerSharePct}% Mitra
-                            </td>
-                            <td className="px-2.5 py-1.5 text-right font-semibold text-[#475569]">
-                              {CONSULTATION_FEE_SCHEDULE.law_firm.platformFeePct}% Biaya Teknologi Platform
-                            </td>
-                          </tr>
-                          <tr>
-                            <td className="px-2.5 py-1.5 text-[#0B2545]">
-                              {CONSULTATION_FEE_SCHEDULE.doc_review_corporate.label}
-                            </td>
-                            <td className="px-2.5 py-1.5 text-right font-bold text-[#047857]">
-                              {CONSULTATION_FEE_SCHEDULE.doc_review_corporate.partnerSharePct}% Mitra
-                            </td>
-                            <td className="px-2.5 py-1.5 text-right font-semibold text-[#475569]">
-                              {CONSULTATION_FEE_SCHEDULE.doc_review_corporate.platformFeePct}% Biaya Teknologi Platform
-                            </td>
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
-
-                    <p className="text-[11px] leading-relaxed text-[#475569]">
-                      Mitra bebas menentukan tarif konsultasi sendiri. Biaya
-                      Layanan Teknologi Platform mencakup akuisisi &amp;
-                      distribusi klien, infrastruktur ruang konsultasi
-                      multimedia, sistem Escrow, serta otomasi pencatatan dan
-                      pencairan honorarium.
-                    </p>
-                  </div>
-                );
-              })()}
 
               {/* KTPA & BAS Upload */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -706,25 +552,28 @@ export function PartnerOnboardingModal({ onClose }: { onClose: () => void }) {
                 </label>
               </div>
 
-              <div>
-                <label className="mb-1 block font-semibold text-[#0B2545]">
-                  Rekening Pencairan Honorarium
-                </label>
+              <label className="flex items-start gap-2 rounded-lg border border-[#DCE4EF] bg-[#F8FAFC] p-3 text-[11px] text-[#334155]">
                 <input
-                  type="text"
+                  type="checkbox"
                   required
-                  value={bankAccountInfo}
-                  onChange={(e) => setBankAccountInfo(e.target.value)}
-                  placeholder="Contoh: Bank Mandiri a.n. Adi Nugroho"
-                  className="w-full rounded-lg border border-[#DCE4EF] px-3 py-2 text-[#0B2545]"
+                  defaultChecked
+                  className="mt-0.5 rounded border-[#1D4ED8]"
                 />
-              </div>
+                <span>
+                  Saya menyatakan data profesi yang disampaikan benar sesuai UU
+                  No. 18 Tahun 2003 dan bersedia mengikuti proses verifikasi
+                  kemitraan LexaNusa.
+                </span>
+              </label>
 
               <button
                 type="submit"
-                className="w-full rounded-lg bg-[#1D4ED8] py-2.5 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+                disabled={submitting}
+                className="w-full rounded-lg bg-[#1D4ED8] py-2.5 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-60"
               >
-                Kirim Pendaftaran Mitra Advokat
+                {submitting
+                  ? "Mengirim Pendaftaran..."
+                  : "Kirim Pendaftaran Mitra Advokat"}
               </button>
             </form>
           )}

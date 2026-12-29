@@ -37,7 +37,6 @@ import {
   ZoomOut,
 } from "lucide-react";
 import type { PartnerLawyer } from "@/lib/partner-lawyers";
-import { formatRupiahIdr } from "@/lib/partner-lawyers";
 import {
   CONSULTATION_CHANNEL_NAME,
   ConsultationStore,
@@ -1924,11 +1923,11 @@ export function ConsultationRoom({
                         </p>
                       )}
                       <p>
-                        Tarif Sesi:{" "}
+                        Status Sesi:{" "}
                         <strong className="text-[#0B2545]">
                           {session.paymentMethod === "corporate_quota"
-                            ? "Kuota Korporasi (1 Kredit)"
-                            : formatRupiahIdr(session.totalIdr)}
+                            ? "Kuota Korporasi (Program Pilot)"
+                            : "Program Akses Pilot Aktif"}
                         </strong>
                       </p>
                     </div>

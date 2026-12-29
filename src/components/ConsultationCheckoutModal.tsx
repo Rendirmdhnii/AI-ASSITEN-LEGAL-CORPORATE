@@ -27,7 +27,6 @@ import {
 } from "@/lib/consultation-store";
 import { exportLegalPdf } from "@/lib/export-pdf";
 import {
-  formatRupiahIdr,
   type FirmAdvocateMember,
   type LawyerPricingPackage,
   type PartnerLawFirm,
@@ -234,57 +233,50 @@ export function ConsultationCheckoutModal({
       category: "letter",
       institutionHeader: {
         orgName: "LEXANUSA — PT DIGITAL NUSANTARA",
-        subLine: "Bukti Pembayaran & Tiket Konsultasi Advokat Mitra (Escrow)",
+        subLine: "Tiket Sesi Konsultasi Advokat Mitra (Program Pilot)",
         addressLine: "Platform Kerja & Konsultasi Hukum Indonesia",
       },
-      title: "BUKTI PEMBAYARAN & TIKET KONSULTASI ADVOKAT",
+      title: "TIKET SESI KONSULTASI ADVOKAT MITRA",
       documentNumber: `Nomor Tiket: ${sess.ticketNumber}`,
       metadataTable: [
-        { label: "Tanggal Transaksi", value: new Date(sess.startedAt).toLocaleString("id-ID") },
+        { label: "Tanggal Sesi", value: new Date(sess.startedAt).toLocaleString("id-ID") },
         { label: "Nama Klien", value: sess.clientName },
         { label: "Advokat Mitra", value: `${sess.lawyerName} (${sess.lawyerBar})` },
         { label: "Kantor Hukum", value: `${sess.lawyerFirm} — ${sess.lawyerCity}` },
-        { label: "Paket Layanan", value: `${sess.packageName} (${sess.durationMinutes} Menit)` },
+        { label: "Jenis Sesi", value: `${sess.packageName} (${sess.durationMinutes} Menit)` },
         { label: "Status Benturan Kepentingan", value: sess.conflictCheckStatus },
         {
-          label: "Metode Pembayaran",
-          value:
-            sess.paymentMethod === "corporate_quota"
-              ? "Kuota Korporasi (Enterprise Billing)"
-              : sess.paymentMethod.toUpperCase(),
+          label: "Status Akses",
+          value: "Program Akses Uji Coba / Pilot Aktif",
         },
       ],
       blocks: [
         {
           type: "table",
-          caption: "Rincian Biaya & Perlindungan Dana Escrow",
-          headers: ["Komponen", "Keterangan", "Jumlah (IDR)"],
+          caption: "Ringkasan Sesi Konsultasi & Kepatuhan",
+          headers: ["Komponen", "Keterangan", "Status"],
           rows: [
-            ["Tarif Konsultasi Advokat", sess.packageName, formatRupiahIdr(sess.lawyerFeeIdr)],
-            ["Biaya Layanan & Escrow Platform", "Enkripsi & jaminan pengembalian 100%", formatRupiahIdr(sess.platformFeeIdr)],
+            ["Layanan Konsultasi", sess.packageName, `${sess.durationMinutes} Menit`],
+            ["Perlindungan Sesi", "Enkripsi sesi & kerahasiaan klien–advokat", "Aktif"],
             [
-              "Total Pembayaran",
-              sess.paymentMethod === "corporate_quota"
-                ? "Dipotong 1 Kuota Korporasi"
-                : "Lunas (Ditahan di Rekening Escrow)",
-              sess.paymentMethod === "corporate_quota"
-                ? "1 Kuota Korporasi"
-                : formatRupiahIdr(sess.totalIdr),
+              "Akses Sesi",
+              "Akses Sesi Uji Coba / Pilot Aktif",
+              "Terkonfirmasi",
             ],
           ],
-          columnWidthsPercent: [35, 40, 25],
+          columnWidthsPercent: [35, 45, 20],
         },
         {
           type: "callout",
-          title: "Jaminan Kerahasiaan & Escrow",
+          title: "Jaminan Kerahasiaan Klien–Advokat",
           tone: "info",
-          text: "Sesi ini dilindungi Rahasia Klien–Advokat sesuai Pasal 19 UU No. 18 Tahun 2003 tentang Advokat dan UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi. Dana ditahan aman di rekening penampung dan dikembalikan 100% apabila advokat tidak merespons dalam 5 menit.",
+          text: "Sesi ini dilindungi Rahasia Klien–Advokat sesuai Pasal 19 UU No. 18 Tahun 2003 tentang Advokat dan UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi.",
         },
       ],
       signatures: [],
       missingPlaceholders: [],
     };
-    await exportLegalPdf(ast, `Bukti_Konsultasi_${sess.ticketNumber}.pdf`);
+    await exportLegalPdf(ast, `Tiket_Konsultasi_${sess.ticketNumber}.pdf`);
   };
 
   return (
@@ -326,9 +318,9 @@ export function ConsultationCheckoutModal({
         {!confirmedSession && (
           <div className="grid shrink-0 grid-cols-3 border-b border-[#DCE4EF] bg-white px-5 py-2.5 text-[11px]">
             {[
-              { n: 1, label: "1. Profil & Tarif" },
+              { n: 1, label: "1. Profil & Jenis Sesi" },
               { n: 2, label: "2. Kasus & Cek Benturan" },
-              { n: 3, label: "3. Escrow & Mulai" },
+              { n: 3, label: "3. Konfirmasi & Mulai" },
             ].map((s) => (
               <div
                 key={s.n}
@@ -513,10 +505,9 @@ export function ConsultationCheckoutModal({
                             </p>
                           </div>
                           <div className="shrink-0 text-right">
-                            <p className="text-xs font-bold text-[#1D4ED8]">
-                              {formatRupiahIdr(adv.pricingPackages[0].priceIdr)}
-                            </p>
-                            <p className="text-[10px] text-[#64748B]">/ 30 mnt</p>
+                            <span className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-bold text-[#047857]">
+                              Tersedia
+                            </span>
                           </div>
                         </button>
                       );
@@ -525,12 +516,12 @@ export function ConsultationCheckoutModal({
                 </div>
               )}
 
-              {/* 2 or 3. Selectable Transparent Pricing Packages for Chosen Advocate */}
+              {/* 2 or 3. Selectable Session Duration & Format (ZERO Public Tariffs) */}
               <div className="space-y-2">
                 <p className="text-xs font-bold text-[#0B2545]">
                   {lawyer.providerType === "individual"
-                    ? `2. Pilih Paket Tarif Konsultasi (${selectedAdvocate.name}):`
-                    : `3. Pilih Paket Tarif Konsultasi (${selectedAdvocate.name}):`}
+                    ? `2. Pilih Durasi & Jenis Sesi (${selectedAdvocate.name}):`
+                    : `3. Pilih Durasi & Jenis Sesi (${selectedAdvocate.name}):`}
                 </p>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {selectedAdvocate.pricingPackages.map((pkg) => {
@@ -559,15 +550,13 @@ export function ConsultationCheckoutModal({
                             {pkg.description}
                           </p>
                         </div>
-                        <div className="mt-3 flex items-baseline justify-between border-t border-[#DCE4EF] pt-2">
-                          <span className="text-sm font-bold text-[#1D4ED8]">
-                            {formatRupiahIdr(pkg.priceIdr)}
+                        <div className="mt-3 flex items-center justify-between border-t border-[#DCE4EF] pt-2">
+                          <span className="text-[11px] font-bold text-[#047857]">
+                            Akses Sesi Uji Coba / Pilot
                           </span>
-                          {!pkg.isCustomQuote && (
-                            <span className="text-[10px] text-[#64748B]">
-                              + layanan {formatRupiahIdr(pkg.platformFeeIdr)}
-                            </span>
-                          )}
+                          <span className="text-[10px] text-[#64748B]">
+                            {pkg.durationMinutes} Menit
+                          </span>
                         </div>
                       </button>
                     );
@@ -685,128 +674,44 @@ export function ConsultationCheckoutModal({
             </div>
           ) : (
             <div className="space-y-4">
-              {/* Cost Breakdown */}
+              {/* Pilot / Executive Demo Notice (ZERO Public Prices) */}
+              <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-4 text-xs">
+                <p className="font-bold text-[#065F46]">
+                  Akses Sesi Uji Coba / Pilot Aktif — Tanpa Biaya pada Tahap
+                  Demonstrasi
+                </p>
+                <p className="mt-1.5 leading-relaxed text-[#065F46]">
+                  Ketentuan biaya konsultasi komersial akan diaktifkan bersama
+                  mitra pada tahap peluncuran penuh. Sesi ini tetap menggunakan
+                  ruang konsultasi terkunci token terenkripsi, penyimpanan
+                  media privat, dan jembatan 1-klik ke Studio Berkas.
+                </p>
+              </div>
+
               <div className="rounded-xl border border-[#DCE4EF] bg-[#F8FAFC] p-4 text-xs">
                 <p className="font-bold text-[#0B2545]">
-                  Rincian Pembayaran — {selectedPkg.name}
+                  Ringkasan Sesi Konsultasi
                 </p>
                 <dl className="mt-2.5 space-y-1.5">
                   <div className="flex justify-between">
-                    <dt className="text-[#475569]">Tarif Advokat Mitra</dt>
+                    <dt className="text-[#475569]">Advokat / Mitra</dt>
                     <dd className="font-semibold text-[#0B2545]">
-                      {formatRupiahIdr(selectedPkg.priceIdr)}
+                      {selectedAdvocate.name}
                     </dd>
                   </div>
                   <div className="flex justify-between">
-                    <dt className="text-[#475569]">
-                      Biaya Admin &amp; Penampungan Dana PJP Berizin BI
-                    </dt>
+                    <dt className="text-[#475569]">Durasi &amp; Jenis Sesi</dt>
                     <dd className="font-semibold text-[#0B2545]">
-                      {formatRupiahIdr(payoutBreakdown.clientEscrowAdminFeeIdr)}
+                      {selectedPkg.name}
                     </dd>
                   </div>
-                  <div className="flex justify-between border-t border-[#DCE4EF] pt-2 text-sm">
-                    <dt className="font-bold text-[#0B2545]">Total Tagihan</dt>
-                    <dd className="font-bold text-[#1D4ED8]">
-                      {paymentMethod === "corporate_quota"
-                        ? "1 Kuota Korporasi (Rp 0)"
-                        : formatRupiahIdr(totalIdr)}
+                  <div className="flex justify-between">
+                    <dt className="text-[#475569]">Status Akses</dt>
+                    <dd className="font-bold text-[#047857]">
+                      Program Pilot / Uji Coba
                     </dd>
                   </div>
                 </dl>
-              </div>
-
-              {/* Payment Method Selector */}
-              <div className="space-y-2">
-                <p className="text-xs font-bold text-[#0B2545]">
-                  Penampungan Dana &amp; Split-Settlement via Penyedia Jasa
-                  Pembayaran (PJP) Berizin Bank Indonesia:
-                </p>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {[
-                    {
-                      id: "qris" as const,
-                      label: "QRIS Instan",
-                      desc: "Scan dari seluruh mobile banking & e-wallet",
-                      icon: CreditCard,
-                    },
-                    {
-                      id: "virtual_account" as const,
-                      label: "Virtual Account",
-                      desc: "BCA, Mandiri, BNI, BRI (Verifikasi Otomatis)",
-                      icon: Building2,
-                    },
-                    {
-                      id: "ewallet" as const,
-                      label: "E-Wallet",
-                      desc: "GoPay, OVO, DANA, ShopeePay",
-                      icon: Wallet,
-                    },
-                    {
-                      id: "corporate_quota" as const,
-                      label: `Kuota Korporasi (${remainingQuota} Sisa)`,
-                      desc: wallet.companyName,
-                      icon: ShieldCheck,
-                      disabled: remainingQuota <= 0,
-                    },
-                  ].map((m) => {
-                    const Icon = m.icon;
-                    const active = paymentMethod === m.id;
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        disabled={m.disabled}
-                        onClick={() => setPaymentMethod(m.id)}
-                        className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition disabled:opacity-50 ${
-                          active
-                            ? "border-[#1D4ED8] bg-[#EFF6FF] ring-1 ring-[#1D4ED8]"
-                            : "border-[#DCE4EF] bg-white hover:border-[#93C5FD]"
-                        }`}
-                      >
-                        <Icon
-                          className="mt-0.5 h-4 w-4 shrink-0 text-[#1D4ED8]"
-                          strokeWidth={1.8}
-                        />
-                        <div>
-                          <p className="text-xs font-bold text-[#0B2545]">
-                            {m.label}
-                          </p>
-                          <p className="text-[11px] text-[#475569]">{m.desc}</p>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {paymentMethod === "corporate_quota" && (
-                  <div className="rounded-lg border border-[#DCE4EF] bg-[#F8FAFC] p-3">
-                    <label className="mb-1 block text-[11px] font-semibold text-[#0B2545]">
-                      Alokasi Departemen (Enterprise Billing):
-                    </label>
-                    <select
-                      value={selectedDept}
-                      onChange={(e) => setSelectedDept(e.target.value)}
-                      className="w-full rounded-lg border border-[#DCE4EF] bg-white px-2.5 py-1.5 text-xs text-[#0B2545]"
-                    >
-                      {wallet.departmentAllocations.map((d) => (
-                        <option key={d.department} value={d.department}>
-                          {d.department} (Terpakai {d.used}/{d.allocated})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-              </div>
-
-              {/* Escrow Guarantee Banner */}
-              <div className="flex items-start gap-2.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-3 text-xs text-[#065F46]">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-                <p className="leading-relaxed">
-                  <strong>Jaminan Rekening Penampung (Escrow):</strong> Dana
-                  ditahan aman hingga sesi berlangsung. Pengembalian otomatis
-                  100% apabila advokat mitra tidak merespons dalam 5 menit.
-                </p>
               </div>
             </div>
           )}
@@ -852,7 +757,7 @@ export function ConsultationCheckoutModal({
                 }}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50"
               >
-                Lanjut ke Pembayaran Escrow
+                Lanjut ke Konfirmasi Sesi
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             )}
@@ -864,7 +769,7 @@ export function ConsultationCheckoutModal({
                 className="btn-tactile inline-flex items-center gap-1.5 rounded-lg bg-[#047857] px-4 py-2 text-xs font-semibold text-white hover:bg-[#065F46]"
               >
                 <Clock className="h-3.5 w-3.5" />
-                Konfirmasi &amp; Masuk Ruang Konsultasi
+                Mulai Ruang Konsultasi Sekarang
               </button>
             )}
           </div>

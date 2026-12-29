@@ -81,9 +81,12 @@ export function hasAnyAiProviderConfigured(): boolean {
   return (
     hasDirectAnthropicConfigured() ||
     hasGatewayConfigured() ||
+    Boolean(process.env.OPENAI_API_KEY?.trim()) ||
     Boolean(process.env.GEMINI_API_KEY?.trim())
   );
 }
+
+export const isAiConfigured = hasAnyAiProviderConfigured;
 
 /**
  * Direct Anthropic Messages API call with `cache_control: { type: "ephemeral" }`

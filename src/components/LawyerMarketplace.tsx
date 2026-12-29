@@ -34,7 +34,6 @@ import {
 } from "@/lib/legal-practice-taxonomy";
 import {
   ALL_PARTNER_PROVIDERS,
-  formatRupiahIdr,
   type PartnerLawFirm,
   type ProviderType,
 } from "@/lib/partner-lawyers";
@@ -51,12 +50,7 @@ import {
 } from "@/components/ConsultationEnterpriseModals";
 import { ConsultationRoom } from "@/components/ConsultationRoom";
 
-type SortMode =
-  | "rekomendasi"
-  | "tarif_terendah"
-  | "tarif_tertinggi"
-  | "pengalaman"
-  | "rating";
+type SortMode = "rekomendasi" | "pengalaman" | "rating";
 
 interface LawyerMarketplaceProps {
   onRoomActiveChange?: (active: boolean) => void;
@@ -206,12 +200,6 @@ export function LawyerMarketplace({
 
     const sorted = [...list];
     sorted.sort((a, b) => {
-      if (sortMode === "tarif_terendah") {
-        return a.pricingPackages[0].priceIdr - b.pricingPackages[0].priceIdr;
-      }
-      if (sortMode === "tarif_tertinggi") {
-        return b.pricingPackages[0].priceIdr - a.pricingPackages[0].priceIdr;
-      }
       if (sortMode === "pengalaman") {
         return b.experienceYears - a.experienceYears;
       }
@@ -414,12 +402,12 @@ export function LawyerMarketplace({
               {
                 icon: Building2,
                 title: `${lawFirmCount} Kantor Hukum · ${soloCount} Advokat Perseorangan`,
-                desc: "Pilih tim firma lintas bidang atau praktik mandiri bertarif langsung.",
+                desc: "Pilih tim firma lintas bidang atau praktik mandiri terkurasi.",
               },
               {
                 icon: CheckCircle2,
-                title: "Tarif Konsultasi Transparan",
-                desc: "Lihat honorarium per advokat sejak awal beserta invoice PDF.",
+                title: "Program Akses Pilot & Uji Coba",
+                desc: "Ruang konsultasi aktif untuk demonstrasi tanpa biaya awal.",
               },
               {
                 icon: Lock,
@@ -563,8 +551,6 @@ export function LawyerMarketplace({
                 className="rounded-xl border border-[#DCE4EF] bg-white px-3 py-2 text-xs font-semibold text-[#0B2545] outline-none focus:border-[#1D4ED8]"
               >
                 <option value="rekomendasi">Rekomendasi &amp; Relevansi</option>
-                <option value="tarif_terendah">Tarif Terendah</option>
-                <option value="tarif_tertinggi">Tarif Tertinggi</option>
                 <option value="pengalaman">Pengalaman Terlama</option>
                 <option value="rating">Rating Tertinggi</option>
               </select>
@@ -1036,31 +1022,17 @@ export function LawyerMarketplace({
                     )}
                   </div>
 
-                  {/* Transparent Pricing Strip & CTA */}
+                  {/* Availability Status Strip (ZERO Public Tariffs) & CTA */}
                   <div className="mt-4 space-y-3 border-t border-[#F1F5F9] pt-3.5">
-                    <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#DCE4EF] bg-[#F8FAFC] p-2.5">
-                      <div>
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
-                          Tarif Konsultasi (30 Mnt)
-                        </p>
-                        <p className="text-sm font-bold text-[#0B2545]">
-                          {isSolo ? "" : "Mulai "}
-                          {formatRupiahIdr(pkg30.priceIdr)}
-                        </p>
-                      </div>
-                      <div className="border-l border-[#DCE4EF] pl-2.5">
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
-                          Telaah 1 Dokumen
-                        </p>
-                        <p
-                          className={`text-sm font-bold ${
-                            isSolo ? "text-[#0F766E]" : "text-[#1D4ED8]"
-                          }`}
-                        >
-                          {isSolo ? "" : "Mulai "}
-                          {formatRupiahIdr(pkgDoc.priceIdr)}
-                        </p>
-                      </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DCE4EF] bg-[#F8FAFC] px-3 py-2.5 text-xs">
+                      <span className="font-semibold text-[#0B2545]">
+                        {isSolo
+                          ? "Sesi 30 & 60 Menit · Jadwal Tersedia"
+                          : "Tim Lintas Bidang · Tersedia"}
+                      </span>
+                      <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[10px] font-bold text-[#047857]">
+                        Sesi Pilot / Uji Coba Aktif
+                      </span>
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -1076,7 +1048,7 @@ export function LawyerMarketplace({
                         className="flex-1 rounded-xl border border-[#DCE4EF] bg-white px-3 py-2 text-xs font-semibold text-[#0B2545] transition hover:bg-[#F4F7FB]"
                       >
                         {isSolo
-                          ? "Lihat Profil & Tarif"
+                          ? "Lihat Profil Advokat"
                           : "Lihat Profil Firma & Tim"}
                       </button>
                       <button

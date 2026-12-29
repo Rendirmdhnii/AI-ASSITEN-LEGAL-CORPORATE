@@ -595,13 +595,13 @@ export function PortalHeader() {
             Konsultasi Advokat
           </Link>
 
-          {/* 5. Paket */}
+          {/* 5. Program Akses */}
           <Link
             href="/paket"
             onClick={() => setOpenMenu(null)}
             className="rounded-lg px-3 py-2 text-xs font-medium text-[#475569] transition hover:bg-[#F4F7FB] hover:text-[#0B2545]"
           >
-            Paket
+            Program Akses
           </Link>
 
           {/* 6. Keamanan & Kepatuhan */}
@@ -774,7 +774,7 @@ export function PortalHeader() {
                   { label: "Klinik Tanya Jawab Hukum", href: "/klinik" },
                   { label: "Pusat Data Peraturan RI", href: "/pusat-data" },
                   { label: "Katalog Produk & Roadmap", href: "/produk" },
-                  { label: "Paket & Monetisasi Enterprise", href: "/paket" },
+                  { label: "Program Akses & Kemitraan", href: "/paket" },
                   { label: "Keamanan & Kepatuhan (UU PDP)", href: "/keamanan" },
                 ].map((link) => (
                   <Link
