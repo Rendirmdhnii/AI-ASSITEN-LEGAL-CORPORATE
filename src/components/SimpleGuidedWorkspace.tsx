@@ -40,8 +40,13 @@ import { buildCitationScorecard } from "@/lib/citation-scorecard";
 import {
   DOCUMENT_INTAKE_SCHEMAS,
   buildStructuredIntakePrompt,
-  type IntakeSchemaId,
 } from "@/lib/document-intake-schemas";
+import {
+  SIMPLE_DOC_PRESETS,
+  type GovSubTypeId,
+  type SimpleDocPreset,
+  type SimpleDocPresetId,
+} from "@/lib/simple-doc-presets";
 import { plainTextToDocumentAST } from "@/lib/document-normalizer";
 import { exportLegalDocx } from "@/lib/export-docx";
 import { exportLegalPdf } from "@/lib/export-pdf";
@@ -51,83 +56,19 @@ import { streamDraftEndpoint } from "@/lib/stream-client";
 import type { LegalDocumentAST } from "@/types/document-ast";
 import type { ContractAnalysisResult } from "@/types/legal";
 
-interface SimpleDocChoice {
-  id: string;
-  label: string;
-  desc: string;
-  schemaId: IntakeSchemaId;
-  docTypeHint: string;
-  supportsBilingual?: boolean;
-  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
-}
-
-const SIMPLE_DOC_CHOICES: SimpleDocChoice[] = [
-  {
-    id: "somasi",
-    label: "Surat Somasi / Teguran",
-    desc: "Teguran resmi untuk keterlambatan pembayaran, utang, atau ingkar janji.",
-    schemaId: "formal_letter_somasi",
-    docTypeHint: "Surat Somasi / Teguran Hukum",
-    icon: FileText,
-  },
-  {
-    id: "kontrak",
-    label: "Kontrak / Perjanjian Kerja Sama",
-    desc: "Perjanjian bisnis, bagi hasil, sewa menyewa, jual beli, atau vendor.",
-    schemaId: "contract_agreement",
-    docTypeHint: "Perjanjian Kerja Sama / Bagi Hasil",
-    supportsBilingual: true,
-    icon: FileCheck2,
-  },
-  {
-    id: "kuasa",
-    label: "Surat Kuasa Khusus",
-    desc: "Pemberian kuasa resmi kepada Advokat untuk mewakili perkara di pengadilan.",
-    schemaId: "surat_kuasa",
-    docTypeHint: "Surat Kuasa Khusus",
-    icon: PenLine,
-  },
-  {
-    id: "pleidoi",
-    label: "Pleidoi / Nota Pembelaan",
-    desc: "Nota pembelaan terdakwa di Pengadilan Negeri lengkap dengan Petitum.",
-    schemaId: "pleidoi",
-    docTypeHint: "Gugatan / Jawaban / Memori Pengadilan",
-    icon: Scale,
-  },
-  {
-    id: "gugatan",
-    label: "Gugatan / Jawaban Pengadilan",
-    desc: "Gugatan perdata, PTUN, PHI, atau jawaban & eksepsi perkara.",
-    schemaId: "gugatan_perdata_tun_phi",
-    docTypeHint: "Gugatan / Jawaban / Memori Pengadilan",
-    icon: Scale,
-  },
-  {
-    id: "akta",
-    label: "Konsep Akta Notaris / PPAT (PPJB, AJB, PT)",
-    desc: "Rancangan akta tanah/bangunan atau pendirian PT standar UUJN (margin 4 cm).",
-    schemaId: "notarial_deed",
-    docTypeHint: "Konsep Akta Notaris / PPAT (PPJB / AJB / PT)",
-    icon: Building2,
-  },
-  {
-    id: "sk_na",
-    label: "SK Pejabat / Peraturan / Naskah Akademik",
-    desc: "Naskah dinas Kementerian/Pemda standar UU No. 12/2011 (Bookman Old Style).",
-    schemaId: "government_decree_sk",
-    docTypeHint: "Surat Keputusan (SK) / Naskah Dinas",
-    icon: Landmark,
-  },
-  {
-    id: "bebas",
-    label: "Dokumen Lainnya (Tulis Bebas)",
-    desc: "Ceritakan surat atau laporan hukum apa pun yang Bapak/Ibu perlukan.",
-    schemaId: "contract_agreement",
-    docTypeHint: "Sesuaikan Otomatis dari Instruksi",
-    icon: BookOpen,
-  },
-];
+const PRESET_ICON_MAP: Record<
+  SimpleDocPresetId,
+  React.ComponentType<{ className?: string; strokeWidth?: number }>
+> = {
+  somasi: FileText,
+  kontrak: FileCheck2,
+  surat_kuasa: PenLine,
+  sk_peraturan_na: Landmark,
+  pleidoi: Scale,
+  gugatan: Scale,
+  akta_notaris: Building2,
+  lainnya: BookOpen,
+};
 
 const DEMO_SAMPLE_SOMASI_AST: LegalDocumentAST = {
   stylePreset: "klasik_hukum",
@@ -238,9 +179,10 @@ export function SimpleGuidedWorkspace({
   );
 
   // Draft Flow State
-  const [selectedChoice, setSelectedChoice] = useState<SimpleDocChoice>(
-    SIMPLE_DOC_CHOICES[0]
+  const [selectedPreset, setSelectedPreset] = useState<SimpleDocPreset>(
+    SIMPLE_DOC_PRESETS[0]
   );
+  const [govSubType, setGovSubType] = useState<GovSubTypeId>("sk");
   const [bilingualEnabled, setBilingualEnabled] = useState(false);
   const [storyText, setStoryText] = useState("");
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
@@ -293,9 +235,41 @@ export function SimpleGuidedWorkspace({
     };
   }, []);
 
+  const effectiveSchemaId = useMemo(() => {
+    if (selectedPreset.supportsGovSubTypes && selectedPreset.subTypeSchemas) {
+      return selectedPreset.subTypeSchemas[govSubType];
+    }
+    return selectedPreset.schemaId;
+  }, [selectedPreset, govSubType]);
+
+  const effectiveDocTypeHint = useMemo(() => {
+    if (selectedPreset.supportsGovSubTypes && selectedPreset.subTypeDocHints) {
+      return selectedPreset.subTypeDocHints[govSubType];
+    }
+    return selectedPreset.docTypeHint;
+  }, [selectedPreset, govSubType]);
+
+  const effectivePlaceholder = useMemo(() => {
+    if (
+      selectedPreset.supportsGovSubTypes &&
+      selectedPreset.subTypePlaceholders
+    ) {
+      return selectedPreset.subTypePlaceholders[govSubType];
+    }
+    return selectedPreset.textareaPlaceholder;
+  }, [selectedPreset, govSubType]);
+
   const activeSchema = useMemo(
-    () => DOCUMENT_INTAKE_SCHEMAS[selectedChoice.schemaId],
-    [selectedChoice.schemaId]
+    () => DOCUMENT_INTAKE_SCHEMAS[effectiveSchemaId],
+    [effectiveSchemaId]
+  );
+
+  const filledFieldsCount = useMemo(
+    () =>
+      selectedPreset.fields.filter(
+        (f) => (fieldValues[f.key] ?? "").trim().length > 0
+      ).length,
+    [selectedPreset.fields, fieldValues]
   );
 
   const citationSummary = useMemo(() => {
@@ -395,7 +369,7 @@ export function SimpleGuidedWorkspace({
     try {
       const fd = new FormData();
       fd.append("file", file);
-      fd.append("schemaId", selectedChoice.schemaId);
+      fd.append("schemaId", effectiveSchemaId);
       const res = await fetch("/api/intake-extract", {
         method: "POST",
         body: fd,
@@ -403,6 +377,7 @@ export function SimpleGuidedWorkspace({
       const data = (await res.json().catch(() => null)) as {
         fields?: Record<string, string>;
         extractedCount?: number;
+        summary?: string;
         error?: string;
       } | null;
       if (!res.ok) {
@@ -413,9 +388,28 @@ export function SimpleGuidedWorkspace({
         return;
       }
       if (data?.fields) {
-        setFieldValues((prev) => ({ ...prev, ...data.fields }));
+        const extractedEntries = Object.entries(data.fields).filter(
+          ([, v]) => typeof v === "string" && v.trim().length > 0
+        );
+        const mappedFields: Record<string, string> = { ...data.fields };
+        // Also map extracted values sequentially onto the 4 visible preset fields if keys differ
+        selectedPreset.fields.forEach((pf, idx) => {
+          if (!mappedFields[pf.key] && extractedEntries[idx]) {
+            mappedFields[pf.key] = extractedEntries[idx][1];
+          }
+        });
+        setFieldValues((prev) => ({ ...prev, ...mappedFields }));
+        if (extractedEntries.length > 0 && !storyText.trim()) {
+          const autoSummary = extractedEntries
+            .slice(0, 6)
+            .map(([k, v]) => `${k.replace(/_/g, " ")}: ${v}`)
+            .join("; ");
+          setStoryText(
+            `Buatkan ${selectedPreset.cardLabel} berdasarkan berkas "${file.name}" dengan data: ${autoSummary}.`
+          );
+        }
         setSourceNotice(
-          `Berhasil mengisi ${data.extractedCount ?? Object.keys(data.fields).length} bagian otomatis dari "${file.name}".`
+          `Berhasil mengisi ${data.extractedCount ?? extractedEntries.length} bagian otomatis dari "${file.name}".`
         );
       }
     } catch {
@@ -440,10 +434,22 @@ export function SimpleGuidedWorkspace({
     const useBilingual = Boolean(forceBilingual ?? bilingualEnabled);
     const baseInstruction =
       storyText.trim() ||
-      `Buatkan ${selectedChoice.label} yang lengkap, rapi, dan formal sesuai hukum Indonesia.`;
+      `Buatkan ${effectiveDocTypeHint} yang lengkap, rapi, dan formal sesuai hukum Indonesia.`;
+
+    const presetFieldLines = selectedPreset.fields
+      .map((f) => {
+        const val = (fieldValues[f.key] ?? "").trim();
+        return val ? `- ${f.label}: ${val}` : "";
+      })
+      .filter(Boolean);
+
+    const enrichedBase =
+      presetFieldLines.length > 0
+        ? `${baseInstruction}\n\n[DATA WAJIB DOKUMEN]\n${presetFieldLines.join("\n")}`
+        : baseInstruction;
 
     const structuredPrompt = buildStructuredIntakePrompt(
-      baseInstruction,
+      enrichedBase,
       activeSchema,
       fieldValues
     );
@@ -464,8 +470,17 @@ export function SimpleGuidedWorkspace({
           mode: "custom",
           preferredTier: "pro",
           customPrompt: vault.maskedText,
-          documentTypeHint: selectedChoice.docTypeHint,
-          institution: "perusahaan",
+          documentTypeHint: effectiveDocTypeHint,
+          institution:
+            selectedPreset.id === "sk_peraturan_na"
+              ? "pemerintahan"
+              : selectedPreset.id === "akta_notaris"
+                ? "notaris_ppat"
+                : selectedPreset.id === "pleidoi" ||
+                    selectedPreset.id === "gugatan" ||
+                    selectedPreset.id === "surat_kuasa"
+                  ? "lawfirm"
+                  : "perusahaan",
         },
         onStatus: (txt) => setStreamStatus(txt),
         onDelta: () => undefined,
@@ -490,7 +505,7 @@ export function SimpleGuidedWorkspace({
       const title =
         data.documentTitle && !/deteksi otomatis/i.test(data.documentTitle)
           ? data.documentTitle
-          : selectedChoice.label;
+          : selectedPreset.cardLabel;
 
       const biAst = useBilingual
         ? buildBilingualContractAST(restoredMd, {
@@ -652,7 +667,13 @@ export function SimpleGuidedWorkspace({
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-10">
+      <main
+        className={
+          flow === "draft" && draftStep === 2
+            ? "w-full"
+            : "mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-10"
+        }
+      >
         {/* ============================================================ */}
         {/* HOME SCREEN: 3 LARGE UNMISTAKABLE ACTION CARDS               */}
         {/* ============================================================ */}
@@ -662,7 +683,7 @@ export function SimpleGuidedWorkspace({
               <p className="text-sm font-bold uppercase tracking-wider text-[#1D4ED8]">
                 Mode Mudah · Tanpa Istilah Rumit
               </p>
-              <h1 className="font-serif text-3xl font-bold text-[#0F172A] sm:text-4xl">
+              <h1 className="font-sans text-3xl font-bold tracking-tight text-[#0F172A] sm:text-4xl">
                 Apa yang ingin Bapak/Ibu kerjakan hari ini?
               </h1>
               <p className="mx-auto max-w-2xl text-base text-[#334155]">
@@ -777,62 +798,97 @@ export function SimpleGuidedWorkspace({
         {/* FLOW A: 3-STEP GUIDED WIZARD — BUAT SURAT / DOKUMEN BARU     */}
         {/* ============================================================ */}
         {flow === "draft" && (
-          <div className="space-y-6">
-            {/* Step Progress Header + Large Back Button */}
-            <div className="flex flex-col gap-4 rounded-2xl border border-[#CBD5E1] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-              <button
-                type="button"
-                onClick={() => {
-                  if (draftStep === 1) setFlow("home");
-                  else if (draftStep === 2) setDraftStep(1);
-                  else setDraftStep(2);
-                }}
-                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-4 py-2.5 text-sm font-bold text-[#0F172A] hover:bg-[#E2E8F0]"
+          <div className={draftStep === 2 ? "" : "space-y-6"}>
+            {/* Compact Single-Row Top Stepper Bar */}
+            <div
+              className={
+                draftStep === 2
+                  ? "border-b border-[#DCE4EF] bg-white px-4 py-2 sm:px-6"
+                  : "flex flex-col gap-3 rounded-2xl border border-[#CBD5E1] bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+              }
+            >
+              <div
+                className={
+                  draftStep === 2
+                    ? "mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2"
+                    : "flex w-full flex-wrap items-center justify-between gap-3"
+                }
               >
-                <ArrowLeft className="h-4 w-4" strokeWidth={2} />
-                Kembali
-              </button>
-
-              <div className="flex flex-wrap items-center gap-2 text-xs font-bold sm:text-sm">
-                {[
-                  { n: 1, label: "Langkah 1: Pilih Jenis" },
-                  { n: 2, label: "Langkah 2: Isi atau Ceritakan" },
-                  { n: 3, label: "Langkah 3: Dokumen Siap Cetak" },
-                ].map((s) => (
-                  <span
-                    key={s.n}
-                    className={`rounded-xl px-3 py-1.5 ${
-                      draftStep === s.n
-                        ? "bg-[#1D4ED8] text-white"
-                        : draftStep > s.n
-                          ? "bg-[#ECFDF5] text-[#047857]"
-                          : "bg-[#F1F5F9] text-[#475569]"
-                    }`}
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (draftStep === 1) setFlow("home");
+                      else if (draftStep === 2) setDraftStep(1);
+                      else setDraftStep(2);
+                    }}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#DCE4EF] bg-[#F8FAFC] px-3 text-xs font-semibold text-[#0B2545] transition hover:border-[#1D4ED8] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
                   >
-                    {s.label}
-                  </span>
-                ))}
+                    <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2} />
+                    <span>
+                      {draftStep === 2
+                        ? "Ganti Jenis Dokumen"
+                        : "Kembali"}
+                    </span>
+                  </button>
+
+                  {draftStep >= 2 && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-1 text-xs font-semibold text-[#1D4ED8]">
+                      <span>{selectedPreset.cardLabel}</span>
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
+                  {[
+                    { n: 1, label: "1. Pilih Jenis" },
+                    { n: 2, label: "2. Lengkapi Data" },
+                    { n: 3, label: "3. Hasil Siap Cetak" },
+                  ].map((s, idx) => (
+                    <React.Fragment key={s.n}>
+                      <span
+                        className={`rounded-lg px-2.5 py-1 ${
+                          draftStep === s.n
+                            ? "bg-[#1D4ED8] text-white"
+                            : draftStep > s.n
+                              ? "bg-[#ECFDF5] text-[#047857]"
+                              : "bg-[#F1F5F9] text-[#475569]"
+                        }`}
+                      >
+                        {s.label}
+                      </span>
+                      {idx < 2 && (
+                        <span className="text-[#94A3B8]" aria-hidden="true">
+                          →
+                        </span>
+                      )}
+                    </React.Fragment>
+                  ))}
+                </div>
               </div>
             </div>
 
             {/* STEP 1: CHOOSE DOCUMENT TYPE (8 BIG CARDS) */}
             {draftStep === 1 && (
               <div className="space-y-5">
-                <h1 className="font-serif text-2xl font-bold text-[#0F172A] sm:text-3xl">
+                <h1 className="font-sans text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl">
                   Langkah 1: Dokumen apa yang ingin Bapak/Ibu buat?
                 </h1>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  {SIMPLE_DOC_CHOICES.map((choice) => {
-                    const Icon = choice.icon;
+                  {SIMPLE_DOC_PRESETS.map((preset) => {
+                    const Icon = PRESET_ICON_MAP[preset.id];
                     return (
                       <button
-                        key={choice.id}
+                        key={preset.id}
                         type="button"
                         onClick={() => {
-                          setSelectedChoice(choice);
+                          setSelectedPreset(preset);
+                          setGovSubType("sk");
                           setBilingualEnabled(false);
+                          setStoryText("");
                           setFieldValues({});
                           setSourceNotice(null);
+                          setDraftError(null);
                           setDraftStep(2);
                         }}
                         className="flex min-h-[112px] items-start gap-4 rounded-2xl border-2 border-[#CBD5E1] bg-white p-5 text-left transition hover:border-[#1D4ED8] hover:bg-[#EFF6FF]/40"
@@ -841,11 +897,11 @@ export function SimpleGuidedWorkspace({
                           <Icon className="h-6 w-6" strokeWidth={1.8} />
                         </span>
                         <div>
-                          <p className="text-lg font-bold text-[#0F172A]">
-                            {choice.label}
+                          <p className="text-base font-bold text-[#0F172A]">
+                            {preset.cardLabel}
                           </p>
                           <p className="mt-1 text-sm leading-relaxed text-[#334155]">
-                            {choice.desc}
+                            {preset.cardDesc}
                           </p>
                         </div>
                       </button>
@@ -855,127 +911,205 @@ export function SimpleGuidedWorkspace({
               </div>
             )}
 
-            {/* STEP 2: TELL YOUR STORY — 3 EASIEST WAYS */}
+            {/* STEP 2: ZERO-SCROLL 2-COLUMN EXECUTIVE COCKPIT */}
             {draftStep === 2 && (
-              <div className="space-y-6 rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-xs">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#1D4ED8]">
-                    Jenis Dokumen: {selectedChoice.label}
-                  </p>
-                  <h1 className="mt-1 font-serif text-2xl font-bold text-[#0F172A]">
-                    Langkah 2: Ceritakan Kasus atau Unggah Surat Lama
-                  </h1>
-                  <p className="mt-1 text-sm text-[#334155]">
-                    Pilih cara yang paling nyaman bagi Bapak/Ibu: tekan tombol
-                    suara, unggah foto/PDF, atau ketik singkat di kotak bawah.
-                  </p>
-                </div>
+              <div className="mx-auto grid max-w-7xl grid-cols-1 gap-5 px-4 py-4 sm:px-6 lg:h-[calc(100dvh-116px)] lg:grid-cols-12">
+                {/* LEFT COLUMN (7/12): Document-Specific Brief, Voice/Upload & Quick Examples */}
+                <div className="flex flex-col gap-3.5 overflow-y-auto rounded-2xl border border-[#DCE4EF] bg-white p-5 shadow-xs lg:col-span-7">
+                  {/* Heading + Institutional Print Format Badge */}
+                  <div className="space-y-1.5">
+                    <h1 className="font-sans text-xl font-bold tracking-tight text-[#0F172A]">
+                      {selectedPreset.step2Title}
+                    </h1>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#1D4ED8]">
+                        <FileCheck2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
+                        <span>{selectedPreset.formatBadge}</span>
+                      </span>
+                    </div>
+                    <p className="text-xs leading-relaxed text-[#475569]">
+                      {selectedPreset.step2Subtitle}
+                    </p>
+                  </div>
 
-                {/* 2 BIG ASSISTIVE BUTTONS: VOICE DICTATION + UPLOAD SOURCE */}
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <button
-                    type="button"
-                    onClick={() => toggleDictation("story")}
-                    className={`flex min-h-[64px] items-center justify-center gap-3 rounded-2xl border-2 px-5 py-4 text-base font-bold transition ${
-                      isListening
-                        ? "border-[#DC2626] bg-[#FEF2F2] text-[#991B1B]"
-                        : "border-[#0F766E] bg-[#F0FDFA] text-[#0F766E] hover:bg-[#CCFBF1]"
-                    }`}
-                  >
-                    {isListening ? (
-                      <>
-                        <Square className="h-5 w-5 fill-current" />
-                        Sedang Mendengarkan... Klik Selesai
-                      </>
-                    ) : (
-                      <>
-                        <Mic className="h-6 w-6" strokeWidth={2} />
-                        Tekan &amp; Bicara (Dikte Lewat Mikrofon)
-                      </>
-                    )}
-                  </button>
+                  {/* Sub-Type Selector Tabs for SK / Peraturan / Naskah Akademik */}
+                  {selectedPreset.supportsGovSubTypes && (
+                    <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-[#DCE4EF] bg-[#F8FAFC] p-1">
+                      {(
+                        [
+                          { id: "sk", label: "Keputusan (SK) Pejabat" },
+                          { id: "peraturan", label: "Peraturan (Permen/Perda)" },
+                          { id: "naskah_akademik", label: "Naskah Akademik" },
+                        ] as { id: GovSubTypeId; label: string }[]
+                      ).map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setGovSubType(tab.id)}
+                          className={`rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
+                            govSubType === tab.id
+                              ? "bg-[#0B2545] text-white shadow-2xs"
+                              : "text-[#334155] hover:bg-white hover:text-[#0B2545]"
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
 
-                  <div>
-                    <input
-                      ref={sourceFileRef}
-                      type="file"
-                      accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp"
-                      onChange={handleUploadSourceAutoFill}
-                      className="hidden"
-                    />
+                  {/* Compact Action Strip (2 Sleek h-10 Buttons Side-by-Side) */}
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <button
                       type="button"
-                      disabled={extractingSource}
-                      onClick={() => sourceFileRef.current?.click()}
-                      className="flex min-h-[64px] w-full items-center justify-center gap-3 rounded-2xl border-2 border-[#1D4ED8] bg-[#EFF6FF] px-5 py-4 text-base font-bold text-[#1D4ED8] transition hover:bg-[#DBEAFE] disabled:opacity-60"
+                      onClick={() => toggleDictation("story")}
+                      className={`flex h-10 items-center justify-center gap-2 rounded-xl border px-3.5 text-xs font-semibold transition ${
+                        isListening
+                          ? "border-[#FCA5A5] bg-[#FEF2F2] text-[#991B1B]"
+                          : "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857] hover:bg-[#D1FAE5]"
+                      }`}
                     >
-                      {extractingSource ? (
+                      {isListening ? (
                         <>
-                          <Loader2 className="h-5 w-5 animate-spin" />
-                          Sedang Membaca Berkas...
+                          <Square className="h-3.5 w-3.5 fill-current" />
+                          <span>Sedang Mendengarkan · Klik Selesai</span>
                         </>
                       ) : (
                         <>
-                          <FileUp className="h-6 w-6" strokeWidth={2} />
-                          Unggah Foto / PDF Surat Lama (Isi Otomatis)
+                          <Mic className="h-4 w-4 shrink-0" strokeWidth={1.9} />
+                          <span>Dikte Suara (Mikrofon)</span>
                         </>
                       )}
                     </button>
+
+                    <div>
+                      <input
+                        ref={sourceFileRef}
+                        type="file"
+                        accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp"
+                        onChange={handleUploadSourceAutoFill}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        disabled={extractingSource}
+                        onClick={() => sourceFileRef.current?.click()}
+                        className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-3.5 text-xs font-semibold text-[#1D4ED8] transition hover:bg-[#DBEAFE] disabled:opacity-60"
+                      >
+                        {extractingSource ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            <span>Membaca Berkas...</span>
+                          </>
+                        ) : (
+                          <>
+                            <FileUp className="h-4 w-4 shrink-0" strokeWidth={1.9} />
+                            <span>Unggah Foto / PDF (Isi Otomatis)</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  {speechNotice && (
+                    <p className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-xs text-[#92400E]">
+                      {speechNotice}
+                    </p>
+                  )}
+                  {sourceNotice && (
+                    <p className="flex items-center gap-2 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-2 text-xs font-semibold text-[#065F46]">
+                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      <span>{sourceNotice}</span>
+                    </p>
+                  )}
+
+                  {/* Main Description Textarea — 100% Document-Specific Placeholder */}
+                  <div className="flex flex-1 flex-col gap-1.5">
+                    <label className="text-xs font-bold uppercase tracking-wider text-[#334155]">
+                      Uraian Kebutuhan &amp; Pokok Substansi Dokumen
+                    </label>
+                    <textarea
+                      rows={5}
+                      value={storyText}
+                      onChange={(e) => setStoryText(e.target.value)}
+                      placeholder={effectivePlaceholder}
+                      className="min-h-[150px] w-full flex-1 resize-none rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-3.5 text-[15px] leading-relaxed text-[#0F172A] placeholder:text-[#64748B] focus:border-[#1D4ED8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
+                    />
+                  </div>
+
+                  {/* 2 Clickable 1-Click Example Chips */}
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                      Isi Contoh Cepat (1-Klik Mengisi Uraian &amp; Data Wajib):
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {selectedPreset.quickExamples.map((ex) => (
+                        <button
+                          key={ex.label}
+                          type="button"
+                          onClick={() => {
+                            if (ex.govSubType) setGovSubType(ex.govSubType);
+                            setStoryText(ex.storyText);
+                            setFieldValues(ex.fields);
+                            setDraftError(null);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1.5 text-xs font-semibold text-[#0B2545] transition hover:border-[#1D4ED8] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
+                        >
+                          <FileText className="h-3.5 w-3.5 text-[#1D4ED8]" strokeWidth={1.8} />
+                          <span>{ex.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Optional Bilingual Toggle for Contracts */}
+                  {selectedPreset.supportsBilingual && (
+                    <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF]/60 px-3.5 py-2.5 text-xs font-semibold text-[#0B2545]">
+                      <input
+                        type="checkbox"
+                        checked={bilingualEnabled}
+                        onChange={(e) => setBilingualEnabled(e.target.checked)}
+                        className="h-4 w-4 rounded border-[#1D4ED8] accent-[#1D4ED8]"
+                      />
+                      <span>
+                        Buat 2 Bahasa Berdampingan: Inggris &amp; Indonesia (UU
+                        No. 24 Tahun 2009)
+                      </span>
+                    </label>
+                  )}
+
+                  {/* Compact 1-Line Green Privacy Pill */}
+                  <div className="flex items-center gap-2 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-2 text-[11px] font-semibold text-[#065F46]">
+                    <ShieldCheck className="h-4 w-4 shrink-0" strokeWidth={1.8} />
+                    <span>
+                      Privasi UU No. 27/2022 Aktif — Nama, NIK &amp; Rekening
+                      Disamarkan Otomatis Sebelum Diproses.
+                    </span>
                   </div>
                 </div>
 
-                {speechNotice && (
-                  <p className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-sm text-[#92400E]">
-                    {speechNotice}
-                  </p>
-                )}
-                {sourceNotice && (
-                  <p className="flex items-center gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-3 text-sm font-semibold text-[#065F46]">
-                    <CheckCircle2 className="h-5 w-5 shrink-0" />
-                    {sourceNotice}
-                  </p>
-                )}
-
-                {/* Large Comfortable Story Textbox */}
-                <div>
-                  <label className="mb-2 block text-base font-bold text-[#0F172A]">
-                    Ceritakan Singkat Keperluan Surat Bapak/Ibu:
-                  </label>
-                  <textarea
-                    rows={4}
-                    value={storyText}
-                    onChange={(e) => setStoryText(e.target.value)}
-                    placeholder="Contoh: Buatkan somasi pertama untuk PT Mitra Abadi karena terlambat membayar tagihan Rp 200 juta selama 60 hari, beri batas waktu pelunasan 7 hari..."
-                    className="w-full rounded-xl border-2 border-[#CBD5E1] bg-white p-4 text-[17px] leading-relaxed text-[#0F172A] placeholder:text-[#64748B] focus:border-[#1D4ED8] focus:outline-none"
-                  />
-                </div>
-
-                {/* Simple Bilingual Option for Contracts */}
-                {selectedChoice.supportsBilingual && (
-                  <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF]/60 p-4 text-base font-semibold text-[#0F172A]">
-                    <input
-                      type="checkbox"
-                      checked={bilingualEnabled}
-                      onChange={(e) => setBilingualEnabled(e.target.checked)}
-                      className="h-5 w-5 rounded border-[#1D4ED8] text-[#1D4ED8]"
-                    />
-                    <span>
-                      Buat 2 Bahasa Berdampingan: Inggris &amp; Indonesia (UU
-                      No. 24 Tahun 2009)
+                {/* RIGHT COLUMN (5/12): 4 Mandatory Fields + Mini Blueprint + Sticky CTA */}
+                <div className="flex flex-col overflow-hidden rounded-2xl border border-[#DCE4EF] bg-slate-50/80 p-5 shadow-xs lg:col-span-5">
+                  <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
+                    <h2 className="font-sans text-sm font-bold text-[#0B2545]">
+                      Data Wajib Dokumen
+                    </h2>
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                        filledFieldsCount === selectedPreset.fields.length
+                          ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
+                          : "border-[#CBD5E1] bg-white text-[#475569]"
+                      }`}
+                    >
+                      {filledFieldsCount}/{selectedPreset.fields.length} terisi
                     </span>
-                  </label>
-                )}
+                  </div>
 
-                {/* Essential Plain-Label Data Boxes (Top 4 fields) */}
-                <div className="space-y-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-                  <p className="text-sm font-bold text-[#0F172A]">
-                    Lengkapi Data Surat (Opsional — boleh dikosongkan jika sudah
-                    diceritakan di atas):
-                  </p>
-                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                    {activeSchema.fields.slice(0, 4).map((f) => (
-                      <div key={f.key}>
-                        <label className="mb-1 block text-sm font-semibold text-[#0F172A]">
+                  {/* Scrollable Compact 4-Field Form */}
+                  <div className="mt-3 flex-1 space-y-3 overflow-y-auto pr-1">
+                    {selectedPreset.fields.map((f) => (
+                      <div key={f.key} className="space-y-1">
+                        <label className="block text-xs font-semibold text-[#0F172A]">
                           {f.label}
                         </label>
                         <input
@@ -988,46 +1122,50 @@ export function SimpleGuidedWorkspace({
                             }))
                           }
                           placeholder={f.placeholder}
-                          className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-3 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:border-[#1D4ED8] focus:outline-none"
+                          className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2.5 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
                         />
                       </div>
                     ))}
+
+                    {/* Mini Institutional Blueprint Card */}
+                    <div className="rounded-xl border border-[#DCE4EF] bg-white p-3">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#1D4ED8]">
+                        Standar Format Cetak A4 Otomatis
+                      </p>
+                      <p className="mt-1 text-[11px] leading-relaxed text-[#475569]">
+                        {selectedPreset.blueprintSummary}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Sticky Bottom Action Footer — Always Visible Without Scrolling */}
+                  <div className="mt-3 shrink-0 space-y-2.5 border-t border-[#DCE4EF] pt-3">
+                    {draftError && (
+                      <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs font-semibold text-[#991B1B]">
+                        {draftError}
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={isGenerating}
+                      onClick={() => void runSimpleDraft()}
+                      className="btn-tactile flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1D4ED8] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1E40AF] disabled:opacity-60"
+                    >
+                      {isGenerating ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <span className="truncate">{streamStatus}</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Susun Dokumen Resmi Siap Cetak</span>
+                          <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={2.2} />
+                        </>
+                      )}
+                    </button>
                   </div>
                 </div>
-
-                {/* Calm Privacy Reassurance Pill */}
-                <div className="flex items-center gap-2.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-3 text-sm font-semibold text-[#065F46]">
-                  <ShieldCheck className="h-5 w-5 shrink-0" />
-                  <span>
-                    Amankan Nama &amp; NIK Otomatis — Nama, NIK, dan nomor
-                    rekening Bapak/Ibu otomatis dilindungi.
-                  </span>
-                </div>
-
-                {draftError && (
-                  <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-4 text-sm font-semibold text-[#991B1B]">
-                    {draftError}
-                  </div>
-                )}
-
-                <button
-                  type="button"
-                  disabled={isGenerating}
-                  onClick={() => void runSimpleDraft()}
-                  className="flex h-[56px] w-full items-center justify-center gap-2.5 rounded-2xl bg-[#1D4ED8] px-6 text-lg font-bold text-white shadow-sm transition hover:bg-[#1E40AF] disabled:opacity-60"
-                >
-                  {isGenerating ? (
-                    <>
-                      <Loader2 className="h-5 w-5 animate-spin" />
-                      {streamStatus}
-                    </>
-                  ) : (
-                    <>
-                      Buat Dokumen Sekarang
-                      <ArrowRight className="h-5 w-5" strokeWidth={2.2} />
-                    </>
-                  )}
-                </button>
               </div>
             )}
 
@@ -1036,7 +1174,7 @@ export function SimpleGuidedWorkspace({
               <div className="space-y-5">
                 {/* Giant Labeled Action Bar */}
                 <div className="space-y-3 rounded-2xl border border-[#CBD5E1] bg-white p-5 shadow-xs">
-                  <h2 className="font-serif text-2xl font-bold text-[#0F172A]">
+                  <h2 className="font-sans text-xl font-bold text-[#0F172A]">
                     Langkah 3: Dokumen Bapak/Ibu Sudah Siap!
                   </h2>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -1246,7 +1384,7 @@ export function SimpleGuidedWorkspace({
 
             {!reviewResult ? (
               <div className="space-y-5 rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-xs">
-                <h1 className="font-serif text-2xl font-bold text-[#0F172A] sm:text-3xl">
+                <h1 className="font-sans text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl">
                   Periksa Pasal Berbahaya dalam Dokumen
                 </h1>
                 <p className="text-base text-[#334155]">

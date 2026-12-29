@@ -976,11 +976,11 @@ export async function buildLegalPdfBlob(
       });
     }
     doc.setDrawColor(11, 37, 69);
-    doc.setLineWidth(0.75);
+    doc.setLineWidth(0.9);
     doc.line(marginX, y, marginX + maxWidth, y);
     doc.setLineWidth(0.25);
-    doc.line(marginX, y + 1.1, marginX + maxWidth, y + 1.1);
-    y += 5;
+    doc.line(marginX, y + 1.2, marginX + maxWidth, y + 1.2);
+    y += 5.5;
   }
 
   if (ast.datePlaceLine) {
@@ -1076,24 +1076,24 @@ export async function buildLegalPdfBlob(
   }
 
   if (ast.konsiderans?.menimbang && ast.konsiderans.menimbang.length > 0) {
-    ensureSpace(26);
-    drawRichParagraph("MENIMBANG :", {
-      size: bodySize,
-      forceBold: true,
-      align: "left",
-      color: [11, 37, 69],
-      spaceAfter: 1.5,
-    });
+    // Authentic Ministry UU 12/2011 3-column alignment: Menimbang | : | a. | bahwa...
     ast.konsiderans.menimbang.forEach((item, idx) => {
       const marker = `${String.fromCharCode(97 + (idx % 26))}.`;
-      ensureSpace(lineH * 1.5);
+      ensureSpace(lineH * 1.8);
+      if (idx === 0) {
+        doc.setFont(fontFamily, "bold");
+        doc.setFontSize(bodySize);
+        doc.setTextColor(11, 37, 69);
+        doc.text("Menimbang", marginX, y);
+        doc.text(":", marginX + 26, y);
+      }
       doc.setFont(fontFamily, "normal");
       doc.setFontSize(bodySize);
       doc.setTextColor(24, 24, 27);
-      doc.text(marker, marginX + 4, y);
+      doc.text(marker, marginX + 30, y);
       drawRichParagraph(item, {
-        x: marginX + 12,
-        width: maxWidth - 12,
+        x: marginX + 36,
+        width: maxWidth - 36,
         align: "justify",
         spaceAfter: 1.6,
       });
@@ -1102,24 +1102,24 @@ export async function buildLegalPdfBlob(
   }
 
   if (ast.konsiderans?.mengingat && ast.konsiderans.mengingat.length > 0) {
-    ensureSpace(26);
-    drawRichParagraph("MENGINGAT :", {
-      size: bodySize,
-      forceBold: true,
-      align: "left",
-      color: [11, 37, 69],
-      spaceAfter: 1.5,
-    });
+    // Authentic Ministry UU 12/2011 3-column alignment: Mengingat | : | 1. | Undang-Undang...
     ast.konsiderans.mengingat.forEach((item, idx) => {
       const marker = `${idx + 1}.`;
-      ensureSpace(lineH * 1.5);
+      ensureSpace(lineH * 1.8);
+      if (idx === 0) {
+        doc.setFont(fontFamily, "bold");
+        doc.setFontSize(bodySize);
+        doc.setTextColor(11, 37, 69);
+        doc.text("Mengingat", marginX, y);
+        doc.text(":", marginX + 26, y);
+      }
       doc.setFont(fontFamily, "normal");
       doc.setFontSize(bodySize);
       doc.setTextColor(24, 24, 27);
-      doc.text(marker, marginX + 4, y);
+      doc.text(marker, marginX + 30, y);
       drawRichParagraph(item, {
-        x: marginX + 12,
-        width: maxWidth - 12,
+        x: marginX + 36,
+        width: maxWidth - 36,
         align: "justify",
         spaceAfter: 1.6,
       });
