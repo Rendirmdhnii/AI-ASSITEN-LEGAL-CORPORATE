@@ -3,6 +3,7 @@ import {
   CONSULTATION_MEDIA_BUCKET,
   ensureConsultationBucket,
   getSupabaseAdmin,
+  verifySessionAccessToken,
 } from "@/lib/supabase-admin";
 
 export const runtime = "nodejs";
@@ -47,15 +48,35 @@ export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
     const file = formData.get("file");
-    const folderRaw =
-      String(formData.get("sessionId") || formData.get("folder") || "general");
-    const kind = String(formData.get("kind") || "file");
+    const sessionId = String(formData.get("sessionId") || "").trim();
+    const token =
+      String(formData.get("token") || "").trim() ||
+      req.headers.get("x-session-token")?.trim() ||
+      "";
+    const kind = String(formData.get("kind") || "file").trim();
 
     if (!(file instanceof File)) {
       return NextResponse.json(
         { error: "Berkas unggahan tidak ditemukan." },
         { status: 400 }
       );
+    }
+
+    // Require valid session token for all consultation session uploads
+    if (kind !== "onboarding") {
+      if (!sessionId || !token) {
+        return NextResponse.json(
+          { error: "Token sesi diperlukan untuk mengunggah lampiran." },
+          { status: 401 }
+        );
+      }
+      const auth = await verifySessionAccessToken(sb, sessionId, token);
+      if (!auth.authorized) {
+        return NextResponse.json(
+          { error: "Token sesi tidak valid atau akses ditolak." },
+          { status: 403 }
+        );
+      }
     }
 
     if (file.size <= 0 || file.size > MAX_FILE_BYTES) {
@@ -83,7 +104,7 @@ export async function POST(req: NextRequest) {
 
     await ensureConsultationBucket(sb);
 
-    const safeFolder = sanitizeSegment(folderRaw) || "general";
+    const safeFolder = sanitizeSegment(sessionId || "onboarding") || "general";
     const safeKind = sanitizeSegment(kind) || "file";
     const safeName = sanitizeSegment(file.name || `${safeKind}.bin`);
     const storagePath = `${safeFolder}/${safeKind}/${Date.now()}-${safeName}`;
@@ -108,13 +129,21 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { data: publicData } = sb.storage
-      .from(CONSULTATION_MEDIA_BUCKET)
-      .getPublicUrl(storagePath);
+    // Store private URI in DB; return token-gated signed-URL proxy path for authorized playback/preview
+    const privateRef = `private://${CONSULTATION_MEDIA_BUCKET}/${storagePath}`;
+    const resolvedUrl =
+      kind === "onboarding"
+        ? privateRef
+        : `/api/konsultasi/media?sessionId=${encodeURIComponent(
+            sessionId
+          )}&token=${encodeURIComponent(token)}&path=${encodeURIComponent(
+            storagePath
+          )}`;
 
     return NextResponse.json({
       source: "supabase",
-      url: publicData.publicUrl,
+      url: resolvedUrl,
+      privateRef,
       path: storagePath,
       mime: rawMime,
       size: file.size,

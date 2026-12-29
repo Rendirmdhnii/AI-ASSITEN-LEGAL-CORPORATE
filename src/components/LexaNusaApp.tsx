@@ -1259,7 +1259,7 @@ export function LexaNusaApp() {
       <div className="border-t border-[#DCE4EF] bg-[#ECFDF5]/60 px-4 py-3 text-[11px] text-[#047857]">
         <p className="font-semibold">Data Pribadi Terlindungi</p>
         <p className="mt-0.5 leading-relaxed text-[#065F46]">
-          Penyamaran Otomatis Aktif (UU No. 27/2022 &amp; PP No. 33/2026)
+          Penyamaran Otomatis Aktif (UU No. 27/2022)
         </p>
       </div>
     </div>

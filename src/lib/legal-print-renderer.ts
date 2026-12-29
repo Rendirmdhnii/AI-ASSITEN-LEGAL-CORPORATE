@@ -641,13 +641,17 @@ export function renderLegalDocumentPrintHtml(ast: LegalDocumentAST): string {
         </div>`
       : "";
 
+  const liabilityFooterHtml = profile.isNotarial
+    ? `<div class="liability-footer">KONSEP RANCANGAN AKTA — BUKAN AKTA OTENTIK (Wajib pembacaan, penandatanganan &amp; pengesahan Notaris/PPAT sesuai UUJN No. 2 Tahun 2014).</div>`
+    : `<div class="liability-footer">Draf Kerja Digital LexaNusa — Wajib melalui penelaahan akhir Advokat/Praktisi Hukum berizin sebelum digunakan secara resmi.</div>`;
+
   const parafFooterHtml = profile.isContract
     ? `<div class="paraf-footer">
         <span>Paraf Pihak I: [ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ]</span>
         <span>&nbsp;|&nbsp;</span>
         <span>Paraf Pihak II: [ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ]</span>
-      </div>`
-    : "";
+      </div>${liabilityFooterHtml}`
+    : liabilityFooterHtml;
 
   return `<!DOCTYPE html>
 <html lang="id">
@@ -980,6 +984,15 @@ export function renderLegalDocumentPrintHtml(ast: LegalDocumentAST): string {
       text-align: right;
       font-size: 8.5pt;
       color: #475569;
+    }
+    .liability-footer {
+      margin-top: 8pt;
+      padding-top: 4pt;
+      border-top: 0.5pt dotted #CBD5E1;
+      text-align: center;
+      font-size: 7.5pt;
+      font-style: italic;
+      color: #64748B;
     }
   </style>
 </head>

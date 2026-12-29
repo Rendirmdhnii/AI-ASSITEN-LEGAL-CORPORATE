@@ -9,6 +9,8 @@ export interface EnterpriseDemoScenario {
   moduleId: string;
   documentTypeHint: string;
   depthMode: "senior" | "praktisi";
+  bilingual?: boolean;
+  prevailingLanguage?: "English" | "Bahasa Indonesia";
   prompt: string;
 }
 
@@ -67,8 +69,8 @@ STRUKTUR WAJIB: Halaman Sampul, I. Pendahuluan, II. Identitas Terdakwa & Posisi 
 - Nama Instansi: Pemerintah Provinsi Jawa Timur — Dinas Komunikasi dan Informatika Provinsi Jawa Timur, Jl. Ahmad Yani No. 242–244, Surabaya.
 - Pejabat Penetap: Kepala Dinas Komunikasi dan Informatika Provinsi Jawa Timur — Drs. H. Suryo Wibowo, M.Si., Pembina Utama Muda (IV/c), NIP 196904121994031005.
 - Judul / Tentang: Pembentukan Tim Pengawasan dan Kepatuhan Pelindungan Data Pribadi pada Layanan Publik Digital Pemerintah Provinsi Jawa Timur Tahun 2026.
-- Latar Belakang (Menimbang): Dalam rangka menjamin keamanan data kependudukan dan layanan publik digital sesuai amanat UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi dan PP No. 33 Tahun 2026, diperlukan tim pengawas terpadu lintas bidang.
-- Dasar Hukum (Mengingat): UU No. 23 Tahun 2014 tentang Pemerintahan Daerah, UU No. 12 Tahun 2011 jo. UU No. 13 Tahun 2022, UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi, dan PP No. 33 Tahun 2026.
+- Latar Belakang (Menimbang): Dalam rangka menjamin keamanan data kependudukan dan layanan publik digital sesuai amanat UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi, diperlukan tim pengawas terpadu lintas bidang.
+- Dasar Hukum (Mengingat): UU No. 23 Tahun 2014 tentang Pemerintahan Daerah, UU No. 12 Tahun 2011 jo. UU No. 13 Tahun 2022, UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi,.
 - Pokok Diktum: KESATU membentuk Tim Pengawasan Kepatuhan PDP; KEDUA menetapkan tugas tim (audit kepatuhan, respons insiden 3x24 jam, dan pelaporan berkala); KETIGA membebankan biaya pada DPA SKPD Dinas Kominfo Tahun Anggaran 2026; KEEMPAT berlaku sejak tanggal ditetapkan di Surabaya, 15 Januari 2026. Sertakan Tembusan ke Gubernur Jawa Timur dan Inspektorat Provinsi.`,
   },
   {
@@ -108,5 +110,23 @@ STRUKTUR WAJIB: Halaman Sampul, I. Pendahuluan, II. Identitas Terdakwa & Posisi 
   4. [Risiko Rendah] Masa jabatan Dewan Komisaris dalam Akta Pernyataan Keputusan RUPS akan berakhir pada 30 Juni 2026 sehingga perlu agenda RUPS Tahunan lebih awal.
 - Tim Auditor: Tim Audit Hukum & Kepatuhan LexaNusa Advisory.
 Sertakan Ringkasan Eksekutif, Tabel Matriks Temuan & Risiko (Temuan | Dasar Hukum | Tingkat Risiko | Rekomendasi & Tenggat RTL), serta Kesimpulan & Penutup.`,
+  },
+  {
+    id: "demo-bilingual-jv",
+    badge: "Cross-Border M&A · Bilingual EN | ID (UU 24/2009)",
+    title: "Joint Venture & Share Subscription Agreement (EN | ID)",
+    subtitle:
+      "Kontrak lintas negara 2 kolom sejajar Inggris–Indonesia lengkap Governing Language Clause (UU 24/2009 & Perpres 63/2019) & SIAC/BANI.",
+    institution: "lawfirm",
+    moduleId: "lf-non-litigasi",
+    documentTypeHint: "Perjanjian Kerja Sama / Bagi Hasil",
+    depthMode: "senior",
+    bilingual: true,
+    prevailingLanguage: "English",
+    prompt: `Draft a side-by-side Bilingual (English and Bahasa Indonesia) Share Subscription & Joint Venture Agreement pursuant to Law No. 24 of 2009 and Presidential Regulation No. 63 of 2019 with the following verified facts:
+- Foreign Investor (First Party): Asia Pacific CleanTech Holdings Pte. Ltd., a private company limited by shares incorporated in Singapore, represented by Jonathan Tan, Director.
+- Indonesian Founder (Second Party): PT Nusantara Energi Hijau, a limited liability company established under the laws of the Republic of Indonesia, domiciled in South Jakarta, represented by Ir. Pratama Wijaya, President Director.
+- Subscription & Equity Structure: Foreign Investor subscribes for 40% (forty percent) of newly issued Series A shares for USD 2,500,000 (two million five hundred thousand US Dollars), subject to BKPM/OSS-RBA PMA approval and fulfillment of Conditions Precedent within 60 days.
+- Governance & Reserved Matters: Board of Directors (2 local, 1 investor), Reserved Matters requiring affirmative vote of Foreign Investor (debt > USD 250,000, capex, M&A, dividends), Anti-Dilution, Tag-Along / Drag-Along rights, Non-Compete (24 months), Data Protection (UU PDP No. 27/2022), Governing Law (Republic of Indonesia), Arbitration (SIAC Singapore), and Governing Language Clause (English prevails pursuant to Law No. 24/2009 & Perpres No. 63/2019).`,
   },
 ];

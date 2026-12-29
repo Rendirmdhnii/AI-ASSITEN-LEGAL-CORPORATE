@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -298,7 +298,7 @@ export function PortalHeader() {
                             </span>
                           </div>
                           <p className="text-[11px] text-[#475569]">
-                            Kepatuhan UU 27/2022 &amp; PP 33/2026.
+                            Kepatuhan UU 27/2022.
                           </p>
                         </div>
                       </Link>
@@ -553,7 +553,7 @@ export function PortalHeader() {
                     </span>
                     <div>
                       <p className="text-xs font-semibold text-[#0B2545]">
-                        Pusat Kepatuhan UU PDP &amp; PP 33/2026
+                        Pusat Kepatuhan UU PDP
                       </p>
                       <p className="text-[11px] text-[#475569]">
                         Penyamaran data pribadi otomatis &amp; kesiapan 16 Jan 2027.

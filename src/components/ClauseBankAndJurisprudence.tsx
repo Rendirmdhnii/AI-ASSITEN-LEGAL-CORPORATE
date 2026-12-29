@@ -41,7 +41,7 @@ const STARTER_CLAUSES: ClauseEntry[] = [
   },
   {
     id: "cl-pp33-2026",
-    title: "Kepatuhan Kesiapan PP No. 33/2026 & Pembatasan Pengalihan Data",
+    title: "Kepatuhan Kesiapan UU PDP No. 27/2022 & Pembatasan Pengalihan Data",
     category: "Data & Kerahasiaan",
     text: "Pemroses Data dilarang mengalihkan, menggandakan, atau memindahkan Data Pribadi kepada pihak ketiga atau ke luar wilayah hukum Negara Republik Indonesia tanpa persetujuan tertulis terlebih dahulu dari Pengendali Data, serta wajib menerapkan standar keamanan teknis dan pemusnahan data setelah berakhirnya Perjanjian sesuai ketentuan peraturan pelaksana UU Pelindungan Data Pribadi.",
   },

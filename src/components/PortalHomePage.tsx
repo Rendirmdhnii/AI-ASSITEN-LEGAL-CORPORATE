@@ -728,7 +728,7 @@ export function PortalHomePage() {
                   <li className="flex items-start gap-2">
                     <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#047857]" strokeWidth={2.2} />
                     <span>
-                      <strong className="text-[#0B2545]">Kepatuhan UU PDP &amp; PP 33/2026:</strong>{" "}
+                      <strong className="text-[#0B2545]">Kepatuhan UU PDP:</strong>{" "}
                       Penyamaran data pribadi otomatis sebelum dokumen diproses.
                     </span>
                   </li>
@@ -770,7 +770,7 @@ export function PortalHomePage() {
               </Link>
             </div>
 
-            {/* Highlight Box: UU PDP & PP 33/2026 */}
+            {/* Highlight Box: UU PDP */}
             <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-5 shadow-xs">
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div className="flex items-start gap-3">
@@ -779,7 +779,7 @@ export function PortalHomePage() {
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-[#047857]">
-                      Kepatuhan Data Pribadi — UU No. 27/2022 &amp; PP No. 33/2026
+                      Kepatuhan Data Pribadi — UU No. 27/2022
                     </p>
                     <p className="mt-1 text-xs leading-relaxed text-[#065F46]">
                       Menuju pemberlakuan penuh <strong>16 Januari 2027</strong>,

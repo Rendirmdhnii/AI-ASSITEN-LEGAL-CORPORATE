@@ -116,6 +116,7 @@ export function LawyerMarketplace({
       const sessionIdParam = params.get("session")?.trim();
       const ticketParam = params.get("ticket")?.trim();
       const roleParam = params.get("role")?.trim();
+      const tokenParam = params.get("token")?.trim();
 
       if (sessionIdParam || ticketParam) {
         setJoiningDeepLink(true);
@@ -126,13 +127,15 @@ export function LawyerMarketplace({
         void ConsultationStore.fetchSessionByIdOrTicket({
           id: sessionIdParam || undefined,
           ticket: ticketParam || undefined,
+          token: tokenParam || undefined,
         })
           .then((found) => {
-            if (found) {
-              setActiveSession(found);
+            if (found?.session) {
+              if (found.authorizedRole) setActiveRoleView(found.authorizedRole);
+              setActiveSession(found.session);
             } else {
               setJoinTicketError(
-                "Sesi konsultasi dari tautan tidak ditemukan atau sudah berakhir."
+                "Tautan sesi tidak valid atau token akses sesi diperlukan."
               );
             }
           })
@@ -255,8 +258,15 @@ export function LawyerMarketplace({
     role: "client" | "lawyer" = "client"
   ) => {
     setActiveRoleView(role);
-    const fresh = await ConsultationStore.fetchSessionByIdOrTicket({ id: s.id });
-    setActiveSession(fresh ?? s);
+    const tok =
+      role === "lawyer"
+        ? s.lawyerAccessToken || s.clientAccessToken
+        : s.clientAccessToken || s.lawyerAccessToken;
+    const fresh = await ConsultationStore.fetchSessionByIdOrTicket({
+      id: s.id,
+      token: tok,
+    });
+    setActiveSession(fresh?.session ?? s);
   };
 
   const handleJoinByTicket = async (e: React.FormEvent) => {
@@ -267,16 +277,16 @@ export function LawyerMarketplace({
     const found = await ConsultationStore.fetchSessionByIdOrTicket({
       ticket: code,
     });
-    if (!found) {
+    if (!found?.session) {
       setJoinTicketError(
-        `Kode sesi "${code}" tidak ditemukan. Periksa kembali kode tiket Anda.`
+        `Sesi "${code}" memerlukan tautan bertoken atau tidak ditemukan di perangkat ini.`
       );
       return;
     }
     setShowHistoryDrawer(false);
     setJoinTicketInput("");
-    setActiveRoleView("lawyer");
-    setActiveSession(found);
+    setActiveRoleView(found.authorizedRole || "lawyer");
+    setActiveSession(found.session);
   };
 
   if (joiningDeepLink) {
@@ -448,6 +458,21 @@ export function LawyerMarketplace({
 
       {/* 2-TIER INTERACTIVE SPECIALTY NAVIGATOR */}
       <section className="mx-auto max-w-6xl px-4 py-6 sm:px-8">
+        {/* Honest Showcase Disclosure Banner */}
+        <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF]/75 px-4 py-3 text-xs text-[#0B2545]">
+          <Info
+            className="mt-0.5 h-4 w-4 shrink-0 text-[#1D4ED8]"
+            strokeWidth={1.8}
+          />
+          <p className="leading-relaxed">
+            Direktori di bawah menampilkan{" "}
+            <strong>profil simulasi kurasi</strong> untuk demonstrasi alur
+            konsultasi. Advokat &amp; Kantor Hukum nyata dapat bergabung melalui
+            tombol <strong>Gabung Jadi Mitra</strong> dengan verifikasi KTPA
+            &amp; BAS.
+          </p>
+        </div>
+
         <div className="space-y-4 rounded-2xl border border-[#DCE4EF] bg-white p-4 shadow-xs sm:p-5">
           {/* Search + Online Toggle + Sort */}
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -814,9 +839,9 @@ export function LawyerMarketplace({
                                 Kelompok Bidang
                               </span>
                             )}
-                            <span className="inline-flex items-center gap-0.5 rounded bg-[#ECFDF5] px-1.5 py-0.5 font-semibold text-[#047857]">
+                            <span className="inline-flex items-center gap-0.5 rounded bg-[#F1F5F9] px-1.5 py-0.5 font-semibold text-[#475569]">
                               <Award className="h-3 w-3" strokeWidth={1.75} />
-                              {firm.barAssociation} · {firm.licenseStatus}
+                              {firm.barAssociation} · Profil Kurasi Demo
                             </span>
                           </div>
                         </div>
@@ -1043,8 +1068,11 @@ export function LawyerMarketplace({
             Terkurasi LexaNusa. Seluruh sesi konsultasi tunduk pada kewajiban
             kerahasiaan jabatan (Pasal 19 UU No. 18 Tahun 2003 tentang Advokat),
             Kode Etik Advokat Indonesia (KEAI), prosedur Cek Benturan
-            Kepentingan sebelum sesi dimulai, serta pelindungan data pribadi
-            berdasarkan UU No. 27 Tahun 2022 &amp; PP No. 33 Tahun 2026.
+            Kepentingan 2-tahap sebelum nasihat diberikan, serta pelindungan
+            data pribadi berdasarkan UU No. 27 Tahun 2022 tentang Pelindungan
+            Data Pribadi (UU PDP). Pembayaran ditampung secara aman melalui
+            skema Penampungan Dana &amp; Split-Settlement Penyedia Jasa
+            Pembayaran (PJP) Berizin Bank Indonesia.
           </p>
         </div>
       </section>

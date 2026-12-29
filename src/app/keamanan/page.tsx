@@ -16,7 +16,7 @@ import { PortalFooter } from "@/components/PortalFooter";
 export const metadata = {
   title: "Pusat Keamanan, Privasi & Kepatuhan Hukum — LexaNusa",
   description:
-    "Arsitektur keamanan, kepatuhan UU Advokat No. 18/2003, UU PDP No. 27/2022, PP No. 33/2026, Zero-Training AI, dan kesiapan Private Dedicated Server Indonesia.",
+    "Arsitektur keamanan, kepatuhan UU Advokat No. 18/2003, UU PDP No. 27/2022 (Pasal 56), Zero-Data-Retention AI, Pre-Inference PII Vault, dan Isolated VPC Indonesia.",
 };
 
 export default function KeamananPage() {
@@ -73,25 +73,25 @@ export default function KeamananPage() {
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#047857]" />
                   <span>
-                    <strong>UU No. 27 Tahun 2022 (UU PDP)</strong> &amp;{" "}
-                    <strong>PP No. 33 Tahun 2026</strong>: Pemrosesan data
-                    pribadi berbasis persetujuan eksplisit, minimasi data, dan
-                    kesiapan kepatuhan penuh pengendali data.
+                    <strong>UU No. 27 Tahun 2022 (UU PDP)</strong>: Pemrosesan
+                    data pribadi berbasis persetujuan eksplisit, minimasi data,
+                    serta perlindungan transfer data lintas batas sesuai{" "}
+                    <strong>Pasal 56 UU PDP</strong>.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#047857]" />
                   <span>
-                    <strong>Kesiapan PSE Privat Komdigi</strong>: Struktur
-                    kebijakan privasi, sangkalan hukum, dan tata kelola insiden
-                    terdokumentasi untuk pendaftaran Penyelenggara Sistem
-                    Elektronik Privat.
+                    <strong>UU No. 24 Tahun 2009 &amp; Perpres No. 63/2019</strong>{" "}
+                    serta <strong>Kesiapan PSE Privat Komdigi</strong>: Dukungan
+                    kontrak bilingual 2 kolom (EN | ID) dan tata kelola
+                    penyelenggara sistem elektronik privat.
                   </span>
                 </li>
               </ul>
             </article>
 
-            {/* 2. Kebijakan Data & Zero-Training AI */}
+            {/* 2. Zero-Data-Retention AI & Pre-Inference PII Vault */}
             <article className="rounded-2xl border border-[#DCE4EF] bg-white p-6 shadow-xs">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]">
@@ -99,10 +99,10 @@ export default function KeamananPage() {
                 </span>
                 <div>
                   <h2 className="text-base font-bold text-[#0B2545]">
-                    2. Kebijakan Data &amp; Zero-Training AI
+                    2. Zero-Data-Retention (ZDR) &amp; Brankas PII Pra-Inferensi
                   </h2>
                   <p className="text-xs text-[#64748B]">
-                    Dokumen klien tidak pernah dipakai melatih model publik
+                    AI tidak pernah melihat data sensitif asli &amp; Zero-Training
                   </p>
                 </div>
               </div>
@@ -110,19 +110,19 @@ export default function KeamananPage() {
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#047857]" />
                   <span>
-                    <strong>Zero-Training Policy</strong>: Kontrak, pleidoi,
-                    konsep akta, dan dokumen pemeriksaan klien hanya diproses
-                    secara transien untuk menghasilkan keluaran yang diminta,
-                    tidak pernah digunakan untuk pelatihan model AI publik.
+                    <strong>Brankas Privasi PII Reversibel (Pre-Inference)</strong>
+                    : NIK, NPWP, nomor rekening, nomor telepon, surel, dan pihak
+                    rahasia disamarkan secara lokal di perangkat klien sebelum
+                    dikirim ke mesin AI, lalu dipulihkan otomatis saat pratinjau
+                    &amp; ekspor lokal.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#047857]" />
                   <span>
-                    <strong>Penyamaran Data Pribadi Otomatis (PII Anonymizer)</strong>
-                    : Mendeteksi dan menyamarkan NIK, NPWP, nomor rekening,
-                    nomor telepon, dan surel sebelum naskah dikirim ke mesin
-                    analisis.
+                    <strong>Zero-Data-Retention &amp; Zero-Training Policy</strong>
+                    : Kontrak, pleidoi, konsep akta, dan dokumen pemeriksaan
+                    tidak pernah digunakan untuk melatih model AI publik.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
@@ -137,7 +137,7 @@ export default function KeamananPage() {
               </ul>
             </article>
 
-            {/* 3. Arsitektur Private Infrastructure */}
+            {/* 3. Arsitektur Private Infrastructure & Locked RLS */}
             <article className="rounded-2xl border border-[#DCE4EF] bg-white p-6 shadow-xs">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#3730A3]">
@@ -145,10 +145,10 @@ export default function KeamananPage() {
                 </span>
                 <div>
                   <h2 className="text-base font-bold text-[#0B2545]">
-                    3. Arsitektur Private Infrastructure
+                    3. Private Storage, Locked RLS &amp; Jenjang Infrastruktur
                   </h2>
                   <p className="text-xs text-[#64748B]">
-                    Pemisahan komputasi, PostgreSQL &amp; Dedicated VPS Indonesia
+                    Tanpa bucket publik · Token Sesi Terenkripsi · VPC Indonesia
                   </p>
                 </div>
               </div>
@@ -156,32 +156,38 @@ export default function KeamananPage() {
                 <li className="flex items-start gap-2">
                   <Database className="mt-0.5 h-4 w-4 shrink-0 text-[#3730A3]" />
                   <span>
-                    <strong>Pemisahan Lapisan Data &amp; Komputasi</strong>:
-                    Database <code>PostgreSQL</code> dengan kebijakan Row Level
-                    Security (RLS) terpisah dari komputasi aplikasi dan bucket
-                    penyimpanan media terisolasi.
+                    <strong>
+                      Private Storage Signed URLs + Token-Gated Sessions + Locked
+                      RLS
+                    </strong>
+                    : Tabel sesi &amp; pesan konsultasi dikunci penuh bagi akses
+                    anonim; seluruh media (Pesan Suara, foto, PDF) disimpan pada
+                    bucket privat dengan tautan bertanda tangan 5 menit.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
                   <Database className="mt-0.5 h-4 w-4 shrink-0 text-[#3730A3]" />
                   <span>
-                    <strong>Enkripsi TLS/SSL &amp; Cadangan Harian</strong>:
-                    Seluruh lalu lintas data terenkripsi saat transit (TLS 1.3)
-                    dan saat disimpan, dengan backup harian terenkripsi.
+                    <strong>Tahap 1 — Private Dedicated VPS</strong>: Ideal
+                    untuk UMKM, Kantor Hukum menengah, dan Notaris/PPAT dengan
+                    enkripsi TLS 1.3 serta backup harian terenkripsi.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
                   <Database className="mt-0.5 h-4 w-4 shrink-0 text-[#3730A3]" />
                   <span>
-                    <strong>Dedicated Private VPS Data Center Indonesia</strong>:
-                    Tersedia untuk paket Enterprise Korporasi &amp; Kementerian
-                    yang mensyaratkan residensi data penuh di wilayah RI.
+                    <strong>
+                      Tahap 2 — Enterprise Isolated VPC Indonesia (AWS Jakarta
+                      ap-southeast-3 / GCP Jakarta + KMS + Roadmap ISO 27001)
+                    </strong>
+                    : Residensi data penuh di Indonesia untuk Kantor Hukum
+                    Tier-1, Perbankan, BUMN, dan Kementerian.
                   </span>
                 </li>
               </ul>
             </article>
 
-            {/* 4. Standar Tata Kelola Firma */}
+            {/* 4. Standar Tata Kelola Firma & PJP Bank Indonesia */}
             <article className="rounded-2xl border border-[#DCE4EF] bg-white p-6 shadow-xs">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFFBEB] text-[#B45309]">
@@ -189,10 +195,10 @@ export default function KeamananPage() {
                 </span>
                 <div>
                   <h2 className="text-base font-bold text-[#0B2545]">
-                    4. Standar Tata Kelola Firma &amp; Audit
+                    4. Tata Kelola Firma, PJP Berizin BI &amp; Jejak Audit
                   </h2>
                   <p className="text-xs text-[#64748B]">
-                    Conflict Check, Escrow SLA 5 Menit &amp; Jejak Audit Penuh
+                    Conflict Check 2-Tahap, PJP Split-Settlement &amp; Audit Trail
                   </p>
                 </div>
               </div>
@@ -200,17 +206,22 @@ export default function KeamananPage() {
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309]" />
                   <span>
-                    <strong>Cek Benturan Kepentingan (Conflict Check)</strong>:
-                    Wajib dijalankan sebelum setiap sesi Konsultasi Advokat
-                    Mitra dimulai guna melindungi integritas perkara klien.
+                    <strong>Cek Benturan Kepentingan 2-Tahap (KEAI)</strong>:
+                    Skrining awal nama pihak lawan dilanjutkan dengan konfirmasi
+                    akhir Advokat Mitra di dalam ruang sesi yang tercatat pada
+                    Jejak Audit.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309]" />
                   <span>
-                    <strong>Mekanisme Escrow &amp; SLA Respons Cepat</strong>:
-                    Dana klien ditahan aman di rekening Escrow dan baru
-                    dicairkan setelah sesi selesai sesuai standar SLA layanan.
+                    <strong>
+                      Penampungan Dana &amp; Split-Settlement PJP Berizin Bank
+                      Indonesia
+                    </strong>
+                    : LexaNusa tidak menyimpan dana pihak ketiga di rekening
+                    operasional; pemrosesan &amp; pencairan honorarium dilakukan
+                    melalui mitra PJP berizin BI.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
@@ -218,8 +229,8 @@ export default function KeamananPage() {
                   <span>
                     <strong>Jejak Audit Dokumen (Audit Trail)</strong>: Setiap
                     penyusunan draf, kelengkapan Pre-Flight, ekspor PDF/Word,
-                    dan verifikasi sitasi tercatat dengan nomor referensi unik
-                    <code>LXN-DOC-YYYYMMDD-XXX</code>.
+                    dan konfirmasi Conflict Check tercatat dengan nomor
+                    referensi unik <code>LXN-DOC-YYYYMMDD-XXX</code>.
                   </span>
                 </li>
               </ul>
@@ -236,12 +247,12 @@ export default function KeamananPage() {
                 PT Digital Nusantara · Tim Enterprise &amp; Kepatuhan
               </p>
               <h3 className="font-serif text-xl font-bold">
-                Jadwalkan Uji Tuntas Keamanan atau Demo Private Server
+                Jadwalkan Uji Tuntas Keamanan atau Demo Isolated VPC Indonesia
               </h3>
               <p className="max-w-xl text-xs leading-relaxed text-[#CBD5E1]">
                 Untuk permintaan dokumen arsitektur teknis, NDA evaluasi
                 korporasi, atau penerapan server khusus Kementerian dan Law Firm
-                besar, silakan jelajahi Ruang Kerja atau hubungi tim kami.
+                Tier-1, silakan jelajahi Ruang Kerja atau hubungi tim kami.
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5">

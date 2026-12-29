@@ -53,7 +53,7 @@ export function PiiAnonymizerBar({
                 Perlindungan Data Pribadi
               </p>
               <span className="text-[11px] text-[#71717A]">
-                UU No. 27/2022 &amp; PP No. 33/2026
+                UU No. 27/2022
               </span>
               {enabled ? (
                 <span className="rounded-md border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-medium text-[#065F46]">

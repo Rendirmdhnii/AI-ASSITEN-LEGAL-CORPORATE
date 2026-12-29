@@ -99,7 +99,7 @@ export default function PusatDataPage() {
       <main className="flex-1 px-4 py-8 sm:px-8">
         <div className="mx-auto max-w-6xl space-y-8">
 
-          {/* UU PDP & PP 33/2026 Compliance Hub */}
+          {/* UU PDP Compliance Hub */}
           <section
             id="pdp-hub"
             className="scroll-mt-20 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-6 space-y-3"
@@ -111,7 +111,7 @@ export default function PusatDataPage() {
               />
               <div className="space-y-1.5">
                 <h2 className="text-base font-semibold text-[#065F46]">
-                  Pusat Kepatuhan UU No. 27/2022 &amp; PP No. 33/2026 (Berlaku Penuh 16 Januari 2027)
+                  Pusat Kepatuhan UU No. 27/2022 (Berlaku Penuh 16 Januari 2027)
                 </h2>
                 <p className="text-xs leading-relaxed text-[#065F46]/90">
                   LexaNusa menerapkan <strong>Penyamaran Data Pribadi Otomatis</strong>{" "}

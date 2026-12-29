@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import {
+  getSupabaseAdmin,
+  verifySessionAccessToken,
+} from "@/lib/supabase-admin";
 
 export const runtime = "nodejs";
 
@@ -22,20 +25,40 @@ export async function GET(req: NextRequest) {
   }
 
   const { searchParams } = new URL(req.url);
-  const sessionId = searchParams.get("sessionId")?.trim();
-  if (!sessionId) {
+  const sessionId = searchParams.get("sessionId")?.trim() || "";
+  const token =
+    searchParams.get("token")?.trim() ||
+    req.headers.get("x-session-token")?.trim() ||
+    "";
+  const after = searchParams.get("after")?.trim() || "";
+
+  if (!sessionId || !token) {
     return NextResponse.json(
-      { error: "Parameter sessionId wajib diisi." },
-      { status: 400 }
+      { error: "Parameter sessionId dan token sesi wajib diisi." },
+      { status: 401 }
+    );
+  }
+
+  const auth = await verifySessionAccessToken(sb, sessionId, token);
+  if (!auth.authorized || !auth.session) {
+    return NextResponse.json(
+      { error: "Token sesi tidak valid atau akses ditolak." },
+      { status: 403 }
     );
   }
 
   try {
-    const { data, error } = await sb
+    let query = sb
       .from("consultation_messages")
       .select("*")
       .eq("session_id", sessionId)
       .order("created_at", { ascending: true });
+
+    if (after) {
+      query = query.gt("created_at", after);
+    }
+
+    const { data, error } = await query;
 
     if (error) {
       return NextResponse.json(
@@ -44,7 +67,19 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    return NextResponse.json({ source: "supabase", messages: data ?? [] });
+    return NextResponse.json({
+      source: "supabase",
+      messages: data ?? [],
+      sessionState: {
+        status: auth.session.status,
+        expires_at: auth.session.expires_at,
+        duration_minutes: auth.session.duration_minutes,
+        conflict_check_passed: auth.session.conflict_check_passed,
+        partner_conflict_confirmed:
+          auth.session.partner_conflict_confirmed ??
+          auth.session.conflict_check_passed,
+      },
+    });
   } catch {
     return NextResponse.json(
       { error: "Terjadi kendala saat memuat pesan." },
@@ -66,6 +101,7 @@ export async function POST(req: NextRequest) {
     const body = (await req.json()) as {
       id?: string;
       sessionId?: string;
+      token?: string;
       senderRole?: string;
       senderName?: string;
       messageType?: string;
@@ -80,13 +116,32 @@ export async function POST(req: NextRequest) {
     };
 
     const sessionId = (body.sessionId || "").trim();
+    const token =
+      (body.token || "").trim() ||
+      req.headers.get("x-session-token")?.trim() ||
+      "";
     const senderRole = (body.senderRole || "").trim();
     const senderName = (body.senderName || "").trim();
     const messageType = (body.messageType || "text").trim();
 
-    if (!sessionId || !ALLOWED_ROLES.has(senderRole) || !senderName) {
+    if (!sessionId || !token) {
       return NextResponse.json(
-        { error: "Data pengirim atau sesi tidak lengkap." },
+        { error: "Token sesi wajib disertakan untuk mengirim pesan." },
+        { status: 401 }
+      );
+    }
+
+    const auth = await verifySessionAccessToken(sb, sessionId, token);
+    if (!auth.authorized) {
+      return NextResponse.json(
+        { error: "Token sesi tidak valid atau akses ditolak." },
+        { status: 403 }
+      );
+    }
+
+    if (!ALLOWED_ROLES.has(senderRole) || !senderName) {
+      return NextResponse.json(
+        { error: "Data pengirim tidak lengkap." },
         { status: 400 }
       );
     }
@@ -153,13 +208,29 @@ export async function PATCH(req: NextRequest) {
   try {
     const body = (await req.json()) as {
       id?: string;
+      sessionId?: string;
+      token?: string;
       transcript?: string;
     };
     const id = (body.id || "").trim();
-    if (!id || typeof body.transcript !== "string") {
+    const sessionId = (body.sessionId || "").trim();
+    const token =
+      (body.token || "").trim() ||
+      req.headers.get("x-session-token")?.trim() ||
+      "";
+
+    if (!id || !sessionId || !token || typeof body.transcript !== "string") {
       return NextResponse.json(
-        { error: "ID pesan dan transkrip wajib diisi." },
-        { status: 400 }
+        { error: "ID pesan, sesi, token, dan transkrip wajib diisi." },
+        { status: 401 }
+      );
+    }
+
+    const auth = await verifySessionAccessToken(sb, sessionId, token);
+    if (!auth.authorized) {
+      return NextResponse.json(
+        { error: "Token sesi tidak valid atau akses ditolak." },
+        { status: 403 }
       );
     }
 
@@ -167,6 +238,7 @@ export async function PATCH(req: NextRequest) {
       .from("consultation_messages")
       .update({ transcript: body.transcript.trim() })
       .eq("id", id)
+      .eq("session_id", sessionId)
       .select("*")
       .single();
 

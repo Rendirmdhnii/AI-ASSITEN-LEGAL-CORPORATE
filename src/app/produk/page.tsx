@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -62,7 +62,7 @@ const LIVE_PRODUCTS = [
       },
       {
         title: "Periksa Berkas & Perlindungan Data Pribadi",
-        desc: "Pemeriksaan risiko, usulan revisi, 4 perspektif hukum, serta penyamaran otomatis NIK, NPWP, telepon, dan email sesuai UU PDP & PP 33/2026.",
+        desc: "Pemeriksaan risiko, usulan revisi, 4 perspektif hukum, serta penyamaran otomatis NIK, NPWP, telepon, dan email sesuai UU PDP.",
         href: "/workspace?inst=perusahaan&mod=corp-kontrak&tool=review",
         icon: FileSearch,
       },

@@ -27,6 +27,7 @@ import {
   RiskScorePill,
 } from "@/components/LegalBadges";
 import { getInstitutionProfile } from "@/lib/document-catalog";
+import { exportRedlineRiskDocx } from "@/lib/export-redline-docx";
 import { SAMPLE_CONTRACTS, type SampleContract } from "@/lib/sample-contracts";
 import type {
   ActiveWorkspaceSession,
@@ -493,6 +494,43 @@ export function ReviewWorkspace({
                 <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
               )}
               {isExportingPdf ? "Menyiapkan PDF..." : "Unduh Laporan (.pdf)"}
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                if (!activeSession) return;
+                const findings = activeSession.analysis.redline_findings || [];
+                const highCount = findings.filter((f) =>
+                  /kritis|tinggi|high/i.test(f.tingkat_risiko)
+                ).length;
+                const mediumCount = findings.filter((f) =>
+                  /sedang|medium/i.test(f.tingkat_risiko)
+                ).length;
+                const lowCount = Math.max(
+                  0,
+                  findings.length - highCount - mediumCount
+                );
+                await exportRedlineRiskDocx({
+                  documentName: activeSession.documentName,
+                  overallSummary:
+                    activeSession.analysis.executive_summary.ringkasan_eksekutif,
+                  highCount,
+                  mediumCount,
+                  lowCount,
+                  items: findings.map((f) => ({
+                    clauseRef: f.pasal_referensi,
+                    severity: f.tingkat_risiko,
+                    legalBasis: f.dasar_hukum,
+                    problematicText: f.teks_asli,
+                    riskAnalysis: f.analisis_risiko,
+                    replacementClause: f.usulan_revisi,
+                  })),
+                });
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-2 text-xs font-semibold text-[#1D4ED8] transition hover:bg-[#DBEAFE]"
+            >
+              <Download className="h-3.5 w-3.5" strokeWidth={1.75} />
+              Unduh Memo Redline Risiko (.docx)
             </button>
             <button
               type="button"

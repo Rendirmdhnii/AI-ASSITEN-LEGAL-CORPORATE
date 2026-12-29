@@ -40,10 +40,10 @@ const VERIFIED_RULES: VerifiedStatuteRule[] = [
     note: "Berlaku aktif mengatur pemrosesan data pribadi, kewajiban pengendali, dan notifikasi insiden 3x24 jam.",
   },
   {
-    pattern: /PP\s*(?:No\.?|Nomor)?\s*33\s*Tahun\s*2026/gi,
-    label: "PP No. 33 Tahun 2026 (Pelaksanaan UU PDP)",
+    pattern: /UU\s*(?:No\.?|Nomor)?\s*24\s*Tahun\s*2009|Perpres\s*(?:No\.?|Nomor)?\s*63\s*Tahun\s*2019/gi,
+    label: "UU No. 24 Tahun 2009 & Perpres No. 63 Tahun 2019 (Bahasa Kontrak)",
     status: "aktif",
-    note: "Peraturan pelaksana teknis UU PDP terkait standar kepatuhan dan pengendali data.",
+    note: "Berlaku aktif mewajibkan penggunaan Bahasa Indonesia dalam nota kesepahaman atau perjanjian yang melibatkan pihak Indonesia.",
   },
   {
     pattern: /UU\s*(?:No\.?|Nomor)?\s*6\s*Tahun\s*2023/gi,

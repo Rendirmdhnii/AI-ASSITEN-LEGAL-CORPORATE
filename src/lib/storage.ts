@@ -38,7 +38,7 @@ export function getDefaultDeadlines(): LegalDeadlineItem[] {
     {
       id: "dl-pp33-2026",
       title:
-        "Kepatuhan Penuh PP No. 33/2026 tentang Pelindungan Data Pribadi (UU PDP)",
+        "Kepatuhan Penuh UU PDP No. 27/2022 tentang Pelindungan Data Pribadi (UU PDP)",
       category: "Kepatuhan Regulasi",
       institution: "perusahaan",
       dueDate: "2027-01-16",

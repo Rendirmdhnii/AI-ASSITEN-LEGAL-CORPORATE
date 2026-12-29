@@ -53,7 +53,7 @@ const DEMO_AUDIT_TEXT = `1. Akta Perubahan Susunan Pemegang Saham No. 32 tanggal
 2. Perusahaan mengoperasikan fasilitas produksi bahan kimia (Risiko Tinggi) hanya dengan NIB KBLI Perdagangan Besar tanpa Sertifikat Standar terverifikasi, tanpa UKL-UPL/AMDAL, dan tanpa SLF bangunan pabrik.
 3. Direktur Utama menjaminkan pabrik senilai Rp 58 miliar (61% dari total kekayaan bersih) untuk kredit bank tanpa persetujuan RUPS sebagaimana disyaratkan Pasal 102 UU PT.
 4. Sebanyak 28 karyawan operasional dipekerjakan dengan PKWT selama 6 tahun berturut-turut tanpa pembayaran uang kompensasi PKWT dan belum terdaftar penuh di BPJS Ketenagakerjaan.
-5. Belum ada kebijakan pelindungan data pribadi (UU PDP No. 27/2022 & PP No. 33/2026) untuk 15.000 data pelanggan di portal ERP.`;
+5. Belum ada kebijakan pelindungan data pribadi (UU PDP No. 27/2022) untuk 15.000 data pelanggan di portal ERP.`;
 
 export function LegalAuditStudio({
   activeAudit,

@@ -348,7 +348,12 @@ export function ConsultationRoom({
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [session.messages.length, lawyerTyping]);
 
-  // Real-time sync: Supabase Realtime (cross-device) + BroadcastChannel/storage fallback
+  const activeToken =
+    roleView === "lawyer"
+      ? session.lawyerAccessToken || session.clientAccessToken || ""
+      : session.clientAccessToken || session.lawyerAccessToken || "";
+
+  // Real-time cross-device sync: Authenticated 2-second delta polling (locked RLS safe!) + BroadcastChannel
   useEffect(() => {
     const reload = () => {
       const latest = ConsultationStore.getSessionById(session.id);
@@ -378,105 +383,76 @@ export function ConsultationRoom({
       }
     }
 
-    // Live Supabase Realtime subscription
-    const sb = getSupabaseBrowserClient();
-    const sbChannel = sb
-      ? sb
-          .channel(`session:${session.id}`)
-          .on(
-            "postgres_changes",
-            {
-              event: "INSERT",
-              schema: "public",
-              table: "consultation_messages",
-              filter: `session_id=eq.${session.id}`,
-            },
-            (payload) => {
-              const incoming = mapDbRowToMessage(
-                payload.new as Record<string, unknown>
-              );
-              const cur = sessionRef.current;
-              if (cur.messages.some((m) => m.id === incoming.id)) return;
-              const next: ConsultationSession = {
-                ...cur,
-                messages: [...cur.messages, incoming],
-              };
-              ConsultationStore.upsertSession(next);
-              onSessionChange(next);
-            }
-          )
-          .on(
-            "postgres_changes",
-            {
-              event: "UPDATE",
-              schema: "public",
-              table: "consultation_messages",
-              filter: `session_id=eq.${session.id}`,
-            },
-            (payload) => {
-              const incoming = mapDbRowToMessage(
-                payload.new as Record<string, unknown>
-              );
-              const cur = sessionRef.current;
-              const next: ConsultationSession = {
-                ...cur,
-                messages: cur.messages.map((m) =>
-                  m.id === incoming.id ? { ...m, ...incoming } : m
-                ),
-              };
-              ConsultationStore.upsertSession(next);
-              onSessionChange(next);
-            }
-          )
-          .on(
-            "postgres_changes",
-            {
-              event: "UPDATE",
-              schema: "public",
-              table: "consultation_sessions",
-              filter: `id=eq.${session.id}`,
-            },
-            (payload) => {
-              const row = payload.new as Record<string, unknown>;
-              const cur = sessionRef.current;
-              const next: ConsultationSession = {
-                ...cur,
-                status: row.status === "completed" ? "completed" : "active",
-                durationMinutes: Number(
-                  row.duration_minutes ?? cur.durationMinutes
-                ),
-                expiresAt: String(row.expires_at ?? cur.expiresAt),
-                rating:
-                  typeof row.rating === "number" ? row.rating : cur.rating,
-                reviewText:
-                  typeof row.review_text === "string"
-                    ? row.review_text
-                    : cur.reviewText,
-              };
-              ConsultationStore.upsertSession(next);
-              onSessionChange(next);
-            }
-          )
-          .subscribe((status) => {
-            setRealtimeConnected(status === "SUBSCRIBED");
-          })
-      : null;
+    let timer: number | null = null;
+    if (activeToken) {
+      const runPoll = async () => {
+        const cur = sessionRef.current;
+        const lastTs =
+          cur.messages.length > 0
+            ? cur.messages[cur.messages.length - 1].timestamp
+            : undefined;
+        const res = await ConsultationStore.pollMessagesLive({
+          sessionId: cur.id,
+          token: activeToken,
+          after: lastTs,
+        });
+        if (!res) return;
+        setRealtimeConnected(true);
+
+        const existingIds = new Set(cur.messages.map((m) => m.id));
+        const newMsgs = res.messages.filter((m) => !existingIds.has(m.id));
+        const stateChanged =
+          (res.sessionState?.status && res.sessionState.status !== cur.status) ||
+          (res.sessionState?.expires_at &&
+            res.sessionState.expires_at !== cur.expiresAt) ||
+          (typeof res.sessionState?.partner_conflict_confirmed === "boolean" &&
+            res.sessionState.partner_conflict_confirmed !==
+              Boolean(cur.partnerConflictConfirmed));
+
+        if (newMsgs.length > 0 || stateChanged) {
+          const confirmed =
+            typeof res.sessionState?.partner_conflict_confirmed === "boolean"
+              ? res.sessionState.partner_conflict_confirmed
+              : Boolean(cur.partnerConflictConfirmed);
+          const next: ConsultationSession = {
+            ...cur,
+            status:
+              res.sessionState?.status === "completed" ? "completed" : cur.status,
+            expiresAt: res.sessionState?.expires_at ?? cur.expiresAt,
+            durationMinutes:
+              res.sessionState?.duration_minutes ?? cur.durationMinutes,
+            partnerConflictConfirmed: confirmed,
+            conflictCheckStatus: confirmed
+              ? "Terkonfirmasi Advokat Mitra — Bebas Benturan Kepentingan"
+              : "Skrining Awal Selesai — Menunggu Konfirmasi Akhir Advokat Mitra",
+            messages: [...cur.messages, ...newMsgs],
+          };
+          ConsultationStore.upsertSession(next);
+          onSessionChange(next);
+        }
+      };
+
+      void runPoll();
+      timer = window.setInterval(() => {
+        void runPoll();
+      }, 2200);
+    }
 
     return () => {
       window.removeEventListener("storage", onStorage);
       if (channel) channel.close();
-      if (sb && sbChannel) {
-        void sb.removeChannel(sbChannel);
-      }
+      if (timer) window.clearInterval(timer);
       setRealtimeConnected(false);
     };
-  }, [session.id, onSessionChange]);
+  }, [session.id, activeToken, onSessionChange]);
 
   const handleCopyLawyerLink = async () => {
     if (typeof window === "undefined") return;
+    const lawyerTok =
+      session.lawyerAccessToken || session.clientAccessToken || "";
     const shareUrl = `${window.location.origin}/konsultasi?session=${encodeURIComponent(
       session.id
-    )}&role=lawyer`;
+    )}&role=lawyer${lawyerTok ? `&token=${encodeURIComponent(lawyerTok)}` : ""}`;
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopiedLink(true);
@@ -484,6 +460,34 @@ export function ConsultationRoom({
     } catch {
       setRoomError(`Salin tautan berikut: ${shareUrl}`);
     }
+  };
+
+  const handlePartnerConfirmConflict = () => {
+    const confirmMsg: ConsultationMessage = {
+      id: `sys-conf-${Date.now()}`,
+      sessionId: session.id,
+      sender: "system",
+      senderName: "Sistem LexaNusa",
+      kind: "text",
+      text: `Konfirmasi Akhir Conflict Check selesai: ${lawyer.name} menyatakan bebas benturan kepentingan sesuai KEAI.`,
+      timestamp: new Date().toISOString(),
+      read: true,
+    };
+    const next: ConsultationSession = {
+      ...session,
+      partnerConflictConfirmed: true,
+      conflictCheckStatus:
+        "Terkonfirmasi Advokat Mitra — Bebas Benturan Kepentingan",
+      messages: [...session.messages, confirmMsg],
+    };
+    ConsultationStore.upsertSession(next);
+    onSessionChange(next);
+    void ConsultationStore.patchSessionLive({
+      id: session.id,
+      token: activeToken,
+      action: "confirm_conflict",
+    });
+    void ConsultationStore.sendMessageLive(session.id, confirmMsg, activeToken);
   };
 
   // Cleanup recorder on unmount
@@ -517,10 +521,10 @@ export function ConsultationRoom({
       if (updated) {
         onSessionChange(updated);
       }
-      void ConsultationStore.sendMessageLive(session.id, full);
+      void ConsultationStore.sendMessageLive(session.id, full, activeToken);
       return full;
     },
-    [session.id, onSessionChange]
+    [session.id, activeToken, onSessionChange]
   );
 
   // Trigger optional simulated lawyer reply when client sends a message
@@ -716,6 +720,7 @@ export function ConsultationRoom({
         const uploaded = await ConsultationStore.uploadConsultationMedia({
           file: audioFile,
           sessionId: session.id,
+          token: activeToken,
           kind: "voice",
         });
 
@@ -796,7 +801,12 @@ export function ConsultationRoom({
       };
       ConsultationStore.upsertSession(updated);
       onSessionChange(updated);
-      void ConsultationStore.updateMessageTranscriptLive(msg.id, finalTranscript);
+      void ConsultationStore.updateMessageTranscriptLive(
+        msg.id,
+        finalTranscript,
+        session.id,
+        activeToken
+      );
     } catch {
       setRoomError("Gagal menyusun transkrip pesan suara saat ini.");
     } finally {
@@ -826,6 +836,7 @@ export function ConsultationRoom({
       const uploaded = await ConsultationStore.uploadConsultationMedia({
         file,
         sessionId: session.id,
+        token: activeToken,
         kind: isImage ? "image" : "file",
       });
 
@@ -932,10 +943,11 @@ export function ConsultationRoom({
     onSessionChange(updated);
     void ConsultationStore.patchSessionLive({
       id: session.id,
+      token: activeToken,
       action: "extend_minutes",
       extendMinutes: 30,
     });
-    void ConsultationStore.sendMessageLive(session.id, sysMsg);
+    void ConsultationStore.sendMessageLive(session.id, sysMsg, activeToken);
   };
 
   // Build Official Consultation Summary AST for PDF / DOCX export
@@ -1137,11 +1149,12 @@ export function ConsultationRoom({
     setShowEndModal(false);
     void ConsultationStore.patchSessionLive({
       id: session.id,
+      token: activeToken,
       action: "submit_rating",
       rating: ratingVal,
       reviewText: reviewInput.trim() || undefined,
     });
-    void ConsultationStore.sendMessageLive(session.id, endMsg);
+    void ConsultationStore.sendMessageLive(session.id, endMsg, activeToken);
   };
 
   const studioBridgeHref = useMemo(() => {
@@ -1203,7 +1216,7 @@ export function ConsultationRoom({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Live Realtime Connection Pill */}
+          {/* Live Token-Locked Security Pill */}
           <span
             className={`hidden items-center gap-1.5 rounded-lg border px-2 py-1 text-[10px] font-semibold sm:inline-flex ${
               realtimeConnected
@@ -1211,8 +1224,10 @@ export function ConsultationRoom({
                 : "border-[#DCE4EF] bg-[#F8FAFC] text-[#64748B]"
             }`}
           >
-            <Wifi className="h-3 w-3" strokeWidth={2} />
-            {realtimeConnected ? "Terhubung Real-Time" : "Mode Lokal"}
+            <Lock className="h-3 w-3" strokeWidth={2} />
+            {realtimeConnected
+              ? "Akses Terkunci Token Sesi Terenkripsi"
+              : "Mode Lokal Terenkripsi"}
           </span>
 
           {/* 1-Click Share Link for Cross-Device Lawyer Join */}
@@ -1328,6 +1343,26 @@ export function ConsultationRoom({
           </label>
         )}
       </div>
+
+      {/* 2-STAGE PARTNER CONFLICT CHECK CONFIRMATION BANNER (Advokat Mitra View) */}
+      {roleView === "lawyer" &&
+        !session.partnerConflictConfirmed &&
+        session.status === "active" && (
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#FDE68A] bg-[#FFFBEB] px-4 py-2 text-xs text-[#92400E]">
+            <span>
+              <strong>Skrining Awal Selesai:</strong> Pihak lawan tercatat (
+              {session.opposingParty || "tidak disebutkan"}). Wajib konfirmasi
+              akhir Advokat Mitra sesuai KEAI sebelum memberikan nasihat penuh.
+            </span>
+            <button
+              type="button"
+              onClick={handlePartnerConfirmConflict}
+              className="shrink-0 rounded-lg bg-[#047857] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#065F46]"
+            >
+              Konfirmasi Bebas Benturan Kepentingan (Conflict Check Partner)
+            </button>
+          </div>
+        )}
 
       {/* MAIN SPLIT BODY */}
       <div className="flex min-h-0 flex-1 overflow-hidden">

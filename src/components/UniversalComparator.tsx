@@ -161,17 +161,17 @@ Nomor: 044/HRD-PHK/X/2026 — Tanggal 12 Oktober 2026
 Perusahaan menyatakan mengakhiri hubungan kerja Saudara efektif terhitung tanggal 13 Oktober 2026 dengan alasan efisiensi operasional dan penurunan disiplin. Karena perusahaan sedang mengalami penurunan omzet, perusahaan hanya memberikan kebijakan tali asih sebesar Rp 2.000.000,- dan tidak berkewajiban membayar uang pesangon maupun uang penghargaan masa kerja.`,
   },
   audit: {
-    buttonLabel: "Muat Contoh: SOP Data Internal vs UU PDP & PP 33/2026",
+    buttonLabel: "Muat Contoh: SOP Data Internal vs UU PDP",
     mode: "uji_kesesuaian",
     label1: "SOP Pengelolaan Data Internal Perusahaan",
-    label2: "Standar Kepatuhan UU PDP No. 27/2022 & PP 33/2026",
+    label2: "Standar Kepatuhan UU PDP No. 27/2022",
     focus: "Identifikasi gap kepatuhan menjelang batas berlaku penuh 16 Januari 2027.",
     doc1: `SOP PENGELOLAAN DATA PELANGGAN (REVISI 2022)
 1. Data KTP, nomor HP, dan alamat pelanggan disimpan selamanya di server lokal untuk keperluan promosi.
 2. Persetujuan pelanggan dianggap diberikan otomatis saat membuat akun tanpa formulir terpisah.
 3. Jika terjadi kebocoran data, tim IT melaporkan ke manajemen internal dalam 14 hari kerja tanpa kewajiban pemberitahuan kepada pelanggan.
 4. Perusahaan belum menunjuk Pejabat Pelindungan Data Pribadi (DPO).`,
-    doc2: `STANDAR KEPATUHAN UU NO. 27/2022 & PP NO. 33/2026 (BERLAKU PENUH 16 JANUARI 2027)
+    doc2: `STANDAR KEPATUHAN UU NO. 27/2022 (BERLAKU PENUH 16 JANUARI 2027)
 1. Pemrosesan data wajib memiliki dasar hukum sah dan persetujuan eksplisit (Pasal 20 UU PDP).
 2. Masa retensi data wajib terbatas sesuai tujuan pemrosesan dan wajib dihapus bila diminta subjek data.
 3. Kegagalan pelindungan data pribadi wajib dinotifikasikan tertulis maksimal 3x24 jam kepada Subjek Data dan Lembaga PDP (Pasal 46 UU PDP).

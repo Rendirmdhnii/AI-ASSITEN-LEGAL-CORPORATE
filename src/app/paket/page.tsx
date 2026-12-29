@@ -83,7 +83,7 @@ const TIERS = [
       "Dompet Kuota Konsultasi Korporasi (1 tagihan bulanan terpusat)",
       "Custom Kop Surat, Gaya Template & Standar Playbook Internal PT/Kementerian",
       "SLA Prioritas, Pelatihan Tim Legal & Onboarding Khusus",
-      "Dukungan Kepatuhan UU PDP No. 27/2022 & PP No. 33/2026",
+      "Dukungan Kepatuhan UU PDP No. 27 Tahun 2022 & Kontrak Bilingual EN|ID (UU 24/2009)",
     ],
     ctaLabel: "Hubungi Tim Enterprise",
     ctaHref: "/keamanan#kontak-enterprise",
@@ -114,8 +114,44 @@ export default function PaketPage() {
           </div>
         </section>
 
+        {/* 2-Engine Architecture Positioning */}
+        <section className="mx-auto max-w-6xl px-4 pt-10 sm:px-8">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="rounded-2xl border border-[#BFDBFE] bg-white p-5 shadow-xs">
+              <span className="inline-flex rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[10px] font-bold text-[#1D4ED8]">
+                ENGINE 1 · B2B SAAS LEGAL OS
+              </span>
+              <h2 className="mt-2 text-base font-bold text-[#0B2545]">
+                LexaNusa Legal OS — Untuk Kantor Hukum, Korporasi, Notaris &amp;
+                Kementerian
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[#475569]">
+                Kontrak Bilingual 2 Kolom (EN | ID sesuai UU 24/2009 &amp;
+                Perpres 63/2019), Smart Pre-Flight Intake, Brankas Privasi PII
+                sebelum AI, Memo Redline Risiko `.docx`, serta opsi Private
+                Dedicated Infrastructure.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-[#99F6E4] bg-white p-5 shadow-xs">
+              <span className="inline-flex rounded-full bg-[#F0FDFA] px-2.5 py-0.5 text-[10px] font-bold text-[#0F766E]">
+                ENGINE 2 · MARKETPLACE KONSULTASI MITRA
+              </span>
+              <h2 className="mt-2 text-base font-bold text-[#0B2545]">
+                LexaNusa Konsultasi Mitra — Untuk UMKM, Perorangan &amp;
+                Perusahaan
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[#475569]">
+                Konsultasi transparan bersama Advokat Perseorangan &amp; Kantor
+                Hukum lintas 3 Kelompok / 20 Bidang dengan Penampungan Dana
+                &amp; Split-Settlement PJP Berizin Bank Indonesia serta
+                jembatan 1-klik ke Studio Berkas.
+              </p>
+            </div>
+          </div>
+        </section>
+
         {/* 3-Tier Pricing Grid */}
-        <section className="mx-auto max-w-6xl px-4 py-12 sm:px-8">
+        <section className="mx-auto max-w-6xl px-4 py-10 sm:px-8">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             {TIERS.map((tier) => {
               const Icon = tier.icon;
@@ -205,13 +241,18 @@ export default function PaketPage() {
                   Transparansi Ekosistem Konsultasi Advokat Mitra
                 </div>
                 <h3 className="font-serif text-xl font-bold text-[#0B2545]">
-                  Skema Bagi Hasil &amp; Biaya Layanan Teknologi Platform
+                  Biaya Lisensi &amp; Infrastruktur Teknologi Platform (Sesuai KEAI)
                 </h3>
                 <p className="max-w-2xl text-xs leading-relaxed text-[#475569]">
-                  Mitra bebas menetapkan tarif konsultasi sendiri. Biaya Layanan
-                  Teknologi Platform mencakup akuisisi klien, ruang konsultasi
-                  real-time multimedia, sistem Escrow, dan pencairan honorarium
-                  tercatat dalam <strong>H+1 s.d. H+2 Hari Kerja</strong>.
+                  Mitra bebas menetapkan tarif konsultasi sendiri. Pembayaran
+                  klien diproses melalui{" "}
+                  <strong>
+                    Penampungan Dana &amp; Split-Settlement Penyedia Jasa
+                    Pembayaran (PJP) Berizin Bank Indonesia
+                  </strong>{" "}
+                  (arsitektur Midtrans/Xendit Split-Payment) dengan pencairan
+                  honorarium tercatat dalam{" "}
+                  <strong>H+1 s.d. H+2 Hari Kerja</strong>.
                 </p>
               </div>
               <Link

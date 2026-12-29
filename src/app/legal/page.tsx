@@ -13,7 +13,7 @@ const LEGAL_DOCS = [
   },
   {
     title: "Kebijakan Privasi & Pelindungan Data Pribadi",
-    desc: "Penjelasan tata kelola data pribadi sesuai UU No. 27/2022 dan PP No. 33/2026.",
+    desc: "Penjelasan tata kelola data pribadi sesuai UU No. 27/2022 dan UU PDP No. 27/2022.",
     href: "/privasi",
     icon: ShieldCheck,
     tile: "bg-[#ECFDF5] text-[#047857]",

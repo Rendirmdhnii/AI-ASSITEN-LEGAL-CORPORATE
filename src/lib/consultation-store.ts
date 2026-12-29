@@ -64,7 +64,12 @@ export interface ConsultationSession {
   clientName: string;
   caseTopic: string;
   opposingParty?: string;
-  conflictCheckStatus: "Bersih — Tidak Ditemukan Benturan Kepentingan";
+  conflictCheckStatus:
+    | "Skrining Awal Selesai — Menunggu Konfirmasi Akhir Advokat Mitra"
+    | "Terkonfirmasi Advokat Mitra — Bebas Benturan Kepentingan";
+  partnerConflictConfirmed?: boolean;
+  clientAccessToken?: string;
+  lawyerAccessToken?: string;
   startedAt: string;
   expiresAt: string;
   status: "active" | "completed";
@@ -377,74 +382,127 @@ export const ConsultationStore = {
   },
 
   async fetchSessionsLive(): Promise<ConsultationSession[]> {
-    const local = this.getSessions();
-    try {
-      const res = await fetch("/api/konsultasi/sessions", { cache: "no-store" });
-      if (res.ok) {
-        const data = (await res.json()) as {
-          source?: string;
-          sessions?: Record<string, unknown>[];
-        };
-        if (data.source === "supabase" && Array.isArray(data.sessions)) {
-          const remote = data.sessions.map((r) => {
-            const existing = local.find((l) => l.id === String(r.id));
-            return mapDbRowToSession(r, existing?.messages ?? []);
-          });
-          // Merge any local-only sessions not yet in remote
-          const remoteIds = new Set(remote.map((r) => r.id));
-          const merged = [
-            ...remote,
-            ...local.filter((l) => !remoteIds.has(l.id)),
-          ];
-          this.saveSessions(merged);
-          return merged;
-        }
-      }
-    } catch {
-      // fallback
-    }
-    return local;
+    // Security: never list other users' sessions globally from server; return only locally owned sessions
+    return this.getSessions();
   },
 
   async fetchSessionByIdOrTicket(params: {
     id?: string;
     ticket?: string;
-  }): Promise<ConsultationSession | null> {
-    const qs = new URLSearchParams();
-    if (params.id) qs.set("id", params.id);
-    if (params.ticket) qs.set("ticket", params.ticket);
+    token?: string;
+  }): Promise<{
+    session: ConsultationSession;
+    authorizedRole?: "client" | "lawyer";
+  } | null> {
+    const local = this.getSessions();
+    const localMatch = params.id
+      ? local.find((s) => s.id === params.id)
+      : params.ticket
+        ? local.find(
+            (s) =>
+              s.ticketNumber.toUpperCase() === params.ticket!.toUpperCase()
+          )
+        : undefined;
+
+    const effectiveToken =
+      params.token?.trim() ||
+      localMatch?.clientAccessToken ||
+      localMatch?.lawyerAccessToken ||
+      "";
+
+    if (effectiveToken) {
+      const qs = new URLSearchParams();
+      if (params.id) qs.set("id", params.id);
+      if (params.ticket) qs.set("ticket", params.ticket);
+      qs.set("token", effectiveToken);
+
+      try {
+        const res = await fetch(`/api/konsultasi/sessions?${qs.toString()}`, {
+          cache: "no-store",
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            authorizedRole?: "client" | "lawyer";
+            session?: Record<string, unknown>;
+            messages?: Record<string, unknown>[];
+          };
+          if (data.session) {
+            const msgs = Array.isArray(data.messages)
+              ? data.messages.map((m) =>
+                  mapDbRowToMessage(m, String(data.session!.id), effectiveToken)
+                )
+              : [];
+            const mapped = mapDbRowToSession(data.session, msgs);
+            // Preserve local tokens if already known
+            if (localMatch?.clientAccessToken && !mapped.clientAccessToken) {
+              mapped.clientAccessToken = localMatch.clientAccessToken;
+            }
+            if (localMatch?.lawyerAccessToken && !mapped.lawyerAccessToken) {
+              mapped.lawyerAccessToken = localMatch.lawyerAccessToken;
+            }
+            if (data.authorizedRole === "lawyer" && !mapped.lawyerAccessToken) {
+              mapped.lawyerAccessToken = effectiveToken;
+            }
+            if (data.authorizedRole === "client" && !mapped.clientAccessToken) {
+              mapped.clientAccessToken = effectiveToken;
+            }
+            this.upsertSession(mapped);
+            return { session: mapped, authorizedRole: data.authorizedRole };
+          }
+        }
+      } catch {
+        // fallback to localStorage
+      }
+    }
+
+    return localMatch ? { session: localMatch } : null;
+  },
+
+  async pollMessagesLive(params: {
+    sessionId: string;
+    token: string;
+    after?: string;
+  }): Promise<{
+    messages: ConsultationMessage[];
+    sessionState?: {
+      status?: string;
+      expires_at?: string;
+      duration_minutes?: number;
+      partner_conflict_confirmed?: boolean;
+    };
+  } | null> {
+    if (!params.sessionId || !params.token) return null;
+    const qs = new URLSearchParams({
+      sessionId: params.sessionId,
+      token: params.token,
+    });
+    if (params.after) qs.set("after", params.after);
 
     try {
-      const res = await fetch(`/api/konsultasi/sessions?${qs.toString()}`, {
+      const res = await fetch(`/api/konsultasi/messages?${qs.toString()}`, {
         cache: "no-store",
       });
-      if (res.ok) {
-        const data = (await res.json()) as {
-          session?: Record<string, unknown>;
-          messages?: Record<string, unknown>[];
+      if (!res.ok) return null;
+      const data = (await res.json()) as {
+        messages?: Record<string, unknown>[];
+        sessionState?: {
+          status?: string;
+          expires_at?: string;
+          duration_minutes?: number;
+          partner_conflict_confirmed?: boolean;
         };
-        if (data.session) {
-          const msgs = Array.isArray(data.messages)
-            ? data.messages.map(mapDbRowToMessage)
-            : [];
-          const mapped = mapDbRowToSession(data.session, msgs);
-          this.upsertSession(mapped);
-          return mapped;
-        }
-      }
+      };
+      return {
+        messages: Array.isArray(data.messages)
+          ? data.messages.map((m) =>
+              mapDbRowToMessage(m, params.sessionId, params.token)
+            )
+          : [],
+        sessionState: data.sessionState,
+      };
     } catch {
-      // fallback to localStorage
+      return null;
     }
-
-    const local = this.getSessions();
-    if (params.id) return local.find((s) => s.id === params.id) ?? null;
-    if (params.ticket) {
-      const upper = params.ticket.toUpperCase();
-      return (
-        local.find((s) => s.ticketNumber.toUpperCase() === upper) ?? null
-      );
-    }
-    return null;
   },
 
   async createSessionLive(
@@ -478,8 +536,13 @@ export const ConsultationStore = {
           messages?: Record<string, unknown>[];
         };
         if (data.session) {
+          const sid = String(data.session.id || session.id);
+          const tok =
+            typeof data.session.client_access_token === "string"
+              ? data.session.client_access_token
+              : undefined;
           const msgs = Array.isArray(data.messages)
-            ? data.messages.map(mapDbRowToMessage)
+            ? data.messages.map((m) => mapDbRowToMessage(m, sid, tok))
             : session.messages;
           const synced = mapDbRowToSession(data.session, msgs);
           this.upsertSession(synced);
@@ -496,7 +559,8 @@ export const ConsultationStore = {
 
   async sendMessageLive(
     sessionId: string,
-    msg: ConsultationMessage
+    msg: ConsultationMessage,
+    token?: string
   ): Promise<ConsultationMessage> {
     try {
       const metadata: Record<string, unknown> = {};
@@ -516,14 +580,10 @@ export const ConsultationStore = {
         metadata.attachmentSizeBytes = msg.attachmentSizeBytes;
       }
 
+      const rawUrl =
+        msg.kind === "voice" ? msg.audioDataUrl : msg.attachmentDataUrl;
       const mediaUrl =
-        msg.kind === "voice"
-          ? msg.audioDataUrl && msg.audioDataUrl.startsWith("http")
-            ? msg.audioDataUrl
-            : undefined
-          : msg.attachmentDataUrl && msg.attachmentDataUrl.startsWith("http")
-            ? msg.attachmentDataUrl
-            : undefined;
+        rawUrl && !rawUrl.startsWith("data:") ? rawUrl : undefined;
 
       const res = await fetch("/api/konsultasi/messages", {
         method: "POST",
@@ -531,6 +591,7 @@ export const ConsultationStore = {
         body: JSON.stringify({
           id: msg.id,
           sessionId,
+          token,
           senderRole: msg.sender,
           senderName: msg.senderName,
           messageType: msg.kind,
@@ -549,7 +610,7 @@ export const ConsultationStore = {
           message?: Record<string, unknown>;
         };
         if (data.message) {
-          return mapDbRowToMessage(data.message);
+          return mapDbRowToMessage(data.message, sessionId, token);
         }
       }
     } catch {
@@ -560,13 +621,15 @@ export const ConsultationStore = {
 
   async updateMessageTranscriptLive(
     messageId: string,
-    transcript: string
+    transcript: string,
+    sessionId?: string,
+    token?: string
   ): Promise<void> {
     try {
       await fetch("/api/konsultasi/messages", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: messageId, transcript }),
+        body: JSON.stringify({ id: messageId, sessionId, token, transcript }),
       });
     } catch {
       // ignore offline
@@ -575,7 +638,13 @@ export const ConsultationStore = {
 
   async patchSessionLive(params: {
     id: string;
-    action: "extend_minutes" | "end_session" | "submit_rating" | "update_status";
+    token?: string;
+    action:
+      | "extend_minutes"
+      | "end_session"
+      | "submit_rating"
+      | "update_status"
+      | "confirm_conflict";
     extendMinutes?: number;
     rating?: number;
     reviewText?: string;
@@ -602,9 +671,11 @@ export const ConsultationStore = {
   async uploadConsultationMedia(params: {
     file: File;
     sessionId: string;
+    token?: string;
     kind: "voice" | "image" | "file" | "onboarding";
   }): Promise<{
     url: string;
+    privateRef?: string;
     path: string;
     mime: string;
     size: number;
@@ -614,6 +685,7 @@ export const ConsultationStore = {
       const fd = new FormData();
       fd.append("file", params.file);
       fd.append("sessionId", params.sessionId);
+      if (params.token) fd.append("token", params.token);
       fd.append("kind", params.kind);
       const res = await fetch("/api/konsultasi/upload", {
         method: "POST",
@@ -622,6 +694,7 @@ export const ConsultationStore = {
       if (res.ok) {
         const data = (await res.json()) as {
           url?: string;
+          privateRef?: string;
           path?: string;
           mime?: string;
           size?: number;
@@ -630,6 +703,7 @@ export const ConsultationStore = {
         if (data.url) {
           return {
             url: data.url,
+            privateRef: data.privateRef,
             path: data.path || "",
             mime: data.mime || params.file.type,
             size: data.size ?? params.file.size,
@@ -683,7 +757,9 @@ export const ConsultationStore = {
 };
 
 export function mapDbRowToMessage(
-  row: Record<string, unknown>
+  row: Record<string, unknown>,
+  sessionIdForMedia?: string,
+  tokenForMedia?: string
 ): ConsultationMessage {
   const rawType = String(row.message_type || "text");
   const kind: ConsultationMessageKind =
@@ -698,8 +774,25 @@ export function mapDbRowToMessage(
       ? (row.metadata as Record<string, unknown>)
       : {};
 
-  const mediaUrl =
-    typeof row.media_url === "string" && row.media_url ? row.media_url : undefined;
+  let mediaUrl =
+    typeof row.media_url === "string" && row.media_url
+      ? row.media_url
+      : undefined;
+
+  // Convert private://consultation-media/<path> to token-gated 5-min signed-URL proxy endpoint
+  if (
+    mediaUrl &&
+    mediaUrl.startsWith("private://consultation-media/") &&
+    sessionIdForMedia &&
+    tokenForMedia
+  ) {
+    const cleanPath = mediaUrl.replace(/^private:\/\/consultation-media\//i, "");
+    mediaUrl = `/api/konsultasi/media?sessionId=${encodeURIComponent(
+      sessionIdForMedia
+    )}&token=${encodeURIComponent(tokenForMedia)}&path=${encodeURIComponent(
+      cleanPath
+    )}`;
+  }
 
   return {
     id: String(row.id),
@@ -783,7 +876,21 @@ export function mapDbRowToSession(
       typeof row.opposing_party === "string" && row.opposing_party
         ? row.opposing_party
         : undefined,
-    conflictCheckStatus: "Bersih — Tidak Ditemukan Benturan Kepentingan",
+    conflictCheckStatus:
+      row.partner_conflict_confirmed || row.conflict_check_passed
+        ? "Terkonfirmasi Advokat Mitra — Bebas Benturan Kepentingan"
+        : "Skrining Awal Selesai — Menunggu Konfirmasi Akhir Advokat Mitra",
+    partnerConflictConfirmed: Boolean(
+      row.partner_conflict_confirmed ?? row.conflict_check_passed
+    ),
+    clientAccessToken:
+      typeof row.client_access_token === "string"
+        ? row.client_access_token
+        : undefined,
+    lawyerAccessToken:
+      typeof row.lawyer_access_token === "string"
+        ? row.lawyer_access_token
+        : undefined,
     startedAt: String(row.started_at || new Date().toISOString()),
     expiresAt: String(
       row.expires_at || new Date(Date.now() + 30 * 60 * 1000).toISOString()

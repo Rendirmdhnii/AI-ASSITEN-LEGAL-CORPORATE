@@ -20,7 +20,14 @@ import { DocumentPaperPreview } from "@/components/DocumentPaperPreview";
 import { LiveMarkdownPaper } from "@/components/LiveMarkdownPaper";
 import { PreFlightIntakeModal } from "@/components/PreFlightIntakeModal";
 import { VoiceNoteTrigger } from "@/components/VoiceNoteTrigger";
-import { anonymizeIndonesianPii } from "@/lib/anonymizer";
+import {
+  anonymizeIndonesianPii,
+  rehydrateDocumentAST,
+  rehydrateSensitiveData,
+  tokenizeSensitiveData,
+  type PiiReplacement,
+} from "@/lib/anonymizer";
+import { buildBilingualContractAST } from "@/lib/bilingual-contract";
 import {
   analyzePromptIntake,
   buildStructuredIntakePrompt,
@@ -419,6 +426,15 @@ export function DraftingStudio({
   const [rawMarkdown, setRawMarkdown] = useState("");
   const [preferredTier, setPreferredTier] = useState<"pro" | "standard">("pro");
   const [roleDepth, setRoleDepth] = useState<"praktisi" | "senior">("senior");
+  const [bilingualMode, setBilingualMode] = useState(false);
+  const [prevailingLang, setPrevailingLang] = useState<
+    "English" | "Bahasa Indonesia"
+  >("English");
+  const [piiVaultEnabled, setPiiVaultEnabled] = useState(true);
+  const [piiVaultMappings, setPiiVaultMappings] = useState<PiiReplacement[]>(
+    []
+  );
+  const [piiPopoverOpen, setPiiPopoverOpen] = useState(false);
   const [demoMenuOpen, setDemoMenuOpen] = useState(false);
   const [naMultiChapter, setNaMultiChapter] = useState(true);
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -770,11 +786,20 @@ export function DraftingStudio({
           ? "\n\n[KEDALAMAN ANALISIS: MODE SENIOR PARTNER / COUNSEL — Gunakan argumentasi hukum institusional yang padat, referensi silang peraturan & yurisprudensi yang terverifikasi, serta sertakan alternatif klausul/mitigasi risiko. DILARANG mengarang nomor putusan MA/PN atau pasal yang tidak ada; gunakan [Verifikasi Nomor Putusan / Pasal Terkait] bila perlu.]"
           : "\n\n[KEDALAMAN ANALISIS: MODE PRAKTISI / JUNIOR — Susun naskah lengkap, sistematis, mudah dipahami, disertai catatan singkat implikasi hukum dan daftar kelengkapan berkas/lampiran di bagian akhir. DILARANG mengarang nomor perkara atau pasal.]";
 
+      const bilingualDirective = bilingualMode
+        ? `\n\n[FORMAT WAJIB BILINGUAL 2 KOLOM (EN | ID) — UU No. 24 Tahun 2009 & Perpres No. 63 Tahun 2019]\nSusun seluruh recital, definisi, pasal-pasal utama, dan Governing Language Clause (Prevailing Language: ${prevailingLang}) dalam pasangan blok tepat berdampingan menggunakan pemisah EKSPLISIT berikut untuk setiap klausul:\n<<<EN>>>\n(Teks Bahasa Inggris klausul ini)\n<<<ID>>>\n(Terjemahan resmi Bahasa Indonesia klausul ini)\nUlangi pasangan <<<EN>>> dan <<<ID>>> untuk setiap pasal.`
+        : "";
+
+      const vaultRes = piiVaultEnabled
+        ? tokenizeSensitiveData(promptToUse)
+        : { maskedText: promptToUse, replacements: [], count: 0 };
+      setPiiVaultMappings(vaultRes.replacements);
+
       const result = await streamDraftEndpoint({
         body: {
           mode: "custom",
           preferredTier,
-          customPrompt: `${promptToUse}${depthDirective}`,
+          customPrompt: `${vaultRes.maskedText}${depthDirective}${bilingualDirective}`,
           documentTypeHint: effectiveHint,
           negotiationPosture: customPosture,
           institution,
@@ -805,8 +830,9 @@ export function DraftingStudio({
         !/deteksi otomatis/i.test(data.documentTitle)
           ? data.documentTitle.trim()
           : resolvedNaTitle;
-      const nextDraft = typeof data.draftText === "string" ? data.draftText : "";
-      if (!nextDraft.trim()) {
+      const rawNextDraft =
+        typeof data.draftText === "string" ? data.draftText : "";
+      if (!rawNextDraft.trim()) {
         setErrorMessage(
           "Naskah belum berhasil disusun. Silakan perjelas instruksi lalu coba lagi."
         );
@@ -815,15 +841,34 @@ export function DraftingStudio({
         return;
       }
 
+      // Re-hydrate real client PII locally (AI server NEVER saw raw values!)
+      const nextDraft = rehydrateSensitiveData(
+        rawNextDraft,
+        vaultRes.replacements
+      );
+      const restoredMarkdown = rehydrateSensitiveData(
+        data.rawMarkdown || rawNextDraft,
+        vaultRes.replacements
+      );
+
       setActiveDocTitle(title);
       setDraftText(nextDraft);
-      setRawMarkdown(data.rawMarkdown || nextDraft);
-      const nextAst =
-        data.ast && typeof data.ast === "object"
-          ? data.ast
-          : plainTextToDocumentAST(nextDraft, { title });
-      setDraftAst(nextAst);
-      onDraftGenerated(title, "Instruksi Langsung");
+      setRawMarkdown(restoredMarkdown);
+
+      const bilingualAst = bilingualMode
+        ? buildBilingualContractAST(restoredMarkdown, {
+            title,
+            prevailingLanguage: prevailingLang,
+          })
+        : null;
+
+      const baseAst =
+        bilingualAst ??
+        (data.ast && typeof data.ast === "object"
+          ? rehydrateDocumentAST(data.ast, vaultRes.replacements)
+          : plainTextToDocumentAST(nextDraft, { title }));
+      setDraftAst(baseAst);
+      onDraftGenerated(title, bilingualMode ? "Bilingual EN | ID" : "Instruksi Langsung");
     } finally {
       abortRef.current = null;
       setIsGenerating(false);
@@ -1442,7 +1487,7 @@ export function DraftingStudio({
                   {demoMenuOpen && (
                     <div className="absolute right-0 top-full z-30 mt-1.5 w-[310px] rounded-xl border border-[#DCE4EF] bg-white p-2 shadow-xl">
                       <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-                        5 Skenario Demo Enterprise (1-Klik)
+                        6 Skenario Demo Enterprise (1-Klik)
                       </p>
                       <div className="mt-1 space-y-1">
                         {ENTERPRISE_DEMO_SCENARIOS.map((sc) => (
@@ -1453,6 +1498,10 @@ export function DraftingStudio({
                               setCustomPrompt(sc.prompt);
                               setDocumentTypeHint(sc.documentTypeHint);
                               setRoleDepth(sc.depthMode);
+                              setBilingualMode(Boolean(sc.bilingual));
+                              if (sc.prevailingLanguage) {
+                                setPrevailingLang(sc.prevailingLanguage);
+                              }
                               setDemoMenuOpen(false);
                             }}
                             className="block w-full rounded-lg border border-transparent p-2 text-left transition hover:border-[#BFDBFE] hover:bg-[#EFF6FF]/60"
@@ -1472,6 +1521,98 @@ export function DraftingStudio({
                     </div>
                   )}
                 </div>
+              </div>
+
+              {/* Bilingual Dual-Column Toggle (EN | ID — UU 24/2009) & Reversible PII Vault */}
+              <div className="space-y-2 rounded-lg border border-[#DCE4EF] bg-[#F8FAFC] p-2.5 text-[11px]">
+                {(institution === "perusahaan" || institution === "lawfirm") && (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="inline-flex rounded-md border border-[#DCE4EF] bg-white p-0.5 text-[10px]">
+                      <button
+                        type="button"
+                        onClick={() => setBilingualMode(false)}
+                        className={`rounded px-2 py-0.5 font-semibold ${
+                          !bilingualMode
+                            ? "bg-[#0B2545] text-white"
+                            : "text-[#475569]"
+                        }`}
+                      >
+                        Bahasa Indonesia
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBilingualMode(true)}
+                        className={`rounded px-2 py-0.5 font-semibold ${
+                          bilingualMode
+                            ? "bg-[#1D4ED8] text-white"
+                            : "text-[#475569]"
+                        }`}
+                      >
+                        Bilingual 2 Kolom (EN | ID)
+                      </button>
+                    </div>
+
+                    {bilingualMode && (
+                      <select
+                        value={prevailingLang}
+                        onChange={(e) =>
+                          setPrevailingLang(
+                            e.target.value as "English" | "Bahasa Indonesia"
+                          )
+                        }
+                        className="rounded border border-[#BFDBFE] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#0B2545]"
+                        title="Bahasa yang Berlaku (UU No. 24/2009 & Perpres No. 63/2019)"
+                      >
+                        <option value="English">Prevailing: English</option>
+                        <option value="Bahasa Indonesia">
+                          Prevailing: Bahasa Indonesia
+                        </option>
+                      </select>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-[#047857]">
+                    <input
+                      type="checkbox"
+                      checked={piiVaultEnabled}
+                      onChange={(e) => setPiiVaultEnabled(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded border-[#047857] text-[#047857]"
+                    />
+                    <span>Brankas Privasi PII (UU PDP)</span>
+                  </label>
+                  {piiVaultMappings.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setPiiPopoverOpen((v) => !v)}
+                      className="rounded bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-bold text-[#047857] hover:bg-[#D1FAE5]"
+                    >
+                      {piiVaultMappings.length} Entitas Disamarkan Sebelum AI
+                    </button>
+                  )}
+                </div>
+
+                {piiPopoverOpen && piiVaultMappings.length > 0 && (
+                  <div className="space-y-1 rounded-md border border-[#A7F3D0] bg-white p-2 text-[10px]">
+                    <p className="font-bold text-[#065F46]">
+                      Pemetaan Brankas Lokal (AI Tidak Pernah Melihat Data Asli):
+                    </p>
+                    {piiVaultMappings.slice(0, 6).map((m) => (
+                      <div
+                        key={m.token}
+                        className="flex items-center justify-between gap-2 text-[#334155]"
+                      >
+                        <span className="font-mono font-semibold text-[#1D4ED8]">
+                          {m.token}
+                        </span>
+                        <span className="truncate text-[#64748B]">
+                          {m.category} · Dipulihkan otomatis di pratinjau lokal
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Compact Inline Voice Row */}

@@ -23,7 +23,7 @@ function escapeRegExp(str: string): string {
 
 /**
  * Deterministic, zero-dependency, client-side PII masking utility
- * aligned with UU No. 27 Tahun 2022 & PP No. 33 Tahun 2026 tentang Pelindungan Data Pribadi.
+ * aligned with UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi.
  * Runs strictly in the browser BEFORE text is transmitted to AI endpoints.
  */
 export function anonymizeIndonesianPii(
@@ -136,4 +136,63 @@ export function anonymizeIndonesianPii(
     replacements,
     count: replacements.length,
   };
+}
+
+/**
+ * Reversible Pre-Inference PII Vault Tokenizer (UU No. 27 Tahun 2022).
+ * Masks NIK, NPWP, Phone, Email, Bank Account, Address, and explicit `[Rahasia: ...]`
+ * tags into deterministic tokens BEFORE sending text to AI endpoints.
+ */
+export function tokenizeSensitiveData(
+  inputText: string,
+  customTerms: string[] = []
+): PiiAnonymizeResult {
+  // Extract any explicit [Rahasia: ...] terms so they are also tokenized
+  const explicitTerms: string[] = [...customTerms];
+  const cleanedInput = (inputText || "").replace(
+    /\[Rahasia:\s*([^\]]+)\]/gi,
+    (_m, inner: string) => {
+      const val = inner.trim();
+      if (val) explicitTerms.push(val);
+      return val;
+    }
+  );
+  return anonymizeIndonesianPii(cleanedInput, explicitTerms);
+}
+
+/**
+ * Re-hydrates masked PII tokens (`[NIK_1]`, `[EMAIL_1]`, etc.) back to their
+ * original values locally in the browser for preview and final PDF/DOCX export.
+ */
+export function rehydrateSensitiveData(
+  maskedText: string,
+  replacements: PiiReplacement[]
+): string {
+  if (!maskedText || !replacements || replacements.length === 0) {
+    return maskedText;
+  }
+  let restored = maskedText;
+  for (const r of replacements) {
+    const rx = new RegExp(escapeRegExp(r.token), "g");
+    restored = restored.replace(rx, r.original);
+  }
+  return restored;
+}
+
+/**
+ * Deeply re-hydrates any JSON-serializable object (such as `LegalDocumentAST`)
+ * locally without ever transmitting real PII back over the network.
+ */
+export function rehydrateDocumentAST<T>(
+  ast: T,
+  replacements: PiiReplacement[]
+): T {
+  if (!replacements || replacements.length === 0) return ast;
+  try {
+    const raw = JSON.stringify(ast);
+    const restored = rehydrateSensitiveData(raw, replacements);
+    return JSON.parse(restored) as T;
+  } catch {
+    return ast;
+  }
 }

@@ -61,7 +61,10 @@ create table if not exists public.consultation_sessions (
   payment_status text not null default 'paid',
   case_topic text not null,
   opposing_party text,
-  conflict_check_passed boolean not null default true,
+  conflict_check_passed boolean not null default false,
+  partner_conflict_confirmed boolean not null default false,
+  client_access_token text not null default encode(gen_random_bytes(24), 'hex'),
+  lawyer_access_token text not null default encode(gen_random_bytes(24), 'hex'),
   status text not null default 'active',
   rating integer check (rating between 1 and 5),
   review_text text,
@@ -125,33 +128,16 @@ create policy "public_read_lawyers"
   using (is_active = true);
 
 drop policy if exists "public_read_sessions" on public.consultation_sessions;
-create policy "public_read_sessions"
+create policy "locked_sessions_anon"
   on public.consultation_sessions for select
-  using (true);
+  using (false);
 
 drop policy if exists "public_read_messages" on public.consultation_messages;
-create policy "public_read_messages"
+create policy "locked_messages_anon"
   on public.consultation_messages for select
-  using (true);
+  using (false);
 
--- Enable Realtime replication
-do $$
-begin
-  if not exists (
-    select 1 from pg_publication_tables
-    where pubname = 'supabase_realtime' and tablename = 'consultation_messages'
-  ) then
-    alter publication supabase_realtime add table public.consultation_messages;
-  end if;
-  if not exists (
-    select 1 from pg_publication_tables
-    where pubname = 'supabase_realtime' and tablename = 'consultation_sessions'
-  ) then
-    alter publication supabase_realtime add table public.consultation_sessions;
-  end if;
-end $$;
-
--- Storage bucket: consultation-media (public read for cross-device playback/preview, writes via server API)
+-- Private Storage bucket: consultation-media (public = false; accessed strictly via 5-min signed URLs after session token verification)
 insert into storage.buckets (id, name, public, file_size_limit)
-values ('consultation-media', 'consultation-media', true, 15728640)
-on conflict (id) do nothing;
+values ('consultation-media', 'consultation-media', false, 15728640)
+on conflict (id) do update set public = false;

@@ -857,10 +857,10 @@ const RAW_STATUTE_CORPUS: RawStatuteEntry[] = [
     ],
   },
 
-  // PP No. 33 Tahun 2026 tentang Pelindungan Data Pribadi
+  // UU No. 27 Tahun 2022 (UU PDP) tentang Pelindungan Data Pribadi
   {
     source_id: "SRC-PP33-2026-PDP",
-    regulasi: "PP No. 33 Tahun 2026 tentang Pelindungan Data Pribadi",
+    regulasi: "UU No. 27 Tahun 2022 (UU PDP) tentang Pelindungan Data Pribadi",
     pasal: "Ketentuan Pelaksana UU No. 27 Tahun 2022",
     judul:
       "Aturan Pelaksana Pelindungan Data Pribadi & Tenggat Kepatuhan Penuh 16 Januari 2027",
@@ -869,7 +869,7 @@ const RAW_STATUTE_CORPUS: RawStatuteEntry[] = [
     keterangan_status:
       "Aturan pelaksana UU No. 27 Tahun 2022; kepatuhan penuh wajib mulai 16 Januari 2027",
     teks_substansi:
-      "Peraturan Pemerintah No. 33 Tahun 2026 mengatur pelaksanaan teknis kewajiban Pengendali dan Prosesor Data Pribadi berdasarkan UU No. 27 Tahun 2022, termasuk standar tata kelola keamanan pemrosesan data, anonimisasi/pseudonimisasi pra-pemrosesan pihak ketiga, penilaian dampak pelindungan data (DPIA), tata cara pemberitahuan kegagalan pelindungan data 3x24 jam, serta kewajiban kepatuhan penuh mulai 16 Januari 2027.",
+      "UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi mengatur pelaksanaan teknis kewajiban Pengendali dan Prosesor Data Pribadi berdasarkan UU No. 27 Tahun 2022, termasuk standar tata kelola keamanan pemrosesan data, anonimisasi/pseudonimisasi pra-pemrosesan pihak ketiga, penilaian dampak pelindungan data (DPIA), tata cara pemberitahuan kegagalan pelindungan data 3x24 jam, serta kewajiban kepatuhan penuh mulai 16 Januari 2027.",
     url_resmi: "https://peraturan.bpk.go.id",
     kata_kunci: [
       "pp 33 2026",
@@ -1155,7 +1155,7 @@ function resolveDefaultValidity(entry: RawStatuteEntry): {
     return {
       status_berlaku: "Berlaku",
       keterangan_status:
-        "Berlaku; aturan pelaksana PP No. 33 Tahun 2026 berlaku penuh mulai 16 Januari 2027",
+        "Berlaku; aturan pelaksana UU No. 27 Tahun 2022 (UU PDP) berlaku penuh mulai 16 Januari 2027",
     };
   }
   if (id.startsWith("SRC-UU12-")) {

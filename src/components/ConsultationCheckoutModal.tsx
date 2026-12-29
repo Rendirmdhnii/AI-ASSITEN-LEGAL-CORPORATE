@@ -175,7 +175,9 @@ export function ConsultationCheckoutModal({
       clientName: clientName.trim() || "Klien LexaNusa",
       caseTopic: finalTopic,
       opposingParty: opposingParty.trim() || undefined,
-      conflictCheckStatus: "Bersih — Tidak Ditemukan Benturan Kepentingan",
+      conflictCheckStatus:
+        "Skrining Awal Selesai — Menunggu Konfirmasi Akhir Advokat Mitra",
+      partnerConflictConfirmed: false,
       startedAt: now.toISOString(),
       expiresAt: expires.toISOString(),
       status: "active",
@@ -186,7 +188,7 @@ export function ConsultationCheckoutModal({
           sender: "system",
           senderName: "Sistem LexaNusa",
           kind: "text",
-          text: `Sesi konsultasi terenkripsi aktif (${ticket}). Dilindungi Rahasia Klien–Advokat sesuai Pasal 19 UU No. 18/2003 & UU PDP No. 27/2022. Cek Benturan Kepentingan: Bersih.`,
+          text: `Sesi konsultasi terkunci token terenkripsi aktif (${ticket}). Dilindungi Rahasia Klien–Advokat sesuai Pasal 19 UU No. 18/2003 & UU PDP No. 27/2022. Skrining Awal Pihak Lawan selesai — menunggu konfirmasi akhir Advokat Mitra.`,
           timestamp: now.toISOString(),
           read: true,
         },
@@ -652,10 +654,10 @@ export function ConsultationCheckoutModal({
                   </button>
                 </div>
                 {conflictChecked && (
-                  <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#047857]">
+                  <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#B45309]">
                     <FileCheck2 className="h-3.5 w-3.5" />
-                    Hasil Verifikasi: Tidak ditemukan benturan kepentingan pada
-                    daftar perkara aktif mitra.
+                    Skrining Awal Nama Pihak Lawan Selesai — Menunggu Konfirmasi
+                    Akhir Advokat Mitra di dalam Ruang Sesi (Standar KEAI).
                   </p>
                 )}
               </div>
@@ -672,8 +674,12 @@ export function ConsultationCheckoutModal({
                   Saya menyetujui perlindungan{" "}
                   <strong>Rahasia Klien–Advokat</strong> (Pasal 19 UU No.
                   18/2003) serta pemrosesan data pribadi terbatas untuk sesi
-                  konsultasi ini sesuai <strong>UU PDP No. 27/2022</strong> &amp;{" "}
-                  <strong>PP No. 33/2026</strong>.
+                  konsultasi ini sesuai{" "}
+                  <strong>
+                    UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU
+                    PDP)
+                  </strong>
+                  .
                 </span>
               </label>
             </div>
@@ -693,7 +699,7 @@ export function ConsultationCheckoutModal({
                   </div>
                   <div className="flex justify-between">
                     <dt className="text-[#475569]">
-                      Biaya Admin Escrow &amp; Gateway Pembayaran
+                      Biaya Admin &amp; Penampungan Dana PJP Berizin BI
                     </dt>
                     <dd className="font-semibold text-[#0B2545]">
                       {formatRupiahIdr(payoutBreakdown.clientEscrowAdminFeeIdr)}
@@ -713,7 +719,8 @@ export function ConsultationCheckoutModal({
               {/* Payment Method Selector */}
               <div className="space-y-2">
                 <p className="text-xs font-bold text-[#0B2545]">
-                  Pilih Metode Pembayaran Aman (Escrow):
+                  Penampungan Dana &amp; Split-Settlement via Penyedia Jasa
+                  Pembayaran (PJP) Berizin Bank Indonesia:
                 </p>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {[

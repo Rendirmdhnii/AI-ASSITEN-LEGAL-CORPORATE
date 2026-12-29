@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { LegalDocPageLayout } from "@/components/LegalDocPageLayout";
 
 export default function PrivasiPage() {
@@ -7,7 +7,7 @@ export default function PrivasiPage() {
       breadcrumb="Kebijakan Privasi"
       eyebrow="Pelindungan Data Pribadi"
       title="Kebijakan Privasi & Pelindungan Data Pribadi"
-      subtitle="Komitmen PT Digital Nusantara dalam menjaga kerahasiaan data pribadi pengguna sesuai UU No. 27 Tahun 2022 dan PP No. 33 Tahun 2026."
+      subtitle="Komitmen PT Digital Nusantara dalam menjaga kerahasiaan data pribadi pengguna sesuai UU No. 27 Tahun 2022."
     >
       <section className="space-y-2">
         <h2 className="text-base font-semibold text-[#0B2545]">
