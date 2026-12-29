@@ -10,6 +10,8 @@ import {
   Building2,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Download,
   FileCheck2,
@@ -30,6 +32,7 @@ import {
 import { useAccessibility } from "@/components/AccessibilityProvider";
 import { DocumentPaperPreview } from "@/components/DocumentPaperPreview";
 import { LexaNusaLogo } from "@/components/LexaNusaLogo";
+import { LiveLegalProgress } from "@/components/LiveLegalProgress";
 import {
   rehydrateDocumentAST,
   rehydrateSensitiveData,
@@ -53,7 +56,10 @@ import { exportLegalPdf } from "@/lib/export-pdf";
 import { exportRedlineRiskDocx } from "@/lib/export-redline-docx";
 import { exportVectorPrintPdf } from "@/lib/print-pdf-bridge";
 import { streamDraftEndpoint } from "@/lib/stream-client";
-import type { LegalDocumentAST } from "@/types/document-ast";
+import {
+  DOCUMENT_STYLE_PRESETS,
+  type LegalDocumentAST,
+} from "@/types/document-ast";
 import type { ContractAnalysisResult } from "@/types/legal";
 
 const PRESET_ICON_MAP: Record<
@@ -187,6 +193,10 @@ export function SimpleGuidedWorkspace({
   const [storyText, setStoryText] = useState("");
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isRevising, setIsRevising] = useState(false);
+  const [activeRevisionLabel, setActiveRevisionLabel] = useState("");
+  const [lastDurationSec, setLastDurationSec] = useState<number | null>(null);
+  const [revisionsMenuOpen, setRevisionsMenuOpen] = useState(false);
   const [streamStatus, setStreamStatus] = useState(
     "Sedang menyusun dokumen resmi Bapak/Ibu..."
   );
@@ -422,9 +432,24 @@ export function SimpleGuidedWorkspace({
   };
 
   // Generate or Revise Document (Transparently uses Reversible PII Vault!)
-  const runSimpleDraft = async (revisionInstruction?: string, forceBilingual?: boolean) => {
+  const runSimpleDraft = async (
+    revisionInstruction?: string,
+    forceBilingual?: boolean,
+    revisionChipLabel?: string
+  ) => {
+    const startedAt = Date.now();
     setDraftError(null);
     setIsGenerating(true);
+    if (revisionInstruction) {
+      setIsRevising(true);
+      setActiveRevisionLabel(revisionChipLabel || revisionInstruction);
+      setRevisionsMenuOpen(false);
+    } else {
+      setIsRevising(false);
+      setActiveRevisionLabel("");
+      setGeneratedAst(null);
+      setDraftStep(3);
+    }
     setStreamStatus(
       revisionInstruction
         ? "Sedang menyesuaikan isi dokumen sesuai permintaan Bapak/Ibu..."
@@ -522,6 +547,7 @@ export function SimpleGuidedWorkspace({
 
       setRawDraftText(restoredMd);
       setGeneratedAst(nextAst);
+      setLastDurationSec(Math.max(1, Math.round((Date.now() - startedAt) / 1000)));
       setDraftStep(3);
       setCustomRevOpen(false);
       setCustomRevText("");
@@ -531,6 +557,7 @@ export function SimpleGuidedWorkspace({
       );
     } finally {
       setIsGenerating(false);
+      setIsRevising(false);
     }
   };
 
@@ -1011,6 +1038,18 @@ export function SimpleGuidedWorkspace({
                     </div>
                   </div>
 
+                  {extractingSource && (
+                    <LiveLegalProgress
+                      active={extractingSource}
+                      variant="compact"
+                      title="Sedang Membaca & Mengekstrak Isi Foto / PDF Berkas..."
+                      stages={[
+                        "Membaca berkas yang diunggah secara aman",
+                        "Mengekstrak nama pihak, nomor, dan pokok masalah",
+                        "Mengisi kolom data wajib secara otomatis",
+                      ]}
+                    />
+                  )}
                   {speechNotice && (
                     <p className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-xs text-[#92400E]">
                       {speechNotice}
@@ -1169,200 +1208,334 @@ export function SimpleGuidedWorkspace({
               </div>
             )}
 
-            {/* STEP 3: DOCUMENT READY TO PRINT + 1-CLICK REVISIONS */}
-            {draftStep === 3 && generatedAst && (
-              <div className="space-y-5">
-                {/* Giant Labeled Action Bar */}
-                <div className="space-y-3 rounded-2xl border border-[#CBD5E1] bg-white p-5 shadow-xs">
-                  <h2 className="font-sans text-xl font-bold text-[#0F172A]">
-                    Langkah 3: Dokumen Bapak/Ibu Sudah Siap!
-                  </h2>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <button
-                      type="button"
-                      disabled={exportingKind !== null}
-                      onClick={async () => {
-                        setExportingKind("docx");
-                        try {
-                          await exportLegalDocx(generatedAst);
-                        } finally {
-                          setExportingKind(null);
-                        }
-                      }}
-                      className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[#047857] px-4 py-3 text-sm font-bold text-white hover:bg-[#065F46] disabled:opacity-60"
-                    >
-                      <Download className="h-5 w-5" />
-                      {exportingKind === "docx"
-                        ? "Menyiapkan Word..."
-                        : "Simpan ke Word (Bisa Diedit)"}
-                    </button>
+            {/* STEP 3: LIVE PROGRESS (WHILE GENERATING) OR UNIFIED STICKY ACTION BAR + A4 PAPER */}
+            {draftStep === 3 && (
+              <div className="space-y-4">
+                {/* Brand-new generation: Unmistakable Center-Stage Live Progress (ZERO premature "Sudah Siap!") */}
+                {isGenerating && !isRevising && (
+                  <LiveLegalProgress
+                    active={isGenerating && !isRevising}
+                    variant="full"
+                    title={`Sedang Menyusun ${selectedPreset.cardLabel}...`}
+                    subtitle="Mohon tunggu sebentar — Bapak/Ibu tidak perlu menutup halaman ini."
+                    stages={[
+                      "Mengamankan data pribadi (UU No. 27/2022)",
+                      "Memeriksa dasar hukum & pasal berlaku",
+                      "Menyusun isi & struktur resmi instansi",
+                      "Merapikan tata letak A4 siap cetak (Word & PDF)",
+                    ]}
+                    onCancel={() => {
+                      setIsGenerating(false);
+                      setDraftStep(2);
+                    }}
+                  />
+                )}
 
-                    <button
-                      type="button"
-                      disabled={exportingKind !== null}
-                      onClick={async () => {
-                        setExportingKind("pdf");
-                        try {
-                          await exportLegalPdf(generatedAst);
-                        } finally {
-                          setExportingKind(null);
-                        }
-                      }}
-                      className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[#0B2545] px-4 py-3 text-sm font-bold text-white hover:bg-[#1D4ED8] disabled:opacity-60"
-                    >
-                      <Download className="h-5 w-5" />
-                      {exportingKind === "pdf"
-                        ? "Menyiapkan PDF..."
-                        : "Simpan ke PDF (Siap Cetak)"}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => exportVectorPrintPdf(generatedAst)}
-                      className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl border-2 border-[#0F172A] bg-white px-4 py-3 text-sm font-bold text-[#0F172A] hover:bg-[#F1F5F9]"
-                    >
-                      <Printer className="h-5 w-5" />
-                      Cetak Langsung
-                    </button>
-
-                    <Link
-                      href="/konsultasi"
-                      className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl border-2 border-[#1D4ED8] bg-[#EFF6FF] px-4 py-3 text-sm font-bold text-[#1D4ED8] hover:bg-[#DBEAFE]"
-                    >
-                      <Users className="h-5 w-5" />
-                      Kirim ke Advokat untuk Dicek
-                    </Link>
-                  </div>
-
-                  {/* 1-Click Revision Chips (ZERO Prompt Engineering!) */}
-                  <div className="space-y-2.5 border-t border-[#E2E8F0] pt-4">
-                    <p className="text-sm font-bold text-[#0F172A]">
-                      Ingin Ubah Hasilnya? Klik Saja:
-                    </p>
+                {/* Error state when generation fails on Step 3 */}
+                {!isGenerating && !generatedAst && draftError && (
+                  <div className="mx-auto max-w-2xl space-y-3 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-5 text-sm text-[#991B1B]">
+                    <p className="font-bold">{draftError}</p>
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
-                        disabled={isGenerating}
-                        onClick={() =>
-                          void runSimpleDraft(
-                            "Buat bahasanya lebih tegas, lugas, dan kuat secara hukum."
-                          )
-                        }
-                        className="min-h-[44px] rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-4 py-2 text-sm font-semibold text-[#0F172A] hover:border-[#1D4ED8] hover:bg-[#EFF6FF]"
+                        onClick={() => void runSimpleDraft()}
+                        className="rounded-xl bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF]"
                       >
-                        Buat Bahasanya Lebih Tegas
+                        Coba Lagi Sekarang
                       </button>
                       <button
                         type="button"
-                        disabled={isGenerating}
-                        onClick={() =>
-                          void runSimpleDraft(
-                            "Buat bahasanya lebih halus, sopan, dan diplomatis agar menjaga hubungan baik."
-                          )
-                        }
-                        className="min-h-[44px] rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-4 py-2 text-sm font-semibold text-[#0F172A] hover:border-[#1D4ED8] hover:bg-[#EFF6FF]"
+                        onClick={() => setDraftStep(2)}
+                        className="rounded-xl border border-[#CBD5E1] bg-white px-4 py-2 text-xs font-semibold text-[#0B2545]"
                       >
-                        Buat Lebih Halus &amp; Diplomatis
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isGenerating}
-                        onClick={() => {
-                          setBilingualEnabled(true);
-                          void runSimpleDraft(
-                            "Ubah dokumen ini menjadi format 2 Bahasa berdampingan: Inggris dan Indonesia sesuai UU No. 24 Tahun 2009.",
-                            true
-                          );
-                        }}
-                        className="min-h-[44px] rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-4 py-2 text-sm font-semibold text-[#0F172A] hover:border-[#1D4ED8] hover:bg-[#EFF6FF]"
-                      >
-                        Ubah Jadi 2 Bahasa (Inggris – Indonesia)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShowCitationPanel((v) => !v)}
-                        className="min-h-[44px] rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-2 text-sm font-bold text-[#065F46] hover:bg-[#D1FAE5]"
-                      >
-                        Periksa Keabsahan Pasal &amp; UU
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setCustomRevOpen((v) => !v)}
-                        className="min-h-[44px] rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-2 text-sm font-bold text-[#1D4ED8] hover:bg-[#DBEAFE]"
-                      >
-                        Ubah Bagian Tertentu (Ketik / Dikte)
+                        Kembali ke Data Dokumen
                       </button>
                     </div>
+                  </div>
+                )}
 
-                    {isGenerating && (
-                      <p className="flex items-center gap-2 text-sm font-semibold text-[#1D4ED8]">
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        {streamStatus}
-                      </p>
-                    )}
+                {/* Active 1-Click Revision Banner above slightly dimmed paper */}
+                {isGenerating && isRevising && (
+                  <LiveLegalProgress
+                    active={isGenerating && isRevising}
+                    variant="compact"
+                    title={`Sedang Menerapkan Revisi: ${activeRevisionLabel || "Menyesuaikan Naskah"}...`}
+                    stages={[
+                      "Mengamankan data pribadi (UU No. 27/2022)",
+                      "Menyesuaikan bahasa & klausul sesuai instruksi",
+                      "Memperbarui tata letak A4 resmi",
+                    ]}
+                  />
+                )}
 
-                    {customRevOpen && (
-                      <div className="flex flex-col gap-2.5 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF]/60 p-3.5 sm:flex-row">
-                        <input
-                          type="text"
-                          value={customRevText}
-                          onChange={(e) => setCustomRevText(e.target.value)}
-                          placeholder="Ketik atau dikte perubahan yang diinginkan (misal: ganti batas waktu jadi 14 hari)..."
-                          className="flex-1 rounded-xl border border-[#CBD5E1] bg-white px-4 py-3 text-sm text-[#0F172A]"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => toggleDictation("revision")}
-                          className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-[#0F766E] bg-white px-4 text-sm font-bold text-[#0F766E]"
-                        >
-                          <Mic className="h-4 w-4" />
-                          {isListening ? "Selesai" : "Dikte"}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={!customRevText.trim() || isGenerating}
-                          onClick={() => void runSimpleDraft(customRevText)}
-                          className="min-h-[48px] rounded-xl bg-[#1D4ED8] px-5 text-sm font-bold text-white hover:bg-[#1E40AF] disabled:opacity-50"
-                        >
-                          Terapkan Perubahan
-                        </button>
-                      </div>
-                    )}
-
-                    {showCitationPanel && citationSummary && (
-                      <div className="space-y-2 rounded-xl border border-[#A7F3D0] bg-[#F8FAFC] p-4">
-                        <p className="text-sm font-bold text-[#0F172A]">
-                          Hasil Cek Keabsahan Pasal &amp; Undang-Undang:
-                        </p>
-                        <div className="flex flex-wrap gap-2 text-xs font-bold">
-                          <span className="rounded-lg bg-[#ECFDF5] px-3 py-1 text-[#065F46]">
-                            {citationSummary.aktifCount} Pasal Aktif &amp; Berlaku
-                          </span>
-                          <span className="rounded-lg bg-[#FFFBEB] px-3 py-1 text-[#92400E]">
-                            {citationSummary.perluPenyesuaianCount} Perlu Penyesuaian
-                          </span>
-                          <span className="rounded-lg bg-[#F1F5F9] px-3 py-1 text-[#334155]">
-                            {citationSummary.verifikasiManualCount} Perlu Cek Manual
+                {/* Finished Document: ONE Unified Sleek Sticky Action Bar (ZERO Duplicate Export Toolbars!) */}
+                {generatedAst && (!isGenerating || isRevising) && (
+                  <>
+                    <div className="sticky top-14 z-20 space-y-2.5 rounded-2xl border border-[#DCE4EF] bg-white/95 px-4 py-3 shadow-sm backdrop-blur lg:top-16">
+                      {/* Compact Top Row: Completion Pill + Template Style Selector */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="inline-flex items-center gap-1.5 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-1 text-xs font-bold text-[#047857]">
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
+                          <span>
+                            {lastDurationSec
+                              ? `Selesai dalam ${lastDurationSec} detik · Dokumen Siap Cetak`
+                              : "Dokumen Resmi Siap Cetak"}
                           </span>
                         </div>
-                        {citationSummary.items.map((it) => (
-                          <p key={it.id} className="text-xs text-[#334155]">
-                            <strong className="text-[#0F172A]">
-                              {it.citationText}:
-                            </strong>{" "}
-                            {it.note}
-                          </p>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
 
-                {/* Full A4 Document Preview */}
-                <DocumentPaperPreview
-                  ast={generatedAst}
-                  onChangeAst={setGeneratedAst}
-                />
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                          <span className="font-semibold text-[#64748B]">Gaya:</span>
+                          <div className="inline-flex rounded-lg border border-[#DCE4EF] bg-[#F8FAFC] p-0.5">
+                            {DOCUMENT_STYLE_PRESETS.map((p) => (
+                              <button
+                                key={p.id}
+                                type="button"
+                                disabled={isGenerating}
+                                onClick={() =>
+                                  setGeneratedAst({
+                                    ...generatedAst,
+                                    stylePreset: p.id,
+                                  })
+                                }
+                                className={`rounded-md px-2 py-1 text-[11px] font-semibold transition ${
+                                  generatedAst.stylePreset === p.id
+                                    ? "bg-[#0B2545] text-white"
+                                    : "text-[#475569] hover:text-[#0B2545]"
+                                }`}
+                              >
+                                {p.label.split(" ")[0]}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Primary Unified Export + Revision Row */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+                          <button
+                            type="button"
+                            disabled={exportingKind !== null || isGenerating}
+                            onClick={async () => {
+                              setExportingKind("docx");
+                              try {
+                                await exportLegalDocx(generatedAst);
+                              } finally {
+                                setExportingKind(null);
+                              }
+                            }}
+                            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#047857] px-3.5 text-xs font-bold text-white transition hover:bg-[#065F46] disabled:opacity-60"
+                          >
+                            {exportingKind === "docx" ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Download className="h-4 w-4" strokeWidth={2} />
+                            )}
+                            <span>
+                              {exportingKind === "docx"
+                                ? "Menyiapkan..."
+                                : "Simpan Word (.docx)"}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={exportingKind !== null || isGenerating}
+                            onClick={async () => {
+                              setExportingKind("pdf");
+                              try {
+                                await exportLegalPdf(generatedAst);
+                              } finally {
+                                setExportingKind(null);
+                              }
+                            }}
+                            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#0B2545] px-3.5 text-xs font-bold text-white transition hover:bg-[#1D4ED8] disabled:opacity-60"
+                          >
+                            {exportingKind === "pdf" ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Download className="h-4 w-4" strokeWidth={2} />
+                            )}
+                            <span>
+                              {exportingKind === "pdf"
+                                ? "Menyiapkan..."
+                                : "Simpan PDF (.pdf)"}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={isGenerating}
+                            onClick={() => exportVectorPrintPdf(generatedAst)}
+                            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#0B2545] transition hover:bg-[#F8FAFC] disabled:opacity-50"
+                          >
+                            <Printer className="h-3.5 w-3.5" strokeWidth={1.8} />
+                            <span>Cetak</span>
+                          </button>
+
+                          <Link
+                            href="/konsultasi"
+                            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-3 text-xs font-semibold text-[#1D4ED8] transition hover:bg-[#DBEAFE]"
+                          >
+                            <Users className="h-3.5 w-3.5" strokeWidth={1.8} />
+                            <span>Kirim ke Advokat</span>
+                          </Link>
+                        </div>
+
+                        <div className="flex w-full items-center gap-1.5 sm:w-auto">
+                          <button
+                            type="button"
+                            disabled={isGenerating}
+                            onClick={() => setRevisionsMenuOpen((v) => !v)}
+                            className={`inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition sm:flex-none ${
+                              revisionsMenuOpen
+                                ? "border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8]"
+                                : "border-[#CBD5E1] bg-[#F8FAFC] text-[#0B2545] hover:border-[#1D4ED8]"
+                            }`}
+                          >
+                            <PenLine className="h-3.5 w-3.5" strokeWidth={1.8} />
+                            <span>Ubah / Revisi</span>
+                            {revisionsMenuOpen ? (
+                              <ChevronUp className="h-3.5 w-3.5" />
+                            ) : (
+                              <ChevronDown className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setShowCitationPanel((v) => !v)}
+                            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3 text-xs font-semibold text-[#065F46] hover:bg-[#D1FAE5]"
+                          >
+                            <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.8} />
+                            <span>Cek Pasal</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Collapsible 1-Click Revision Chips */}
+                      {revisionsMenuOpen && (
+                        <div className="space-y-2.5 border-t border-[#E2E8F0] pt-2.5">
+                          <div className="flex flex-wrap gap-1.5">
+                            <button
+                              type="button"
+                              disabled={isGenerating}
+                              onClick={() =>
+                                void runSimpleDraft(
+                                  "Buat bahasanya lebih tegas, lugas, dan kuat secara hukum.",
+                                  undefined,
+                                  "Buat Bahasanya Lebih Tegas"
+                                )
+                              }
+                              className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1.5 text-xs font-semibold text-[#0F172A] hover:border-[#1D4ED8] hover:bg-[#EFF6FF]"
+                            >
+                              Buat Bahasanya Lebih Tegas
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isGenerating}
+                              onClick={() =>
+                                void runSimpleDraft(
+                                  "Buat bahasanya lebih halus, sopan, dan diplomatis agar menjaga hubungan baik.",
+                                  undefined,
+                                  "Buat Lebih Halus & Diplomatis"
+                                )
+                              }
+                              className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1.5 text-xs font-semibold text-[#0F172A] hover:border-[#1D4ED8] hover:bg-[#EFF6FF]"
+                            >
+                              Buat Lebih Halus &amp; Diplomatis
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isGenerating}
+                              onClick={() => {
+                                setBilingualEnabled(true);
+                                void runSimpleDraft(
+                                  "Ubah dokumen ini menjadi format 2 Bahasa berdampingan: Inggris dan Indonesia sesuai UU No. 24 Tahun 2009.",
+                                  true,
+                                  "Ubah Jadi 2 Bahasa (Inggris – Indonesia)"
+                                );
+                              }}
+                              className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1.5 text-xs font-semibold text-[#0F172A] hover:border-[#1D4ED8] hover:bg-[#EFF6FF]"
+                            >
+                              Ubah Jadi 2 Bahasa (EN – ID)
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setCustomRevOpen((v) => !v)}
+                              className="rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] hover:bg-[#DBEAFE]"
+                            >
+                              Ubah Bagian Tertentu (Ketik / Dikte)
+                            </button>
+                          </div>
+
+                          {customRevOpen && (
+                            <div className="flex flex-col gap-2 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF]/60 p-3 sm:flex-row">
+                              <input
+                                type="text"
+                                value={customRevText}
+                                onChange={(e) => setCustomRevText(e.target.value)}
+                                placeholder="Ketik atau dikte perubahan (misal: ganti batas waktu jadi 14 hari)..."
+                                className="flex-1 rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#0F172A]"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => toggleDictation("revision")}
+                                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#0F766E] bg-white px-3.5 text-xs font-bold text-[#0F766E]"
+                              >
+                                <Mic className="h-4 w-4" />
+                                <span>{isListening ? "Selesai" : "Dikte"}</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={!customRevText.trim() || isGenerating}
+                                onClick={() =>
+                                  void runSimpleDraft(
+                                    customRevText,
+                                    undefined,
+                                    customRevText.slice(0, 48)
+                                  )
+                                }
+                                className="h-10 rounded-xl bg-[#1D4ED8] px-4 text-xs font-bold text-white hover:bg-[#1E40AF] disabled:opacity-50"
+                              >
+                                Terapkan Perubahan
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {showCitationPanel && citationSummary && (
+                        <div className="space-y-2 border-t border-[#E2E8F0] pt-2.5">
+                          <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                            <span className="rounded-lg bg-[#ECFDF5] px-2.5 py-1 text-[#065F46]">
+                              {citationSummary.aktifCount} Pasal Aktif &amp; Berlaku
+                            </span>
+                            <span className="rounded-lg bg-[#FFFBEB] px-2.5 py-1 text-[#92400E]">
+                              {citationSummary.perluPenyesuaianCount} Perlu Penyesuaian
+                            </span>
+                            <span className="rounded-lg bg-[#F1F5F9] px-2.5 py-1 text-[#334155]">
+                              {citationSummary.verifikasiManualCount} Perlu Cek Manual
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Full A4 Document Preview — Immediately Visible Above the Fold (ZERO Duplicate Toolbar!) */}
+                    <div
+                      className={
+                        isRevising ? "pointer-events-none opacity-50 transition" : ""
+                      }
+                    >
+                      <DocumentPaperPreview
+                        ast={generatedAst}
+                        onChangeAst={setGeneratedAst}
+                        hideExportToolbar
+                      />
+                    </div>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -1434,6 +1607,20 @@ export function SimpleGuidedWorkspace({
                   <p className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-4 text-sm font-semibold text-[#991B1B]">
                     {reviewError}
                   </p>
+                )}
+
+                {isAnalyzing && (
+                  <LiveLegalProgress
+                    active={isAnalyzing}
+                    variant="full"
+                    title="Sedang Memeriksa Pasal Berbahaya & Menyusun Solusi Redline..."
+                    stages={[
+                      "Membaca berkas dan mengamankan data sensitif (UU PDP)",
+                      "Mengidentifikasi klausul berisiko tinggi & timpang",
+                      "Mencocokkan dengan peraturan perundang-undangan RI",
+                      "Menyusun saran perbaikan pasal & laporan Word Redline",
+                    ]}
+                  />
                 )}
 
                 <button

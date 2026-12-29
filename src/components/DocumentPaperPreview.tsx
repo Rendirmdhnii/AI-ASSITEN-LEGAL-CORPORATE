@@ -44,6 +44,7 @@ interface DocumentPaperPreviewProps {
   onExportLogged?: (format: "DOCX" | "PDF", title: string) => void;
   allowManualEdit?: boolean;
   artifactMode?: boolean;
+  hideExportToolbar?: boolean;
 }
 
 function renderInlineRich(raw: string): React.ReactNode {
@@ -96,6 +97,7 @@ export function DocumentPaperPreview({
   onExportLogged,
   allowManualEdit = true,
   artifactMode = false,
+  hideExportToolbar = false,
 }: DocumentPaperPreviewProps) {
   const [isExportingDocx, setIsExportingDocx] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
@@ -483,7 +485,7 @@ export function DocumentPaperPreview({
       }
     >
       {/* Top Controls Bar (Non-Printable) */}
-      {artifactMode ? (
+      {hideExportToolbar ? null : artifactMode ? (
         <div className="no-print flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[#DCE4EF] bg-white px-3 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
             <span

@@ -30,6 +30,7 @@ import {
   X,
 } from "lucide-react";
 import { CitationInspectorDrawer } from "@/components/CitationInspectorDrawer";
+import { LiveLegalProgress } from "@/components/LiveLegalProgress";
 import { PortalHeader } from "@/components/PortalHeader";
 import { anonymizeIndonesianPii } from "@/lib/anonymizer";
 import { exportLegalDocx } from "@/lib/export-docx";
@@ -1337,45 +1338,23 @@ function KlinikInner() {
                         </div>
                       </div>
 
-                      {/* Loading Skeleton Card with Live Stage Indicator */}
+                      {/* Unmistakable Center-Stage Live Legal Progress */}
                       {!turn.response && !turn.error && (
-                        <div className="space-y-4 rounded-2xl border border-[#BFDBFE] bg-white p-5 shadow-xs">
-                          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#1D4ED8]">
-                            <Loader2
-                              className="h-4 w-4 animate-spin shrink-0"
-                              strokeWidth={2}
-                            />
-                            <span>
-                              {loadingStages.map((stage, sIdx) => (
-                                <React.Fragment key={stage}>
-                                  <span
-                                    className={
-                                      sIdx <= loadingStageIdx
-                                        ? "text-[#1D4ED8]"
-                                        : "text-[#94A3B8]"
-                                    }
-                                  >
-                                    {stage}
-                                  </span>
-                                  {sIdx < loadingStages.length - 1 && (
-                                    <span className="mx-1.5 text-[#94A3B8]">
-                                      →
-                                    </span>
-                                  )}
-                                </React.Fragment>
-                              ))}
-                            </span>
-                          </div>
-                          <div className="space-y-2.5 border-l-4 border-[#BFDBFE] bg-[#F8FAFC] p-4 rounded-r-xl">
-                            <div className="h-3.5 w-32 animate-pulse rounded bg-[#DCE4EF]" />
-                            <div className="h-3.5 w-full animate-pulse rounded bg-[#E2E8F0]" />
-                            <div className="h-3.5 w-5/6 animate-pulse rounded bg-[#E2E8F0]" />
-                          </div>
-                          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                            <div className="h-16 animate-pulse rounded-xl bg-[#F1F5F9]" />
-                            <div className="h-16 animate-pulse rounded-xl bg-[#F1F5F9]" />
-                          </div>
-                        </div>
+                        <LiveLegalProgress
+                          active={!turn.response && !turn.error}
+                          variant={idx === 0 ? "full" : "compact"}
+                          title={
+                            idx === 0
+                              ? "Sedang Memeriksa Dasar Hukum & Menyusun Analisis..."
+                              : "Sedang Menyusun Jawaban Lanjutan..."
+                          }
+                          stages={[
+                            "Menyamarkan data sensitif (UU No. 27/2022)",
+                            "Mencocokkan peraturan & pasal berlaku",
+                            "Menyusun analisis eksekutif & langkah taktis",
+                            "Menyiapkan daftar bukti wajib & rujukan",
+                          ]}
+                        />
                       )}
 
                       {/* Error Card */}

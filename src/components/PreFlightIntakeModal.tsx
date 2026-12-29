@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import type { DocumentIntakeSchema } from "@/lib/document-intake-schemas";
+import { LiveLegalProgress } from "@/components/LiveLegalProgress";
 
 interface PreFlightIntakeModalProps {
   schema: DocumentIntakeSchema;
@@ -189,6 +190,21 @@ export function PreFlightIntakeModal({
                 {extracting ? "Membaca Berkas..." : "Pilih PDF / Word / Foto"}
               </button>
             </div>
+
+            {extracting && (
+              <div className="mt-3">
+                <LiveLegalProgress
+                  active={extracting}
+                  variant="compact"
+                  title="Sedang Membaca & Mengekstrak Isi Foto / PDF Berkas..."
+                  stages={[
+                    "Membaca isi berkas sumber secara aman",
+                    "Mengekstrak nama pihak, nomor & pokok perkara",
+                    "Mengisi kolom data wajib otomatis",
+                  ]}
+                />
+              </div>
+            )}
 
             {extractNotice && (
               <p className="mt-2.5 flex items-center gap-1.5 rounded-lg bg-[#ECFDF5] px-2.5 py-1.5 text-[11px] font-semibold text-[#047857]">

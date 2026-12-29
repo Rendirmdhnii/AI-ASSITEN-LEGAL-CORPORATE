@@ -14,6 +14,7 @@ import {
   FileText,
   Image as ImageIcon,
   Link2,
+  Loader2,
   Lock,
   Mic,
   PanelRightClose,
@@ -247,14 +248,25 @@ function VoiceNoteBubble({
             type="button"
             disabled={transcribing}
             onClick={() => onTranscribe(message)}
-            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-semibold transition ${
-              isMine
-                ? "bg-white/15 text-white hover:bg-white/25"
-                : "border border-[#DCE4EF] bg-[#F8FAFC] text-[#1D4ED8] hover:bg-[#EFF6FF]"
+            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[10px] font-semibold transition ${
+              transcribing
+                ? "animate-pulse bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]"
+                : isMine
+                  ? "bg-white/15 text-white hover:bg-white/25"
+                  : "border border-[#DCE4EF] bg-[#F8FAFC] text-[#1D4ED8] hover:bg-[#EFF6FF]"
             }`}
           >
-            <FileText className="h-3 w-3" strokeWidth={1.75} />
-            {transcribing ? "Menyusun transkrip..." : "Ubah ke Transkrip Teks"}
+            {transcribing ? (
+              <>
+                <Loader2 className="h-3 w-3 animate-spin" strokeWidth={2} />
+                <span>Sedang mengubah pesan suara jadi teks...</span>
+              </>
+            ) : (
+              <>
+                <FileText className="h-3 w-3" strokeWidth={1.75} />
+                <span>Ubah ke Transkrip Teks</span>
+              </>
+            )}
           </button>
         )
       )}

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { CitationPill } from "@/components/CitationInspectorDrawer";
 import { PiiAnonymizerBar } from "@/components/PiiAnonymizerBar";
+import { LiveLegalProgress } from "@/components/LiveLegalProgress";
 import { VoiceNoteTrigger } from "@/components/VoiceNoteTrigger";
 import { anonymizeIndonesianPii } from "@/lib/anonymizer";
 import {
@@ -758,6 +759,21 @@ export function UniversalComparator({
           </div>
         )}
       </div>
+
+      {/* Live Progress while Comparing */}
+      {isComparing && (
+        <LiveLegalProgress
+          active={isComparing}
+          variant="full"
+          title="Sedang Membandingkan Pasal & Menemukan Celah Risiko..."
+          stages={[
+            "Mengamankan data sensitif pada kedua dokumen (UU PDP)",
+            "Memetakan perbedaan klausul & perubahan substansi",
+            "Menganalisis implikasi hukum & pasal terkait",
+            "Menyusun matriks perbandingan & rekomendasi taktis",
+          ]}
+        />
+      )}
 
       {/* Results Section */}
       {result && (

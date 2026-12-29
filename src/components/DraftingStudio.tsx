@@ -17,6 +17,7 @@ import {
   Send,
 } from "lucide-react";
 import { DocumentPaperPreview } from "@/components/DocumentPaperPreview";
+import { LiveLegalProgress } from "@/components/LiveLegalProgress";
 import { LiveMarkdownPaper } from "@/components/LiveMarkdownPaper";
 import { PreFlightIntakeModal } from "@/components/PreFlightIntakeModal";
 import { VoiceNoteTrigger } from "@/components/VoiceNoteTrigger";
@@ -1254,12 +1255,70 @@ export function DraftingStudio({
 
       {/* Multi-Page A4 Legal Paper Sheet */}
       {isGenerating || isRevising ? (
-        <LiveMarkdownPaper
-          markdown={streamingMarkdown}
-          statusText={streamStatusText}
-          onStop={handleStopStream}
-          fillHeight
-        />
+        streamingMarkdown.trim().length < 60 ? (
+          <div className="flex flex-1 items-center justify-center overflow-y-auto bg-[#F4F7FB] p-4 sm:p-6">
+            <LiveLegalProgress
+              active={isGenerating || isRevising}
+              variant="full"
+              title={
+                isRevising
+                  ? "Sedang Menerapkan Revisi pada Naskah..."
+                  : activeDocTitle
+                    ? `Sedang Menyusun ${activeDocTitle}...`
+                    : "Sedang Menyusun Dokumen Hukum Resmi..."
+              }
+              subtitle={
+                streamStatusText ||
+                "Mohon tunggu sebentar — Bapak/Ibu tidak perlu menutup halaman ini."
+              }
+              stages={
+                /naskah akademik|bab|tahap/i.test(
+                  `${activeDocTitle} ${streamStatusText}`
+                )
+                  ? [
+                      "Tahap 1/5: Halaman Sampul, Kata Pengantar & Bab I",
+                      "Tahap 2/5: Bab II Kajian Teoretis & Praktik Empiris",
+                      "Tahap 3/5: Bab III Evaluasi & Analisis Peraturan Terkait",
+                      "Tahap 4/5: Bab IV Landasan Filosofis, Sosiologis & Yuridis",
+                      "Tahap 5/5: Bab V–VI, Draf Pasal & Daftar Pustaka",
+                    ]
+                  : [
+                      "Mengamankan data pribadi (UU No. 27/2022)",
+                      "Memeriksa dasar hukum & pasal berlaku",
+                      "Menyusun isi & struktur resmi instansi",
+                      "Merapikan tata letak A4 siap cetak (Word & PDF)",
+                    ]
+              }
+              onCancel={handleStopStream}
+            />
+          </div>
+        ) : (
+          <div className="flex min-h-0 flex-1 flex-col">
+            <div className="shrink-0 border-b border-[#DCE4EF] bg-[#F4F7FB] p-2.5">
+              <LiveLegalProgress
+                active={isGenerating || isRevising}
+                variant="compact"
+                title={
+                  isRevising
+                    ? "Sedang Menerapkan Revisi Naskah..."
+                    : streamStatusText || "Sedang Menyusun Lembar Naskah A4..."
+                }
+                stages={[
+                  "Mengamankan data pribadi (UU No. 27/2022)",
+                  "Menulis pasal dan uraian hukum secara langsung",
+                  "Menyiapkan format A4 siap ekspor Word & PDF",
+                ]}
+                onCancel={handleStopStream}
+              />
+            </div>
+            <LiveMarkdownPaper
+              markdown={streamingMarkdown}
+              statusText={streamStatusText}
+              onStop={handleStopStream}
+              fillHeight
+            />
+          </div>
+        )
       ) : draftAst ? (
         <DocumentPaperPreview
           ast={draftAst}
