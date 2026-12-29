@@ -56,8 +56,8 @@ export function CorporateWalletModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B2545]/55 p-4">
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#DCE4EF] bg-white shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0B2545]/55 p-0 sm:items-center sm:p-4">
+      <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-[#DCE4EF] bg-white shadow-2xl sm:rounded-2xl">
         <div className="flex items-center justify-between border-b border-[#DCE4EF] bg-[#F8FAFC] px-5 py-3.5">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#1D4ED8]">
@@ -79,7 +79,7 @@ export function CorporateWalletModal({
           </button>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto p-5">
+        <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5">
           <div className="grid grid-cols-3 gap-3">
             <div className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-3.5">
               <p className="text-[11px] font-medium text-[#1D4ED8]">

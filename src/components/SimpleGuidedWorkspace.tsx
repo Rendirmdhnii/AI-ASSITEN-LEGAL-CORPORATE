@@ -911,11 +911,11 @@ export function SimpleGuidedWorkspace({
               </div>
             )}
 
-            {/* STEP 2: ZERO-SCROLL 2-COLUMN EXECUTIVE COCKPIT */}
+            {/* STEP 2: ZERO-SCROLL 2-COLUMN EXECUTIVE COCKPIT (Desktop) / Natural Scroll + Sticky CTA (Mobile) */}
             {draftStep === 2 && (
-              <div className="mx-auto grid max-w-7xl grid-cols-1 gap-5 px-4 py-4 sm:px-6 lg:h-[calc(100dvh-116px)] lg:grid-cols-12">
+              <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-3.5 py-4 sm:px-6 lg:h-[calc(100dvh-116px)] lg:grid-cols-12 lg:gap-5 lg:overflow-hidden">
                 {/* LEFT COLUMN (7/12): Document-Specific Brief, Voice/Upload & Quick Examples */}
-                <div className="flex flex-col gap-3.5 overflow-y-auto rounded-2xl border border-[#DCE4EF] bg-white p-5 shadow-xs lg:col-span-7">
+                <div className="flex flex-col gap-3.5 rounded-2xl border border-[#DCE4EF] bg-white p-4 shadow-xs sm:p-5 lg:col-span-7 lg:overflow-y-auto">
                   {/* Heading + Institutional Print Format Badge */}
                   <div className="space-y-1.5">
                     <h1 className="font-sans text-xl font-bold tracking-tight text-[#0F172A]">
@@ -1089,7 +1089,7 @@ export function SimpleGuidedWorkspace({
                 </div>
 
                 {/* RIGHT COLUMN (5/12): 4 Mandatory Fields + Mini Blueprint + Sticky CTA */}
-                <div className="flex flex-col overflow-hidden rounded-2xl border border-[#DCE4EF] bg-slate-50/80 p-5 shadow-xs lg:col-span-5">
+                <div className="flex flex-col rounded-2xl border border-[#DCE4EF] bg-slate-50/80 p-4 shadow-xs sm:p-5 lg:col-span-5 lg:overflow-hidden">
                   <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
                     <h2 className="font-sans text-sm font-bold text-[#0B2545]">
                       Data Wajib Dokumen
@@ -1106,7 +1106,7 @@ export function SimpleGuidedWorkspace({
                   </div>
 
                   {/* Scrollable Compact 4-Field Form */}
-                  <div className="mt-3 flex-1 space-y-3 overflow-y-auto pr-1">
+                  <div className="mt-3 flex-1 space-y-3 lg:overflow-y-auto lg:pr-1">
                     {selectedPreset.fields.map((f) => (
                       <div key={f.key} className="space-y-1">
                         <label className="block text-xs font-semibold text-[#0F172A]">
@@ -1138,8 +1138,8 @@ export function SimpleGuidedWorkspace({
                     </div>
                   </div>
 
-                  {/* Sticky Bottom Action Footer — Always Visible Without Scrolling */}
-                  <div className="mt-3 shrink-0 space-y-2.5 border-t border-[#DCE4EF] pt-3">
+                  {/* Sticky Bottom Action Footer — Always 1 Thumb-Tap Away on Mobile & Desktop */}
+                  <div className="sticky bottom-0 z-20 -mx-4 mt-4 shrink-0 space-y-2.5 border-t border-[#DCE4EF] bg-white/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:-mx-5 sm:px-5 lg:static lg:mx-0 lg:mt-3 lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-3">
                     {draftError && (
                       <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs font-semibold text-[#991B1B]">
                         {draftError}

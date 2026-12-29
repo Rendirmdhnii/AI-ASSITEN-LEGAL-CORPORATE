@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Download, WifiOff, X } from "lucide-react";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -11,10 +12,13 @@ interface BeforeInstallPromptEvent extends Event {
 const DISMISS_KEY = "lexanusa_pwa_install_dismissed_v1";
 
 export function OfflineReadyBanner() {
+  const pathname = usePathname();
   const [isOffline, setIsOffline] = useState(false);
   const [installPrompt, setInstallPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [dismissed, setDismissed] = useState(false);
+
+  const allowInstallBanner = pathname === "/";
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -72,7 +76,7 @@ export function OfflineReadyBanner() {
     }
   };
 
-  if (!isOffline && (!installPrompt || dismissed)) return null;
+  if (!isOffline && (!allowInstallBanner || !installPrompt || dismissed)) return null;
 
   return (
     <div className="no-print pointer-events-none fixed bottom-4 left-4 z-40 flex max-w-md flex-col items-start gap-2">

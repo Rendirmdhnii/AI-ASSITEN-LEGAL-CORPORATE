@@ -1005,14 +1005,19 @@ export function DocumentPaperPreview({
         <div
           className={`print-paper-desk ${
             artifactMode
-              ? "min-h-0 flex-1 overflow-y-auto bg-[#EEF2F7] p-4 lg:p-6"
-              : "rounded-xl border border-[#E5E5E3] bg-[#ECECE9] p-4 sm:p-8"
+              ? "min-h-0 flex-1 overflow-y-auto bg-[#EEF2F7] p-2.5 sm:p-4 lg:p-6"
+              : "rounded-xl border border-[#E5E5E3] bg-[#ECECE9] p-2.5 sm:p-8"
           }`}
         >
+          <div className="no-print mb-2 flex items-center justify-center md:hidden">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-1 text-[11px] font-semibold text-[#1D4ED8]">
+              Pratinjau Ramah HP · Hasil PDF/Word Tetap A4 Resmi 100%
+            </span>
+          </div>
           <div className={artifactMode ? "mx-auto max-w-[780px] space-y-4" : ""}>
           <PaperStackFrame>
             <article
-              className={`bg-white px-7 py-10 text-[#18181B] sm:px-14 sm:py-14 ${fontClass}`}
+              className={`break-words bg-white px-4 py-6 text-[#18181B] sm:px-10 sm:py-10 md:px-14 md:py-14 ${fontClass}`}
             >
             {/* Optional Kop Surat */}
             {ast.institutionHeader?.orgName && (

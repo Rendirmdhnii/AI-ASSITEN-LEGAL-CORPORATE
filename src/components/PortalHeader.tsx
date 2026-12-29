@@ -69,7 +69,7 @@ export function PortalHeader() {
       <ScrollProgressHairline />
       <div
         ref={navRef}
-        className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6"
+        className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 lg:h-16"
       >
         {/* Left: Brand (Single-line compact — never wraps!) */}
         <Link
@@ -621,14 +621,14 @@ export function PortalHeader() {
         {/* Right: Compact Single-Line Controls (Zero Wrapping!) */}
         <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
           <div
-            className="hidden items-center rounded-lg border border-[#DCE4EF] bg-[#F4F7FB] p-0.5 sm:inline-flex"
+            className="inline-flex items-center rounded-lg border border-[#DCE4EF] bg-[#F4F7FB] p-0.5"
             role="group"
             aria-label="Mode tampilan"
           >
             <button
               type="button"
               onClick={() => setUxMode("simpel")}
-              className={`whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+              className={`whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-semibold transition sm:px-2.5 ${
                 uxMode === "simpel"
                   ? "bg-[#1D4ED8] text-white shadow-2xs"
                   : "text-[#475569] hover:text-[#0B2545]"
@@ -639,7 +639,7 @@ export function PortalHeader() {
             <button
               type="button"
               onClick={() => setUxMode("pro")}
-              className={`whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+              className={`whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-semibold transition sm:px-2.5 ${
                 uxMode === "pro"
                   ? "bg-[#0B2545] text-white shadow-2xs"
                   : "text-[#475569] hover:text-[#0B2545]"
@@ -720,7 +720,7 @@ export function PortalHeader() {
 
           <Link
             href="/workspace"
-            className="btn-tactile inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#1D4ED8] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+            className="btn-tactile hidden items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#1D4ED8] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] lg:inline-flex"
           >
             Buka Studio
           </Link>
@@ -728,10 +728,11 @@ export function PortalHeader() {
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
-            className="rounded-lg border border-[#DCE4EF] p-1.5 text-[#0B2545] lg:hidden"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#DCE4EF] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0B2545] hover:bg-[#F4F7FB] lg:hidden"
             aria-label="Buka menu navigasi"
           >
-            <Menu className="h-5 w-5" strokeWidth={1.75} />
+            <Menu className="h-4 w-4" strokeWidth={1.8} />
+            <span>Menu</span>
           </button>
         </div>
       </div>
@@ -743,16 +744,62 @@ export function PortalHeader() {
             className="fixed inset-0 bg-[#0B2545]/40"
             onClick={() => setMobileOpen(false)}
           />
-          <div className="relative z-10 flex h-full w-[300px] max-w-[85vw] flex-col overflow-y-auto bg-white p-5 shadow-xl">
+          <div className="relative z-10 flex h-full w-[310px] max-w-[88vw] flex-col overflow-y-auto overscroll-contain bg-white p-5 pb-[max(2rem,env(safe-area-inset-bottom))] shadow-xl">
             <div className="flex items-center justify-between border-b border-[#DCE4EF] pb-3.5">
               <LexaNusaLogo variant="light" compact />
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
-                className="rounded-md p-1 text-[#475569]"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#DCE4EF] px-2.5 py-1.5 text-xs font-semibold text-[#0B2545]"
                 aria-label="Tutup menu"
               >
-                <X className="h-5 w-5" strokeWidth={1.75} />
+                <X className="h-4 w-4" strokeWidth={1.8} />
+                <span>Tutup</span>
+              </button>
+            </div>
+
+            {/* Primary Studio CTA inside Mobile Drawer */}
+            <Link
+              href="/workspace"
+              onClick={() => setMobileOpen(false)}
+              className="mt-4 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#1D4ED8] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1E40AF]"
+            >
+              <span>Buka Studio Kerja</span>
+              <ArrowRight className="h-4 w-4" strokeWidth={2} />
+            </Link>
+
+            {/* Font Size & Help Controls inside Mobile Drawer */}
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <div className="flex items-center justify-between rounded-lg border border-[#DCE4EF] bg-[#F8FAFC] p-1 text-[11px] font-bold">
+                {[
+                  { scale: 100 as const, label: "A-" },
+                  { scale: 112 as const, label: "Normal" },
+                  { scale: 125 as const, label: "A+" },
+                ].map((opt) => (
+                  <button
+                    key={opt.scale}
+                    type="button"
+                    onClick={() => setFontScale(opt.scale)}
+                    className={`flex-1 rounded py-1.5 ${
+                      fontScale === opt.scale
+                        ? "bg-[#1D4ED8] text-white"
+                        : "text-[#334155]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  setHelpOpen(true);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-1.5 text-xs font-semibold text-[#1D4ED8]"
+              >
+                <HelpCircle className="h-3.5 w-3.5" strokeWidth={2} />
+                <span>Bantuan</span>
               </button>
             </div>
 

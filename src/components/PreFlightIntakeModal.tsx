@@ -112,8 +112,8 @@ export function PreFlightIntakeModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B2545]/55 p-3 backdrop-blur-xs sm:p-5">
-      <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#DCE4EF] bg-white shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0B2545]/55 p-0 backdrop-blur-xs sm:items-center sm:p-5">
+      <div className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-[#DCE4EF] bg-white shadow-2xl sm:rounded-2xl">
         {/* Header */}
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#DCE4EF] bg-[#F8FAFC] px-5 py-4">
           <div className="space-y-1">

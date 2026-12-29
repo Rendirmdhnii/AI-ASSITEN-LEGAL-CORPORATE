@@ -281,8 +281,8 @@ export function ConsultationCheckoutModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B2545]/55 p-3 sm:p-5">
-      <div className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#DCE4EF] bg-white shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0B2545]/55 p-0 sm:items-center sm:p-5">
+      <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-[#DCE4EF] bg-white shadow-2xl sm:rounded-2xl">
         {/* Modal Header */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#DCE4EF] bg-[#F8FAFC] px-5 py-3.5">
           <div className="flex items-center gap-3">
@@ -357,7 +357,7 @@ export function ConsultationCheckoutModal({
         )}
 
         {/* Modal Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto p-5">
+        <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-5">
           {confirmedSession ? (
             <div className="space-y-4 py-4 text-center">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#ECFDF5] text-[#047857]">
@@ -736,7 +736,7 @@ export function ConsultationCheckoutModal({
 
         {/* Modal Footer */}
         {!confirmedSession && (
-          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[#DCE4EF] bg-white px-5 py-3.5">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[#DCE4EF] bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-3.5">
             {step > 1 ? (
               <button
                 type="button"

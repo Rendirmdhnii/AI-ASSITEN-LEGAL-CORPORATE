@@ -1110,7 +1110,7 @@ function KlinikInner() {
 
       {/* STATE A: Empty / Ready State — Zero-Scroll 100vh Centered Executive Prompt */}
       {!isActiveThread ? (
-        <main className="flex h-[calc(100dvh-64px)] flex-1 items-center justify-center overflow-y-auto px-4 py-4 sm:px-6">
+        <main className="flex h-[calc(100dvh-56px)] flex-1 items-start justify-center overflow-y-auto px-3.5 py-5 sm:items-center sm:px-6 lg:h-[calc(100dvh-64px)]">
           <div className="w-full max-w-3xl space-y-5">
             {/* Compact Authoritative Header */}
             <div className="space-y-2 text-center">
@@ -1219,7 +1219,7 @@ function KlinikInner() {
                 <button
                   type="submit"
                   disabled={isLoading || !initialQuestion.trim()}
-                  className="btn-tactile inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#1E40AF] disabled:opacity-50"
+                  className="btn-tactile inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#1E40AF] disabled:opacity-50 sm:h-auto sm:w-auto"
                 >
                   <span>Ajukan Pertanyaan</span>
                   <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />
@@ -1265,8 +1265,8 @@ function KlinikInner() {
           </div>
         </main>
       ) : (
-        /* STATE B: Active Research Thread — Locked 100vh 2-Column Split Layout */
-        <div className="grid h-[calc(100dvh-64px)] flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[1fr_340px]">
+        /* STATE B: Active Research Thread — Locked 100dvh 2-Column Split Layout */
+        <div className="grid h-[calc(100dvh-56px)] flex-1 grid-cols-1 overflow-hidden lg:h-[calc(100dvh-64px)] lg:grid-cols-[1fr_340px]">
           {/* LEFT COLUMN: Main Research Thread */}
           <div className="flex h-full flex-col overflow-hidden">
             {/* 1. Compact Sticky Top Context Bar */}
@@ -1295,10 +1295,12 @@ function KlinikInner() {
                 <button
                   type="button"
                   onClick={() => setMobilePanelOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4EF] bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-semibold text-[#0B2545] lg:hidden"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-1.5 text-xs font-semibold text-[#1D4ED8] lg:hidden"
                 >
-                  <PanelRight className="h-3.5 w-3.5 text-[#1D4ED8]" strokeWidth={1.8} />
-                  <span>Dasar Hukum &amp; Aksi</span>
+                  <PanelRight className="h-3.5 w-3.5" strokeWidth={1.8} />
+                  <span>
+                    Dasar Hukum ({resolvedLegalBasis.length}) &amp; Aksi
+                  </span>
                 </button>
 
                 <button
@@ -1527,7 +1529,7 @@ function KlinikInner() {
             </div>
 
             {/* 3. Compact Sticky Bottom Follow-Up Bar */}
-            <div className="relative shrink-0 border-t border-[#DCE4EF] bg-white px-4 py-3 sm:px-6">
+            <div className="relative shrink-0 border-t border-[#DCE4EF] bg-white px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:px-6">
               <div className="relative mx-auto max-w-3xl">
                 {renderPrivacyPopover("top")}
 
@@ -1540,13 +1542,14 @@ function KlinikInner() {
                     e.preventDefault();
                     void submitQuestion();
                   }}
-                  className="flex items-center gap-2"
+                  className="flex items-center gap-1.5 sm:gap-2"
                 >
                   <button
                     type="button"
                     disabled={isLoading}
                     onClick={toggleDictation}
-                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
+                    aria-label={isDictating ? "Hentikan rekaman" : "Rekam suara"}
+                    className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition sm:px-3 ${
                       isDictating
                         ? "border-[#FCA5A5] bg-[#FEF2F2] text-[#B91C1C]"
                         : "border-[#DCE4EF] bg-[#F8FAFC] text-[#0B2545] hover:border-[#1D4ED8] hover:text-[#1D4ED8]"
@@ -1568,7 +1571,8 @@ function KlinikInner() {
                   <button
                     type="button"
                     onClick={() => setPrivacyPopoverOpen((v) => !v)}
-                    className={`inline-flex shrink-0 items-center gap-1 rounded-xl border px-2.5 py-2.5 text-xs font-semibold transition ${
+                    aria-label="Pengaturan privasi UU PDP"
+                    className={`hidden h-11 shrink-0 items-center gap-1 rounded-xl border px-2.5 text-xs font-semibold transition sm:inline-flex ${
                       piiEnabled
                         ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
                         : "border-[#DCE4EF] bg-[#F8FAFC] text-[#64748B]"
@@ -1584,14 +1588,14 @@ function KlinikInner() {
                     value={followUpInput}
                     onChange={(e) => setFollowUpInput(e.target.value)}
                     disabled={isLoading}
-                    placeholder='Tanyakan lanjutan dari kasus ini, misal: "Bagaimana cara hitung pesangon masa kerja 4 tahun?"...'
-                    className="min-w-0 flex-1 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 py-2.5 text-xs sm:text-sm text-[#0F172A] placeholder:text-[#64748B] focus:border-[#1D4ED8] focus:bg-white focus:outline-none disabled:opacity-60"
+                    placeholder="Tanyakan lanjutan dari kasus ini..."
+                    className="h-11 min-w-0 flex-1 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-base text-[#0F172A] placeholder:text-[#64748B] focus:border-[#1D4ED8] focus:bg-white focus:outline-none disabled:opacity-60 sm:px-3.5 sm:text-sm"
                   />
 
                   <button
                     type="submit"
                     disabled={isLoading || !followUpInput.trim()}
-                    className="btn-tactile inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#1D4ED8] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#1E40AF] disabled:opacity-50"
+                    className="btn-tactile inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-[#1D4ED8] px-3.5 text-xs font-semibold text-white transition hover:bg-[#1E40AF] disabled:opacity-50 sm:px-4"
                   >
                     {isLoading ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
