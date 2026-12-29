@@ -26,6 +26,7 @@ import {
   buildStructuredIntakePrompt,
   type DocumentIntakeSchema,
 } from "@/lib/document-intake-schemas";
+import { ENTERPRISE_DEMO_SCENARIOS } from "@/lib/demo-scenarios";
 import {
   detectBlueprintFamily,
   getLayoutProfileMeta,
@@ -417,6 +418,8 @@ export function DraftingStudio({
   );
   const [rawMarkdown, setRawMarkdown] = useState("");
   const [preferredTier, setPreferredTier] = useState<"pro" | "standard">("pro");
+  const [roleDepth, setRoleDepth] = useState<"praktisi" | "senior">("senior");
+  const [demoMenuOpen, setDemoMenuOpen] = useState(false);
   const [naMultiChapter, setNaMultiChapter] = useState(true);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [mobilePane, setMobilePane] = useState<"input" | "preview">("input");
@@ -762,11 +765,16 @@ export function DraftingStudio({
       }
 
       // Standard Single-Pass Live SSE Streaming
+      const depthDirective =
+        roleDepth === "senior"
+          ? "\n\n[KEDALAMAN ANALISIS: MODE SENIOR PARTNER / COUNSEL — Gunakan argumentasi hukum institusional yang padat, referensi silang peraturan & yurisprudensi yang terverifikasi, serta sertakan alternatif klausul/mitigasi risiko. DILARANG mengarang nomor putusan MA/PN atau pasal yang tidak ada; gunakan [Verifikasi Nomor Putusan / Pasal Terkait] bila perlu.]"
+          : "\n\n[KEDALAMAN ANALISIS: MODE PRAKTISI / JUNIOR — Susun naskah lengkap, sistematis, mudah dipahami, disertai catatan singkat implikasi hukum dan daftar kelengkapan berkas/lampiran di bagian akhir. DILARANG mengarang nomor perkara atau pasal.]";
+
       const result = await streamDraftEndpoint({
         body: {
           mode: "custom",
           preferredTier,
-          customPrompt: promptToUse,
+          customPrompt: `${promptToUse}${depthDirective}`,
           documentTypeHint: effectiveHint,
           negotiationPosture: customPosture,
           institution,
@@ -1394,6 +1402,78 @@ export function DraftingStudio({
 
             {/* Scrollable Middle Form */}
             <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3">
+              {/* Role Depth Toggle (Praktisi vs Senior Partner) + 1-Click Enterprise Demo Picker */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#DCE4EF] bg-[#F8FAFC] px-2.5 py-2">
+                <div className="inline-flex rounded-md border border-[#DCE4EF] bg-white p-0.5 text-[10px]">
+                  <button
+                    type="button"
+                    onClick={() => setRoleDepth("praktisi")}
+                    className={`rounded px-2 py-1 font-semibold transition ${
+                      roleDepth === "praktisi"
+                        ? "bg-[#0F766E] text-white"
+                        : "text-[#475569] hover:text-[#0B2545]"
+                    }`}
+                  >
+                    Mode Praktisi
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRoleDepth("senior")}
+                    className={`rounded px-2 py-1 font-semibold transition ${
+                      roleDepth === "senior"
+                        ? "bg-[#0B2545] text-white"
+                        : "text-[#475569] hover:text-[#0B2545]"
+                    }`}
+                  >
+                    Senior Partner
+                  </button>
+                </div>
+
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setDemoMenuOpen((v) => !v)}
+                    className="inline-flex items-center gap-1 rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-1 text-[10px] font-bold text-[#1D4ED8] hover:bg-[#DBEAFE]"
+                  >
+                    Skenario Demo
+                    <ChevronDown className="h-3 w-3" strokeWidth={2} />
+                  </button>
+
+                  {demoMenuOpen && (
+                    <div className="absolute right-0 top-full z-30 mt-1.5 w-[310px] rounded-xl border border-[#DCE4EF] bg-white p-2 shadow-xl">
+                      <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                        5 Skenario Demo Enterprise (1-Klik)
+                      </p>
+                      <div className="mt-1 space-y-1">
+                        {ENTERPRISE_DEMO_SCENARIOS.map((sc) => (
+                          <button
+                            key={sc.id}
+                            type="button"
+                            onClick={() => {
+                              setCustomPrompt(sc.prompt);
+                              setDocumentTypeHint(sc.documentTypeHint);
+                              setRoleDepth(sc.depthMode);
+                              setDemoMenuOpen(false);
+                            }}
+                            className="block w-full rounded-lg border border-transparent p-2 text-left transition hover:border-[#BFDBFE] hover:bg-[#EFF6FF]/60"
+                          >
+                            <p className="text-[10px] font-bold text-[#1D4ED8]">
+                              {sc.badge}
+                            </p>
+                            <p className="text-xs font-semibold text-[#0B2545]">
+                              {sc.title}
+                            </p>
+                            <p className="mt-0.5 line-clamp-2 text-[10px] text-[#64748B]">
+                              {sc.subtitle}
+                            </p>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
               {/* Compact Inline Voice Row */}
               <VoiceNoteTrigger
                 institution={institution}

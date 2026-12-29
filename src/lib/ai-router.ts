@@ -69,8 +69,76 @@ export function hasGatewayConfigured(): boolean {
   );
 }
 
+/**
+ * Direct official Anthropic Claude API readiness (for Private VPS / Enterprise Dedicated).
+ * Switching from gateway to direct Anthropic with Prompt Caching requires ONLY setting env vars.
+ */
+export function hasDirectAnthropicConfigured(): boolean {
+  return Boolean(process.env.ANTHROPIC_API_KEY?.trim());
+}
+
 export function hasAnyAiProviderConfigured(): boolean {
-  return hasGatewayConfigured() || Boolean(process.env.GEMINI_API_KEY?.trim());
+  return (
+    hasDirectAnthropicConfigured() ||
+    hasGatewayConfigured() ||
+    Boolean(process.env.GEMINI_API_KEY?.trim())
+  );
+}
+
+/**
+ * Direct Anthropic Messages API call with `cache_control: { type: "ephemeral" }`
+ * on the legal system prompt for up to 90% input token cost reduction on repeat drafting.
+ */
+export async function callDirectAnthropicCached(params: {
+  systemInstruction: string;
+  userPrompt: string;
+  maxTokens?: number;
+  temperature?: number;
+}): Promise<{ text: string; modelUsed: string } | null> {
+  const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
+  if (!apiKey) return null;
+  const model =
+    process.env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-4-20250514";
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 55_000);
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: params.maxTokens ?? 6000,
+        temperature: params.temperature ?? 0.25,
+        system: [
+          {
+            type: "text",
+            text: params.systemInstruction,
+            cache_control: { type: "ephemeral" },
+          },
+        ],
+        messages: [{ role: "user", content: params.userPrompt }],
+      }),
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      content?: Array<{ type?: string; text?: string }>;
+    };
+    const text = (data.content ?? [])
+      .filter((b) => b.type === "text" && typeof b.text === "string")
+      .map((b) => b.text)
+      .join("");
+    return text ? { text, modelUsed: model } : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 export function normalizeOpenAIBaseUrl(baseUrl: string): string {

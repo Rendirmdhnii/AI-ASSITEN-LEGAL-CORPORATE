@@ -594,11 +594,20 @@ export function PortalHeader() {
 
           {/* 5. Paket */}
           <Link
-            href="/#paket"
+            href="/paket"
             onClick={() => setOpenMenu(null)}
             className="rounded-lg px-3 py-2 text-xs font-medium text-[#475569] transition hover:bg-[#F4F7FB] hover:text-[#0B2545]"
           >
             Paket
+          </Link>
+
+          {/* 6. Keamanan & Kepatuhan */}
+          <Link
+            href="/keamanan"
+            onClick={() => setOpenMenu(null)}
+            className="rounded-lg px-3 py-2 text-xs font-medium text-[#475569] transition hover:bg-[#F4F7FB] hover:text-[#0B2545]"
+          >
+            Keamanan
           </Link>
         </nav>
 
@@ -714,7 +723,8 @@ export function PortalHeader() {
                   { label: "Klinik Tanya Jawab Hukum", href: "/klinik" },
                   { label: "Pusat Data Peraturan RI", href: "/pusat-data" },
                   { label: "Katalog Produk & Roadmap", href: "/produk" },
-                  { label: "Pilihan Paket & Akses", href: "/#paket" },
+                  { label: "Paket & Monetisasi Enterprise", href: "/paket" },
+                  { label: "Keamanan & Kepatuhan (UU PDP)", href: "/keamanan" },
                 ].map((link) => (
                   <Link
                     key={link.href}

@@ -2,16 +2,21 @@
 
 import React, { useState } from "react";
 import {
+  AlertTriangle,
+  BookOpen,
   Building2,
   Check,
+  CheckCircle2,
   Copy,
   Download,
   Eye,
   Loader2,
   PenLine,
   Printer,
+  ShieldCheck,
   Users,
 } from "lucide-react";
+import { buildCitationScorecard } from "@/lib/citation-scorecard";
 import { PaperStackFrame } from "@/components/motion/PaperStackFrame";
 import { SlidingPillTabs } from "@/components/motion/SlidingPillTabs";
 import { QuickFillPanel } from "@/components/QuickFillPanel";
@@ -101,8 +106,14 @@ export function DocumentPaperPreview({
   const [manualBuffer, setManualBuffer] = useState("");
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [quickFillOpen, setQuickFillOpen] = useState(false);
+  const [citationGateOpen, setCitationGateOpen] = useState(false);
   const [teamFilledNotice, setTeamFilledNotice] = useState(false);
   const inAppBrowser = isEmbeddedInAppBrowser();
+
+  const citationScorecard = React.useMemo(
+    () => buildCitationScorecard(documentASTToPlainText(ast)),
+    [ast]
+  );
 
   const handleApplyTeamProfile = () => {
     try {
@@ -507,8 +518,29 @@ export function DocumentPaperPreview({
             <button
               type="button"
               onClick={() => {
+                setCitationGateOpen((v) => !v);
+                setCustomizeOpen(false);
+                setQuickFillOpen(false);
+              }}
+              title="Verifikasi Status Dasar Hukum & Anti-Halusinasi"
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
+                citationGateOpen
+                  ? "border-[#047857] bg-[#ECFDF5] text-[#047857]"
+                  : citationScorecard.perluPenyesuaianCount > 0
+                    ? "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E] hover:border-[#D97706]"
+                    : "border-[#DCE4EF] bg-white text-[#0B2545] hover:border-[#047857]"
+              }`}
+            >
+              <ShieldCheck className="h-3 w-3" strokeWidth={1.8} />
+              <span className="hidden 2xl:inline">Dasar Hukum</span>
+              <span>({citationScorecard.total})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
                 setCustomizeOpen((v) => !v);
                 setQuickFillOpen(false);
+                setCitationGateOpen(false);
               }}
               className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition ${
                 customizeOpen
@@ -693,6 +725,81 @@ export function DocumentPaperPreview({
               {isExportingPdf ? "Menyiapkan PDF..." : "PDF (.pdf)"}
             </button>
           </div>
+        </div>
+      )}
+
+      {/* Collapsible Citation Verification & Anti-Hallucination Scorecard Drawer */}
+      {citationGateOpen && (
+        <div className="no-print shrink-0 space-y-2.5 border-b border-[#A7F3D0] bg-[#F8FAFC] px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ShieldCheck
+                className="h-4 w-4 text-[#047857]"
+                strokeWidth={1.8}
+              />
+              <span className="text-xs font-bold text-[#0B2545]">
+                Verifikasi Dasar Hukum &amp; Gerbang Anti-Halusinasi
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+              <span className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[#047857]">
+                {citationScorecard.aktifCount} Aktif / Terverifikasi
+              </span>
+              <span className="rounded-full bg-[#FFFBEB] px-2 py-0.5 text-[#B45309]">
+                {citationScorecard.perluPenyesuaianCount} Perlu Penyesuaian
+              </span>
+              <span className="rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[#475569]">
+                {citationScorecard.verifikasiManualCount} Wajib Verifikasi Manual
+              </span>
+            </div>
+          </div>
+
+          {citationScorecard.items.length === 0 ? (
+            <p className="text-[11px] text-[#64748B]">
+              Belum terdeteksi rujukan nomor undang-undang atau putusan spesifik
+              pada naskah ini.
+            </p>
+          ) : (
+            <div className="grid max-h-48 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
+              {citationScorecard.items.map((item) => (
+                <div
+                  key={item.id}
+                  className={`rounded-lg border p-2.5 text-[11px] ${
+                    item.status === "aktif"
+                      ? "border-[#A7F3D0] bg-[#ECFDF5]/60"
+                      : item.status === "perlu_penyesuaian"
+                        ? "border-[#FDE68A] bg-[#FFFBEB]"
+                        : "border-[#DCE4EF] bg-white"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="font-bold text-[#0B2545]">
+                      {item.citationText}
+                    </span>
+                    <span
+                      className={`inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-bold ${
+                        item.status === "aktif"
+                          ? "bg-[#047857] text-white"
+                          : item.status === "perlu_penyesuaian"
+                            ? "bg-[#B45309] text-white"
+                            : "bg-[#475569] text-white"
+                      }`}
+                    >
+                      {item.status === "aktif" ? (
+                        <CheckCircle2 className="h-2.5 w-2.5" />
+                      ) : item.status === "perlu_penyesuaian" ? (
+                        <AlertTriangle className="h-2.5 w-2.5" />
+                      ) : (
+                        <BookOpen className="h-2.5 w-2.5" />
+                      )}
+                      {item.badgeLabel}
+                    </span>
+                  </div>
+                  <p className="mt-1 leading-snug text-[#475569]">{item.note}</p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
