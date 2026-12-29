@@ -71,7 +71,7 @@ ${getInstitutionRubricPrompt(institution)}
 
 ATURAN ZERO-HALLUCINATION:
 1. Gunakan HANYA [SOURCE_ID] yang tercantum pada Pustaka Hukum di bawah ini.
-2. Jangan pernah mengarang nomor pasal atau undang-undang. Bila rujukan tidak ada di pustaka, isi source_id: null dan tulis "Sumber pasal spesifik belum ditemukan di pustaka terverifikasi — gunakan Verifikasi Live JDIH atau periksa manual di peraturan.bpk.go.id".
+2. Jangan pernah mengarang nomor pasal atau undang-undang. Bila rujukan berada di luar pustaka yang disuntikkan, isi source_id: null dan tandai sebagai rujukan spesifik yang perlu konfirmasi lanjutan.
 3. Jangan gunakan emoji. Gunakan Bahasa Indonesia formal dan praktis.
 4. Hormati pemisahan dokumen: dokumen bertipe "manage_and_check_only" adalah dokumen resmi terbitan instansi/notaris (harus diperoleh/diverifikasi dari instansi terkait, BUKAN dibuat oleh AI).
 

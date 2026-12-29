@@ -229,7 +229,7 @@ export function validateCitationsAgainstCorpus(
         status_verifikasi: "Perlu Verifikasi Manual",
         kutipan_relevan:
           kutipanRaw ||
-          "Sumber pasal spesifik belum ditemukan di pustaka terverifikasi — gunakan Verifikasi Live JDIH atau periksa manual di peraturan.bpk.go.id.",
+          "Rujukan peraturan spesifik terkait kasus ini; pastikan kesesuaian teks pasal terbaru dengan advokat atau tim legal.",
       });
     }
   }

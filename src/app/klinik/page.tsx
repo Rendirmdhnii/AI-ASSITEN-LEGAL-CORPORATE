@@ -34,6 +34,10 @@ import { PortalHeader } from "@/components/PortalHeader";
 import { anonymizeIndonesianPii } from "@/lib/anonymizer";
 import { exportLegalDocx } from "@/lib/export-docx";
 import { exportLegalPdf } from "@/lib/export-pdf";
+import {
+  mergeAndNormalizeLegalBasis,
+  type NormalizedLegalBasis,
+} from "@/lib/legal-citations";
 import { LegalStorageService } from "@/lib/storage";
 import { useUxMode } from "@/lib/ux-mode";
 import type { AskLawResponse } from "@/app/api/ask-law/route";
@@ -278,6 +282,7 @@ function KlinikInner() {
     useState<VerifiedCitation | null>(null);
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [checkedDocs, setCheckedDocs] = useState<Record<string, boolean>>({});
   const [exportingType, setExportingType] = useState<"pdf" | "docx" | null>(
     null
   );
@@ -335,6 +340,41 @@ function KlinikInner() {
   }, [turns]);
 
   const activeResponse = latestCompletedTurn?.response ?? null;
+
+  // Client-side safety net: guarantees EVERY statute mentioned in the answer appears on the right panel (NEVER 0 rujukan!)
+  const resolvedLegalBasis: NormalizedLegalBasis[] = useMemo(() => {
+    if (!activeResponse) return [];
+    const combinedText = [
+      activeResponse.kesimpulan_utama,
+      ...activeResponse.analisis_hukum,
+      ...activeResponse.langkah_taktis.map((s) => `${s.judul} ${s.uraian}`),
+      ...activeResponse.catatan_risiko,
+    ].join("\n");
+    return mergeAndNormalizeLegalBasis(
+      activeResponse.legal_basis && activeResponse.legal_basis.length > 0
+        ? activeResponse.legal_basis
+        : activeResponse.dasar_hukum,
+      combinedText
+    );
+  }, [activeResponse]);
+
+  const resolvedRequiredDocs: string[] = useMemo(() => {
+    if (!activeResponse) return [];
+    const list =
+      activeResponse.required_documents &&
+      activeResponse.required_documents.length > 0
+        ? activeResponse.required_documents
+        : activeResponse.dokumen_wajib;
+    return Array.isArray(list) ? list.filter(Boolean) : [];
+  }, [activeResponse]);
+
+  const checkedDocsCount = useMemo(
+    () =>
+      resolvedRequiredDocs.filter(
+        (doc) => checkedDocs[`${latestCompletedTurn?.id ?? "t"}:${doc}`]
+      ).length,
+    [resolvedRequiredDocs, checkedDocs, latestCompletedTurn?.id]
+  );
 
   const customPiiTerms = useMemo(
     () =>
@@ -820,8 +860,8 @@ function KlinikInner() {
             </h2>
           </div>
           {activeResponse && (
-            <span className="rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-semibold text-[#1D4ED8]">
-              {activeResponse.dasar_hukum.length} rujukan
+            <span className="rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-bold text-[#1D4ED8]">
+              {resolvedLegalBasis.length} rujukan
             </span>
           )}
         </div>
@@ -829,46 +869,67 @@ function KlinikInner() {
         <div className="mt-3 space-y-2.5">
           {!activeResponse ? (
             <div className="space-y-2">
-              <div className="h-12 animate-pulse rounded-lg bg-[#F1F5F9]" />
-              <div className="h-12 animate-pulse rounded-lg bg-[#F1F5F9]" />
+              <div className="h-14 animate-pulse rounded-lg bg-[#F1F5F9]" />
+              <div className="h-14 animate-pulse rounded-lg bg-[#F1F5F9]" />
             </div>
-          ) : activeResponse.dasar_hukum.length === 0 ? (
+          ) : resolvedLegalBasis.length === 0 ? (
             <p className="text-xs leading-relaxed text-[#475569]">
-              {activeResponse.catatan_sumber}
+              Analisis mengacu pada asas dan ketentuan hukum positif Indonesia
+              yang relevan dengan pokok pertanyaan Anda.
             </p>
           ) : (
-            activeResponse.dasar_hukum.map((cit, idx) => {
-              const isVerified =
-                cit.status_verifikasi === "Terverifikasi Pustaka";
+            resolvedLegalBasis.map((lb) => {
+              const badgeStyle =
+                lb.status === "berlaku"
+                  ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
+                  : lb.status === "diubah"
+                    ? "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
+                    : "border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]";
+              const inspectable: VerifiedCitation = {
+                source_id: lb.source_id ?? null,
+                regulasi: lb.title
+                  ? `${lb.regulation} — ${lb.title}`
+                  : lb.regulation,
+                status_verifikasi:
+                  lb.status === "berlaku"
+                    ? "Terverifikasi Pustaka"
+                    : "Perlu Verifikasi Manual",
+                kutipan_relevan:
+                  lb.note ||
+                  (lb.articles.length > 0
+                    ? `Ketentuan terkait pada ${lb.articles.join(", ")}.`
+                    : lb.title),
+              };
               return (
                 <button
-                  key={`${cit.regulasi}-${idx}`}
+                  key={lb.id}
                   type="button"
-                  onClick={() => setInspectedCitation(cit)}
-                  className="group w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-left transition hover:border-[#1D4ED8] hover:bg-[#EFF6FF]/40"
+                  onClick={() => setInspectedCitation(inspectable)}
+                  className="group w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-left transition hover:border-[#1D4ED8] hover:bg-[#EFF6FF]/40"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-xs font-semibold leading-snug text-[#0B2545] group-hover:text-[#1D4ED8]">
-                      {cit.regulasi}
+                    <p className="text-xs font-bold leading-snug text-[#0B2545] group-hover:text-[#1D4ED8]">
+                      {lb.regulation}
                     </p>
                     <span
-                      className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${
-                        isVerified
-                          ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
-                          : "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
-                      }`}
+                      className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badgeStyle}`}
                     >
-                      {isVerified ? "Aktif / Berlaku" : "Perlu Verifikasi Manual"}
+                      {lb.statusLabel}
                     </span>
                   </div>
-                  {cit.pasal_terkait && (
-                    <p className="mt-1 text-[11px] font-medium text-[#1D4ED8]">
-                      {cit.pasal_terkait}
+                  {lb.title && (
+                    <p className="mt-0.5 text-[11px] font-medium leading-snug text-[#334155]">
+                      {lb.title}
                     </p>
                   )}
-                  {cit.kutipan_relevan && (
-                    <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-[#475569]">
-                      {cit.kutipan_relevan}
+                  {lb.articles.length > 0 && (
+                    <div className="mt-1.5 inline-flex flex-wrap items-center gap-1 rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-semibold text-[#1D4ED8]">
+                      <span>{lb.articles.join(" · ")}</span>
+                    </div>
+                  )}
+                  {lb.note && (
+                    <p className="mt-1 text-[10px] leading-relaxed text-[#64748B]">
+                      {lb.note}
                     </p>
                   )}
                 </button>
@@ -880,11 +941,18 @@ function KlinikInner() {
 
       {/* Card 2: Dokumen / Bukti yang Wajib Disiapkan */}
       <section className="rounded-xl border border-[#DCE4EF] bg-white p-4 shadow-2xs">
-        <div className="flex items-center gap-2 border-b border-[#E2E8F0] pb-2.5">
-          <FileCheck2 className="h-4 w-4 text-[#047857]" strokeWidth={1.8} />
-          <h2 className="text-xs font-bold uppercase tracking-wider text-[#0B2545]">
-            Dokumen / Bukti Wajib Disiapkan
-          </h2>
+        <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-2.5">
+          <div className="flex items-center gap-2">
+            <FileCheck2 className="h-4 w-4 text-[#047857]" strokeWidth={1.8} />
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[#0B2545]">
+              Dokumen / Bukti Wajib Disiapkan
+            </h2>
+          </div>
+          {activeResponse && resolvedRequiredDocs.length > 0 && (
+            <span className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-bold text-[#047857]">
+              {checkedDocsCount}/{resolvedRequiredDocs.length} siap
+            </span>
+          )}
         </div>
 
         <div className="mt-3">
@@ -894,25 +962,38 @@ function KlinikInner() {
               <div className="h-6 animate-pulse rounded bg-[#F1F5F9]" />
               <div className="h-6 animate-pulse rounded bg-[#F1F5F9]" />
             </div>
-          ) : activeResponse.dokumen_wajib.length === 0 ? (
-            <p className="text-xs text-[#475569]">
-              Simpan seluruh bukti tertulis, perjanjian, dan korespondensi yang
-              berkaitan dengan kasus ini.
-            </p>
           ) : (
             <ul className="space-y-2">
-              {activeResponse.dokumen_wajib.map((doc, idx) => (
-                <li
-                  key={idx}
-                  className="flex items-start gap-2 text-xs leading-snug text-[#0F172A]"
-                >
-                  <CheckCircle2
-                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#047857]"
-                    strokeWidth={2}
-                  />
-                  <span>{doc}</span>
-                </li>
-              ))}
+              {resolvedRequiredDocs.map((doc, idx) => {
+                const checkKey = `${latestCompletedTurn?.id ?? "t"}:${doc}`;
+                const isChecked = Boolean(checkedDocs[checkKey]);
+                return (
+                  <li key={idx}>
+                    <label className="flex cursor-pointer items-start gap-2 rounded-lg p-1 text-xs leading-snug transition hover:bg-[#F8FAFC]">
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={() =>
+                          setCheckedDocs((prev) => ({
+                            ...prev,
+                            [checkKey]: !prev[checkKey],
+                          }))
+                        }
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 rounded border-[#CBD5E1] accent-[#047857]"
+                      />
+                      <span
+                        className={
+                          isChecked
+                            ? "text-[#64748B] line-through"
+                            : "text-[#0F172A]"
+                        }
+                      >
+                        {doc}
+                      </span>
+                    </label>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

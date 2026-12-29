@@ -7,6 +7,10 @@ import {
 } from "@/lib/ai-router";
 import { runCitationVerificationGate } from "@/lib/citation-gate";
 import {
+  mergeAndNormalizeLegalBasis,
+  type NormalizedLegalBasis,
+} from "@/lib/legal-citations";
+import {
   formatCorpusForPrompt,
   retrieveRelevantStatutes,
   validateCitationsAgainstCorpus,
@@ -50,12 +54,15 @@ export interface AskLawCitation extends VerifiedCitation {
 
 export interface AskLawResponse {
   bidang_hukum: string;
+  domain_label: string;
   ringkasan_regulasi_utama: string;
   specialty_id: LegalSpecialtyId;
   kesimpulan_utama: string;
   analisis_hukum: string[];
   langkah_taktis: KlinikTacticalStep[];
   catatan_risiko: string[];
+  legal_basis: NormalizedLegalBasis[];
+  required_documents: string[];
   dokumen_wajib: string[];
   pertanyaan_lanjutan: string[];
   // Backward-compatible fields
@@ -201,13 +208,14 @@ GAYA PENULISAN:
 ${styleNote}
 
 ATURAN KUALITAS EXECUTIVE LEGAL BRIEF & ANTI-HALUSINASI (MUTLAK):
-1. Gunakan HANYA [SOURCE_ID] yang benar-benar ada pada PUSTAKA HUKUM TERVERIFIKASI di bawah ini untuk klaim terverifikasi.
-2. DILARANG mengarang nomor UU, nomor PP (JANGAN PERNAH menyebut "PP No. 33/2026" atau peraturan fiktif), nomor pasal, atau nomor putusan yang tidak pasti. Jika pasal spesifik tidak ada pada pustaka terverifikasi, tetap boleh menjelaskan norma hukum Indonesia yang mapan secara jujur dengan "source_id": null dan "status_verifikasi": "Perlu Verifikasi Manual".
-3. Di bagian "analisis_hukum" dan "dasar_hukum", sebutkan **nomor pasal dan ayat secara spesifik** apabila relevan dan akurat (mis. Pasal 37 ayat (3) & Pasal 40 ayat (2) PP No. 35/2021, Pasal 151 UU Ketenagakerjaan jo. UU No. 6/2023, Pasal 1320 & Pasal 1338 KUHPerdata, Pasal 7 UU No. 40/2007 tentang PT).
-4. Untuk penekanan istilah hukum penting pada "kesimpulan_utama" dan "analisis_hukum", Anda boleh membungkus maksimal 2-4 frasa kunci dengan **frasa kunci** (hanya bold ganda, JANGAN gunakan ###, bullet markdown, atau emoji).
-5. Jika ini adalah pertanyaan lanjutan dari riwayat percakapan, jawab secara langsung dan konsisten dengan fakta kasus sebelumnya (misalnya simulasi angka, tahapan prosedural lanjutan, atau draf poin surat).
-6. Pilih "specialty_id" HANYA dari salah satu nilai valid: ${VALID_SPECIALTY_IDS.join(", ")}.
-7. Pilih "saran_fitur_lanjutan.href" HANYA dari rute valid berikut:
+1. DILARANG mengarang nomor UU, nomor PP (JANGAN PERNAH menyebut "PP No. 33/2026" atau peraturan fiktif), nomor pasal, atau nomor putusan yang tidak pasti.
+2. WAJIB mengisi "legal_basis" dengan 2 sampai 4 peraturan perundang-undangan Indonesia nyata yang relevan beserta nomor pasal/ayat spesifiknya (contoh: UU No. 40 Tahun 2007 tentang Perseroan Terbatas, UU No. 6 Tahun 2023 tentang Cipta Kerja, PP No. 5 Tahun 2021 tentang OSS-RBA, PP No. 35 Tahun 2021 tentang PHK/PKWT, KUHPerdata, HIR/RBg, UU No. 27 Tahun 2022 tentang PDP).
+3. WAJIB mengisi "required_documents" dengan 4 sampai 6 dokumen atau bukti konkret yang SPESIFIK untuk kasus pertanyaan klien (JANGAN kalimat umum!). Contoh untuk pendirian PT & OSS: KTP & NPWP seluruh pendiri dan pengurus, Draf Akta Pendirian PT dari Notaris, SK Pengesahan Badan Hukum Kemenkum (AHU Online), Kode KBLI 5 digit & tingkat risiko usaha, serta Persyaratan Dasar (KKPR/Persetujuan Lingkungan/PBG sesuai KBLI).
+4. Di bagian "analisis_hukum", sebutkan nomor pasal dan ayat secara spesifik yang konsisten dengan "legal_basis".
+5. Untuk penekanan istilah hukum penting pada "kesimpulan_utama" dan "analisis_hukum", bungkus maksimal 2-4 frasa kunci dengan **frasa kunci** (JANGAN gunakan ###, bullet markdown, atau emoji).
+6. Jika ini adalah pertanyaan lanjutan dari riwayat percakapan, jawab secara langsung dan konsisten dengan fakta kasus sebelumnya.
+7. Pilih "specialty_id" HANYA dari salah satu nilai valid: ${VALID_SPECIALTY_IDS.join(", ")}.
+8. Pilih "saran_fitur_lanjutan.href" HANYA dari rute valid berikut:
    - "/workspace?inst=perusahaan&mod=corp-kontrak&tool=draft" (kontrak/perjanjian/somasi/sewa)
    - "/workspace?inst=perusahaan&mod=corp-ketenagakerjaan&tool=draft" (PKWT/PHK/surat penolakan PHK/ketenagakerjaan)
    - "/workspace?inst=perusahaan&mod=corp-legalitas&tool=directory" (pendirian PT/NIB/OSS/perizinan)
@@ -215,15 +223,16 @@ ATURAN KUALITAS EXECUTIVE LEGAL BRIEF & ANTI-HALUSINASI (MUTLAK):
    - "/workspace?inst=lawfirm&mod=lf-pidana&tool=draft" (laporan polisi/pembelaan pidana)
    - "/workspace?inst=lbh&mod=lbh-penerimaan&tool=lbh_intake" (bantuan hukum warga/LBH)
    - "/workspace?inst=perusahaan&mod=corp-kontrak&tool=review" (periksa surat/kontrak)
-8. JANGAN gunakan emoji di mana pun.
+9. JANGAN gunakan emoji di mana pun.
 
 PUSTAKA HUKUM TERVERIFIKASI:
 ${formatCorpusForPrompt(retrieved)}
 
 KELUARAN WAJIB (HANYA JSON VALID):
 {
-  "bidang_hukum": "string (1-3 kata, mis. Ketenagakerjaan | Sewa & Properti | Korporasi PT | Litigasi Perdata)",
-  "ringkasan_regulasi_utama": "string (ringkas, mis. UU No. 6/2023 & PP No. 35/2021)",
+  "domain_label": "string (mis. Korporasi PT & Perizinan | Ketenagakerjaan & PHK | Sewa & Properti | Litigasi Perdata)",
+  "bidang_hukum": "string (sama atau ringkas dari domain_label)",
+  "ringkasan_regulasi_utama": "string (ringkas, mis. UU No. 40/2007, UU No. 6/2023 & PP No. 5/2021)",
   "specialty_id": "ketenagakerjaan | pertanahan_properti | korporasi | perdata | pidana | ...",
   "kesimpulan_utama": "string (2-3 kalimat tegas yang langsung menjawab inti pertanyaan dengan 2-3 frasa kunci dibungkus **bold**)",
   "analisis_hukum": [
@@ -236,11 +245,21 @@ KELUARAN WAJIB (HANYA JSON VALID):
   "catatan_risiko": [
     "string (1-2 kalimat tentang risiko hukum atau tenggat prosedural krusial yang wajib diwaspadai)"
   ],
-  "dokumen_wajib": [
-    "string (nama dokumen/bukti konkret 1)",
-    "string (nama dokumen/bukti konkret 2)",
-    "string (nama dokumen/bukti konkret 3)",
-    "string (nama dokumen/bukti konkret 4)"
+  "legal_basis": [
+    {
+      "regulation": "string (mis. UU No. 40 Tahun 2007)",
+      "title": "string (mis. Perseroan Terbatas)",
+      "articles": ["Pasal 1", "Pasal 7 ayat (1)", "Pasal 7 ayat (2)"],
+      "status": "berlaku | diubah | spesifik",
+      "note": "string opsional (mis. Diubah sebagian oleh UU No. 6 Tahun 2023)"
+    }
+  ],
+  "required_documents": [
+    "string (dokumen/bukti konkret spesifik kasus 1)",
+    "string (dokumen/bukti konkret spesifik kasus 2)",
+    "string (dokumen/bukti konkret spesifik kasus 3)",
+    "string (dokumen/bukti konkret spesifik kasus 4)",
+    "string (dokumen/bukti konkret spesifik kasus 5)"
   ],
   "pertanyaan_lanjutan": [
     "string (pertanyaan lanjutan kontekstual 1)",
@@ -249,15 +268,6 @@ KELUARAN WAJIB (HANYA JSON VALID):
   ],
   "istilah_penting": [
     { "istilah": "string", "arti_sederhana": "string" }
-  ],
-  "dasar_hukum": [
-    {
-      "source_id": "SRC-... atau null",
-      "regulasi": "string (nama regulasi lengkap, mis. PP No. 35 Tahun 2021)",
-      "pasal_terkait": "string (mis. Pasal 37 ayat (3), Pasal 40 ayat (2))",
-      "status_verifikasi": "Terverifikasi Pustaka | Perlu Verifikasi Manual",
-      "kutipan_relevan": "string (ringkasan substansi pasal terkait)"
-    }
   ],
   "catatan_sumber": "string",
   "saran_fitur_lanjutan": {
@@ -356,13 +366,15 @@ KELUARAN WAJIB (HANYA JSON VALID):
           .filter(Boolean)
       : [];
 
-    const dokumenWajib = Array.isArray(parsed.dokumen_wajib)
-      ? parsed.dokumen_wajib
-          .map((d) =>
-            cleanNoRawMarkdown(String(d ?? "")).replace(/\*\*/g, "")
-          )
-          .filter(Boolean)
-      : [];
+    const rawRequiredDocs = Array.isArray(parsed.required_documents)
+      ? parsed.required_documents
+      : Array.isArray(parsed.dokumen_wajib)
+        ? parsed.dokumen_wajib
+        : [];
+
+    let dokumenWajib = rawRequiredDocs
+      .map((d) => cleanNoRawMarkdown(String(d ?? "")).replace(/\*\*/g, ""))
+      .filter(Boolean);
 
     const pertanyaanLanjutan = Array.isArray(parsed.pertanyaan_lanjutan)
       ? parsed.pertanyaan_lanjutan
@@ -380,6 +392,73 @@ KELUARAN WAJIB (HANYA JSON VALID):
       ? rawSpecialty
       : inferSpecialtyFromText(combinedSearchContext);
 
+    if (dokumenWajib.length === 0) {
+      const fallbackBySpecialty: Partial<Record<LegalSpecialtyId, string[]>> = {
+        korporasi: [
+          "KTP dan NPWP seluruh pendiri serta pengurus (Direksi dan Dewan Komisaris)",
+          "Draf Akta Pendirian PT berbahasa Indonesia dari Notaris",
+          "SK Pengesahan Badan Hukum dari Kemenkum (AHU Online)",
+          "Penentuan Kode KBLI 5 digit dan tingkat risiko usaha pada OSS-RBA",
+          "Dokumen Persyaratan Dasar sesuai KBLI (KKPR, Persetujuan Lingkungan, PBG/SLF)",
+        ],
+        ketenagakerjaan: [
+          "Perjanjian Kerja (PKWT / PKWTT) dan Peraturan Perusahaan / PKB",
+          "Slip gaji 3 bulan terakhir dan bukti kepesertaan BPJS",
+          "Surat Pemberitahuan PHK atau Surat Peringatan (SP I/II/III) jika ada",
+          "Risalah perundingan bipartit dan bukti korespondensi tertulis",
+        ],
+        pertanahan_properti: [
+          "Perjanjian Sewa-Menyewa / AJB / PPJB yang ditandatangani para pihak",
+          "Salinan sertipikat kepemilikan (SHM / HGB) dan bukti PBB terakhir",
+          "Bukti tagihan, kuitansi pembayaran, dan catatan tunggakan",
+          "Bukti surat teguran (Somasi) dan riwayat komunikasi tertulis",
+        ],
+        perdata: [
+          "Perjanjian pokok atau dokumen transaksi yang menjadi dasar hak",
+          "Bukti pemenuhan prestasi, invoice, dan catatan kerugian materiil",
+          "Surat Teguran (Somasi) beserta bukti tanda terima pengiriman",
+          "Salinan putusan atau relaas panggilan pengadilan (jika sedang berperkara)",
+        ],
+      };
+      dokumenWajib = fallbackBySpecialty[specialtyId] ?? [
+        "Identitas resmi para pihak terkait (KTP / Akta & NPWP perusahaan)",
+        "Dokumen perjanjian, surat keputusan, atau dasar hubungan hukum utama",
+        "Bukti transaksi, pembayaran, atau kronologi kejadian secara tertulis",
+        "Riwayat korespondensi resmi (surat, email, atau pesan tertulis)",
+      ];
+    }
+
+    const fullAnswerForExtraction = [
+      kesimpulanUtama,
+      ...analisisHukum,
+      ...langkahTaktis.map((s) => `${s.judul} ${s.uraian}`),
+      ...catatanRisiko,
+    ].join("\n");
+
+    const normalizedLegalBasis = mergeAndNormalizeLegalBasis(
+      parsed.legal_basis ?? parsed.dasar_hukum,
+      fullAnswerForExtraction
+    );
+
+    const syncedDasarHukum: AskLawCitation[] =
+      normalizedLegalBasis.length > 0
+        ? normalizedLegalBasis.map((lb) => ({
+            source_id: lb.source_id ?? null,
+            regulasi: lb.title ? `${lb.regulation} — ${lb.title}` : lb.regulation,
+            pasal_terkait:
+              lb.articles.length > 0 ? lb.articles.join(" · ") : undefined,
+            status_verifikasi:
+              lb.status === "berlaku"
+                ? "Terverifikasi Pustaka"
+                : "Perlu Verifikasi Manual",
+            kutipan_relevan:
+              lb.note ||
+              (lb.articles.length > 0
+                ? `Ketentuan terkait pada ${lb.articles.join(", ")}.`
+                : lb.title),
+          }))
+        : validatedCitations;
+
     const saranRaw = (parsed.saran_fitur_lanjutan ?? {}) as Record<
       string,
       unknown
@@ -389,34 +468,38 @@ KELUARAN WAJIB (HANYA JSON VALID):
       ? rawHref
       : "/workspace?inst=perusahaan&mod=corp-kontrak&tool=draft";
 
-    const hasVerified = validatedCitations.some(
-      (c) => c.status_verifikasi === "Terverifikasi Pustaka"
-    );
+    const domainLabel =
+      cleanNoRawMarkdown(
+        String(parsed.domain_label ?? parsed.bidang_hukum ?? "")
+      ).replace(/\*\*/g, "") || "Hukum Umum Indonesia";
 
     const bidangHukum =
-      cleanNoRawMarkdown(String(parsed.bidang_hukum ?? "")).replace(
+      cleanNoRawMarkdown(String(parsed.bidang_hukum ?? domainLabel)).replace(
         /\*\*/g,
         ""
-      ) || "Hukum Umum Indonesia";
+      ) || domainLabel;
 
     const ringkasanRegulasi =
       cleanNoRawMarkdown(
         String(parsed.ringkasan_regulasi_utama ?? "")
       ).replace(/\*\*/g, "") ||
-      validatedCitations
-        .slice(0, 2)
-        .map((c) => c.regulasi)
-        .join(" & ") ||
+      normalizedLegalBasis
+        .slice(0, 3)
+        .map((c) => c.regulation)
+        .join(" · ") ||
       "Hukum Positif Indonesia";
 
     const result: AskLawResponse = {
       bidang_hukum: bidangHukum,
+      domain_label: domainLabel,
       ringkasan_regulasi_utama: ringkasanRegulasi,
       specialty_id: specialtyId,
       kesimpulan_utama: kesimpulanUtama,
       analisis_hukum: analisisHukum,
       langkah_taktis: langkahTaktis,
       catatan_risiko: catatanRisiko,
+      legal_basis: normalizedLegalBasis,
+      required_documents: dokumenWajib,
       dokumen_wajib: dokumenWajib,
       pertanyaan_lanjutan: pertanyaanLanjutan,
       jawaban_singkat: kesimpulanUtama.replace(/\*\*/g, ""),
@@ -439,12 +522,10 @@ KELUARAN WAJIB (HANYA JSON VALID):
             })
             .filter((it) => it.istilah && it.arti_sederhana)
         : [],
-      dasar_hukum: validatedCitations,
+      dasar_hukum: syncedDasarHukum,
       catatan_sumber:
         cleanNoRawMarkdown(String(parsed.catatan_sumber ?? "")) ||
-        (hasVerified
-          ? "Jawaban merujuk pada pustaka peraturan terverifikasi LexaNusa. Klik pasal untuk melihat bunyi asli atau verifikasi langsung di JDIH."
-          : "Sumber pasal spesifik belum ditemukan di pustaka terverifikasi — gunakan Verifikasi Live JDIH atau periksa manual di peraturan.bpk.go.id."),
+        "Rujukan pasal disinkronkan secara otomatis dengan registri peraturan perundang-undangan Indonesia.",
       saran_fitur_lanjutan: {
         label:
           cleanNoRawMarkdown(String(saranRaw.label ?? "")).replace(

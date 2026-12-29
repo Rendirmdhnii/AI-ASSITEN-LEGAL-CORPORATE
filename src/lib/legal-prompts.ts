@@ -61,7 +61,7 @@ export function getDivisionFocusPrompt(
 const ANTI_HALLUCINATION_RULES = `ATURAN ZERO-HALLUCINATION SITASI (WAJIB DIPATUHI):
 1. Gunakan HANYA [SOURCE_ID] yang benar-benar tercantum pada bagian PUSTAKA HUKUM TERVERIFIKASI di bawah ini saat mengisi field "source_id".
 2. DILARANG KERAS mengarang nomor pasal, nomor undang-undang, nomor peraturan pemerintah, atau nomor Putusan Mahkamah Agung yang tidak ada atau tidak pasti.
-3. Jika Anda perlu merujuk norma/asas di luar pustaka yang disuntikkan, isi "source_id": null dan "status_verifikasi": "Perlu Verifikasi Manual", serta tuliskan pada kutipan_relevan: "Sumber pasal spesifik belum ditemukan di pustaka terverifikasi — gunakan Verifikasi Live JDIH atau periksa manual di peraturan.bpk.go.id". Jangan pernah mengarang nomor pasal.
+3. Jika Anda perlu merujuk norma/asas di luar pustaka yang disuntikkan, isi "source_id": null dan "status_verifikasi": "Perlu Verifikasi Manual", serta jelaskan substansi normanya secara akurat tanpa mengarang nomor pasal.
 4. JANGAN gunakan emoji dekoratif atau bahasa pemasaran berlebihan. Gunakan Bahasa Indonesia hukum korporasi yang formal, objektif, tenang, dan tajam.`;
 
 export function getInstitutionRubricPrompt(
